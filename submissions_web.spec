@@ -38,6 +38,11 @@ a = Analysis(
     hiddenimports=["pyodbc", "webview.platforms.edgechromium", "webview.platforms.winforms", "clr",
                     "gql", "gql.transport.requests"],
     excludes=QT_FRONTEND + UNUSED,
+    # NOTE: PScript compiles these modules' functions to JavaScript at import (py2js), which needs their .py source.
+    # PyInstaller normally ships bytecode only; "pyz+py" also collects the .py files so inspect.getsource finds them.
+    module_collection_mode={
+        "webui.p_scripts": "pyz+py"
+    },
     noarchive=False,
 )
 pyz = PYZ(a.pure, a.zipped_data)

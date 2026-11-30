@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, List
 from markupsafe import Markup
 from .components import *
 from . import css
-from .p_scripts.main_page import MAIN_PAGE_JS
+from .p_scripts import MAIN_PAGE_JS
 if TYPE_CHECKING:
     from tools import Settings
     from backend.validators.pydant import PydBaseClass

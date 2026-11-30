@@ -15,7 +15,7 @@ logger = getLogger(f"submissions.{__name__}")
 from .window_thread import WindowThread, on_window_thread
 from .components import *
 from . import css
-from .p_scripts.ordered_list import ORDER_LIST_JS
+from .p_scripts import ORDER_LIST_JS
 
 
 class ManagerForm(object):
