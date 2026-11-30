@@ -32,7 +32,7 @@ def search_page(title: str, subclasses: list[str]) -> str:
             h.div(id="fields"),
             h.p(id="message"),
             h.div(id="results")[h.table[h.thead, h.tbody]],
-            h.script[Markup(BROWSER_JS)],
+            h.script[Markup(SEARCH_PAGE_JS)],
         ],
     ]
     # NOTE: htpy renders to markupsafe.Markup, a str subclass. pythonnet (used by pywebview's WebView2 backend)
