@@ -29,11 +29,11 @@ class ManagerForm(object):
         self._object_type = object_type
         self._sql_type = BaseClass.find_subclasses(class_name=object_type.__name__.replace('Pyd', ''))
         self._pydant = None
-        # html = self._thread.run(self._page)
-        # self._window = webview.create_window(f"Manage {self._sql_type.__name__}", html=html, js_api=self, width=1100, height=800)
-        # self._window.events.closed += self._thread.close
+        html = self._thread.run(self._page)
+        self._window = webview.create_window(f"Manage {self._sql_type.__name__}", html=html, js_api=self, width=1100, height=800)
+        self._window.events.closed += self._thread.close
 
-    @property
+    
     def _page(self):
         """
         The object picker page (default_manager.html). The chosen object's form is loaded into #object_form.

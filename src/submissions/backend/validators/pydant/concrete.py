@@ -14,6 +14,7 @@ from backend.validators import RSLNamer
 from backend.validators.shared import coerce_none_to_na, parse_optional_datetime, booleanize, parse_expiry
 from backend.validators.pydant import PydConcrete, SourcedField, _coerce_datetime_field, _coerce_int_field, _coerce_str_field, RelationshipField
 from backend.validators.pydant.abstract import PydEquipmentRole, PydProcedureType, PydReagent, PydResultsType, PydReagentRole
+import htpy as h
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, iterable_enforcer, sort_dict_by_list, 
     convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage
@@ -1323,6 +1324,13 @@ class PydClientSubmission(PydConcrete):
     def sample_order(self) -> List[str]:
         return self.sql_instance.sample_order
 
+    def _body_html(self):
+        dict_ = self.improved_dict
+        body = h.body[
+            h.h2[h.u[f"Submission Details for { dict_['name'] }"]],
+            (h.p[h.b[f"{ key }:"], value ] for key, value in dict_.items() if key not in dict_['excluded']) 
+        ]
+        return body
 
 class PydRun(PydConcrete):
 

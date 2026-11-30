@@ -3,6 +3,8 @@ Contains pydantic models and accompanying validators
 """
 from __future__ import annotations
 from logging import getLogger
+
+from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
 from pathlib import Path
 from re import sub as rsub
@@ -1145,6 +1147,17 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 js_out.append(f.read())
         return self.details_template.render(css=css_out, js=js_out, **details)
 
+    def _details_html(self, *args, **kwargs):
+        from webui import css
+        page = h.html[
+            h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
+            self._html_body or ""
+        ]
+        return page
+
+    def _html_body(self):
+        return ""
+
     def create_manager_form(self) -> str:
         """
         An object's form (manager_form.html / PydBaseClass.html_form). Association forms have no Submit button.
@@ -1171,7 +1184,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             nodes[order_slot:order_slot] = [h.div(class_="order-row")[order_columns], h.br]
         if not association:
             nodes.append(h.button(type="button", onclick="submit_form()")["Submit"])
-        return h.fragment[nodes].__str__()
+        return _plain(h.fragment[nodes])
     
     @classmethod
     def clean_details_for_render(cls, dictionary: dict) -> dict:
