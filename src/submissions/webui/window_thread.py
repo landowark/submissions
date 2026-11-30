@@ -18,7 +18,7 @@ class WindowThread(object):
 
     def run(self, func, *args, **kwargs):
         return self._executor.submit(func, *args, **kwargs).result()
-
+        
     def close(self) -> None:
         self._executor.submit(self._ctx.database.session.remove)
         self._executor.shutdown(wait=False)

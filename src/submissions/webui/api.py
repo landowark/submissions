@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, List
 from markupsafe import Markup
 from .components import *
 from . import css
-from .p_scripts import MAIN_PAGE_JS
+from .p_scripts.main_page_js import MAIN_PAGE_JS
 if TYPE_CHECKING:
     from tools import Settings
     from backend.validators.pydant import PydBaseClass
@@ -437,7 +437,7 @@ class Api(object):
         # from .manager import open_manager
         from .manager_page import ManagerForm
         object_type = next(cls for cls in self._managables() if cls.__name__ == f"Pyd{name}")
-        api = ManagerForm(self._ctx, object_type)
+        api = ManagerForm(self._ctx, object_type=object_type)
         html = api._thread.run(api._page)
         api._window = webview.create_window(f"Manage {api._sql_type.__name__}", html=html, js_api=api, width=1100, height=800)
         api._window.events.closed += api._thread.close
@@ -518,8 +518,9 @@ class Api(object):
     @db_call
     def open_search(self, name: str) -> None:
         from backend.db.models import Sample, ReagentLot
-        from .search import open_search_window
-        open_search_window(self._ctx, {"Sample": Sample, "Reagent Lot": ReagentLot}[name])
+        from .search import SearchApi
+        api = SearchApi(self._ctx, object_type={"Sample": Sample, "Reagent Lot": ReagentLot}[name])
+        # open_search_window(self._ctx, {"Sample": Sample, "Reagent Lot": ReagentLot}[name])
 
     @db_call
     def export_submissions(self) -> dict:

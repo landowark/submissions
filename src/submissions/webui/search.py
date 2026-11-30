@@ -9,35 +9,10 @@ logger = getLogger(f"submissions.{__name__}")
 import json
 import htpy as h
 from markupsafe import Markup
-from .p_scripts import SEARCH_PAGE_JS
+from .p_scripts.search_page_js import SEARCH_PAGE_JS
 import webview
 from .api import db_call
 from . import css
-
-
-
-def search_page(title: str, subclasses: list[str]) -> str:
-    """
-    The whole search page as an HTML string, CSS and JS included.
-    """
-    subclass_select = None
-    if subclasses:
-        subclass_select = h.label["Type ", h.select(id="subclass")[(h.option[name] for name in ["Any"] + subclasses)]]
-    page = h.html[
-        # h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(_css(STYLE))]],
-        h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(css)]],
-        h.body[
-            h.h2[title],
-            subclass_select,
-            h.div(id="fields"),
-            h.p(id="message"),
-            h.div(id="results")[h.table[h.thead, h.tbody]],
-            h.script[Markup(SEARCH_PAGE_JS)],
-        ],
-    ]
-    # NOTE: htpy renders to markupsafe.Markup, a str subclass. pythonnet (used by pywebview's WebView2 backend)
-    # won't pass a str subclass to .NET, so NavigateToString rejects it; hand over a plain str.
-    return str.__str__(str(page))
 
 
 class SearchApi(object):
@@ -48,9 +23,38 @@ class SearchApi(object):
         self._ctx = ctx
         self._window = None
         self._object_type = object_type
+        self.title = f"Search {self._object_type.__name__}"
         self._last_model = object_type
         # NOTE: ids of the last results, by row, so double-click doesn't need to re-query by column values.
         self._ids = []
+        self._window = webview.create_window(self.title, html=self._page, js_api=self, width=1000, height=750)
+
+    @property
+    def _page(self) -> str:
+        """
+        The whole search page as an HTML string, CSS and JS included.
+        """
+        
+        subclasses = [cls.__name__ for cls in self._object_type.__subclasses__()]
+        subclass_select = None
+        if subclasses:
+            subclass_select = h.label["Type ", h.select(id="subclass")[(h.option[name] for name in ["Any"] + subclasses)]]
+        page = h.html[
+            # h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(_css(STYLE))]],
+            h.head[h.meta(charset="utf-8"), h.title[self.title], h.style[Markup(css)]],
+            h.body[
+                h.h2[self.title],
+                subclass_select,
+                h.div(id="fields"),
+                h.p(id="message"),
+                h.div(id="results")[h.table[h.thead, h.tbody]],
+                h.script[Markup(SEARCH_PAGE_JS)],
+            ],
+        ]
+        # NOTE: htpy renders to markupsafe.Markup, a str subclass. pythonnet (used by pywebview's WebView2 backend)
+        # won't pass a str subclass to .NET, so NavigateToString rejects it; hand over a plain str.
+        return str.__str__(str(page))
+
     
     def _model(self, subclass: str | None):
         if not subclass or subclass == "Any":
@@ -89,8 +93,6 @@ class SearchApi(object):
         open_details_window(self._ctx, obj)
         return dict(ok=True, message="")
 
-def open_search_window(ctx, object_type: type) -> None:
-    api = SearchApi(ctx, object_type)
-    title = f"Search {object_type.__name__}"
-    subclasses = [cls.__name__ for cls in object_type.__subclasses__()]
-    api._window = webview.create_window(title, html=search_page(title, subclasses), js_api=api, width=1000, height=750)
+# def open_search_window(ctx, object_type: type) -> None:
+#     api = SearchApi(ctx, object_type)
+#     api._window = webview.create_window(title, html=api._page(), js_api=api, width=1000, height=750)
