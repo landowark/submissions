@@ -11,6 +11,7 @@ from pydantic import field_validator, Field
 from backend.validators.pydant import PydAbstract, RelationshipField, OrderInputField
 from backend.validators.shared import coerce_none_to_na, booleanize
 from tools import convert_well_to_row_column, IndexDirection, flatten_list, jinja_env, ResultsMode
+import htpy as h
 if TYPE_CHECKING:
     from .concrete import PydSample, PydProcedureSampleAssociation
 
@@ -371,7 +372,7 @@ class PydProcedureType(PydAbstract):
         """
         return self.sql_instance.load_resultstypeassoc_settings(resultstype=resultstype, mode=mode)
 
-    def construct_plate_map(self, sample_dicts: List[PydProcedureSampleAssociation], creation:bool=True, vw_modifier:float=1.0) -> str:
+    def construct_plate_map(self, sample_dicts: List[PydProcedureSampleAssociation], creation:bool=True, vw_modifier:float=1.0) -> h.Element:
         """
         Constructs an html based plate map for procedure details.
 
@@ -385,15 +386,23 @@ class PydProcedureType(PydAbstract):
         """
         if self.plate_rows == 0 or self.plate_columns == 0:
             return "<br/>"
+        draggable = creation
+        aspect_ratio = self.plate_columns / self.plate_rows
         sample_dicts = [item for item in self.pad_sample_dicts(sample_dicts=sample_dicts)]
-        
         vw = round((-0.07 * len(sample_dicts)) + (12.2 * vw_modifier), 1)
         # NOTE: An overly complicated list comprehension create a list of sample locations
         # NOTE: next will return a blank cell if no value found for row/column
-        template = jinja_env.get_template("support/plate_map.html")
-        html = template.render(plate_rows=self.plate_rows, plate_columns=self.plate_columns, samples=sample_dicts,
-                               vw=vw, creation=creation)
-        return html + "<br/>"
+        # template = jinja_env.get_template("support/plate_map.html")
+        # html = template.render(plate_rows=self.plate_rows, plate_columns=self.plate_columns, samples=sample_dicts,
+        #                        vw=vw, creation=creation)
+        # return html + "<br/>"
+        plate = h.div(class_="plate", id="plate-container", data_rows=self.plate_rows, data_columns=self.plate_columns, style=f"grid-template-rows: repeat({self.plate_rows}, 1fr); aspect-ratio: { aspect_ratio };")[
+            (h.div(class_=f"well {getattr(sample, "control_type", "")}", draggable=draggable)[
+                h.a(style="font-size: 0.7em; text-align: center; word-wrap: break-word;", title=getattr(sample, "tooltip", None), class_="data-link proceduresampleassociation", id=sample.sample_id)[sample.sample_id]
+            ] for sample in sample_dicts)
+        ]
+        return plate
+
     
     def pad_sample_dicts(self, sample_dicts: List[PydSample]) -> Generator[PydSample, None, None]:
         """
@@ -404,7 +413,6 @@ class PydProcedureType(PydAbstract):
         """
         from backend.validators.pydant import PydSample
         for row, column in self.make_ranked_plate().values():
-
             sample = next((sample for sample in sample_dicts if sample.row == row and sample.column == column),
                           PydSample(sample_id="", row=row, column=column, enabled=False, background_color="white"))
             yield sample

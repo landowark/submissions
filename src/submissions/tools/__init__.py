@@ -1018,6 +1018,8 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
     if isinstance(value, dict):
         value = value.get("value", value)
     match value:
+        case list():
+            output = "<br>".join([handle_results(item) for item in value])
         case bool():
             output = str(value).title()
         case str() | int() | float():

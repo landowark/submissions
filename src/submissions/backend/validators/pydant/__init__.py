@@ -3,9 +3,9 @@ Contains pydantic models and accompanying validators
 """
 from __future__ import annotations
 from logging import getLogger
-
-from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
+from markupsafe import Markup
+from webui.components import _plain
 from pathlib import Path
 from re import sub as rsub
 from inspect import signature, getmembers, getattr_static
@@ -1151,11 +1151,11 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         from webui import css
         page = h.html[
             h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
-            self._html_body or ""
+            self._body_html
         ]
-        return page
+        return _plain(page)
 
-    def _html_body(self):
+    def _body_html(self, *args, **kwargs):
         return ""
 
     def create_manager_form(self) -> str:

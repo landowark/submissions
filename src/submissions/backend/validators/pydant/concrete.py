@@ -14,10 +14,12 @@ from backend.validators import RSLNamer
 from backend.validators.shared import coerce_none_to_na, parse_optional_datetime, booleanize, parse_expiry
 from backend.validators.pydant import PydConcrete, SourcedField, _coerce_datetime_field, _coerce_int_field, _coerce_str_field, RelationshipField
 from backend.validators.pydant.abstract import PydEquipmentRole, PydProcedureType, PydReagent, PydResultsType, PydReagentRole
+from pandas import DataFrame
 import htpy as h
+from webui.components import *
 from tools import (
-    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, iterable_enforcer, sort_dict_by_list, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage
+    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run
@@ -1031,6 +1033,44 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     @property
     def equipment_order(self) -> List[str]:
         return self.sql_instance.equipment_order
+
+    @property
+    def reagentlot_table(self) -> DataFrame:
+        records = [{key: value for key, value in reagentlot.improved_dict.items() if key not in self.reagent_exclude} for reagentlot in self.reagentlot]
+        return DataFrame.from_records(records)[[key for key in self.reagent_order if key in records[0]]]
+
+    @property
+    def equipment_table(self) -> DataFrame:
+        records = [{key: value for key, value in equipment.improved_dict.items() if key not in self.equipment_exclude} for equipment in self.equipment]
+        return DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
+
+    def _body_html(self, is_child: bool = False):
+        dict_ = self.improved_dict
+        if is_child:
+            element = h.div
+        else:
+            element = h.body
+        body = element[
+            h.h2[h.u[f"Procedure Details for { handle_results(dict_['name']) }"]],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
+            h.div(id=f"{dict_['name']}_comments")[
+                h.h4[_tab(4), h.b["Comments:"]],
+                (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
+            ]  if dict_.get("comments") else "",
+            h.div(id=f"{dict_['name']}_reagents")[
+                h.button(type="button")[h.h3[h.u["Reagents:"]]], h.br,
+                _render_dataframe(self.reagentlot_table), h.br
+            ] if dict_.get("reagent") else "",
+            h.div(id=f"{dict_['name']}_equipment")[
+                h.button(type="button")[h.h3[h.u["Equipment:"]]], h.br,
+                _render_dataframe(self.equipment_table), h.br
+            ] if dict_.get("equipment") else "",
+            h.div(id=f"{dict_['name']}_samples")[
+                h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
+                self.make_procedure_platemap(creation=False)
+            ] if dict_['sample'] else ""
+        ]
+        return body
     
     
 class PydClientSubmission(PydConcrete):
@@ -1324,13 +1364,27 @@ class PydClientSubmission(PydConcrete):
     def sample_order(self) -> List[str]:
         return self.sql_instance.sample_order
 
-    def _body_html(self):
+    def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
-        body = h.body[
+        if is_child:
+            element = h.div
+        else:
+            element = h.body
+        body = element[
             h.h2[h.u[f"Submission Details for { dict_['name'] }"]],
-            (h.p[h.b[f"{ key }:"], value ] for key, value in dict_.items() if key not in dict_['excluded']) 
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
+            h.div(id="clientsubmission_comments")[
+                h.h4[_tab(4), h.b["Comments:"]],
+                (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
+            ]  if dict_.get("comments") else "",
+            h.div(id="clientsubmission_samples")[
+                h.button(type="button")[h.h3[h.u["Client Submitted Samples:"]]],
+                h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample)[sample], h.br] for sample in dict_.get("sample", []))]
+            ] if dict_.get("sample") else "",
+            [run.to_pydantic()._body_html(is_child=True) for run in self.sql_instance.run]
         ]
         return body
+
 
 class PydRun(PydConcrete):
 
@@ -1500,6 +1554,32 @@ class PydRun(PydConcrete):
             if sample not in self.sample:
                 self.sample.append(sample)
 
+    def _body_html(self, is_child: bool = False):
+        dict_ = self.improved_dict
+        if is_child:
+            element = h.div
+        else:
+            element = h.body
+        if dict_['permission'] and not dict_['signed_by']:
+            hidden = False
+        else:
+            hidden = True
+        body = element[
+            h.h2[h.u[f"Run Details for { dict_['name'] }"]],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
+            h.div(id=f"{dict_['name']}_comments")[
+                h.h4[_tab(4), h.b["Comments:"]],
+                (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
+            ]  if dict_.get("comments") else "",
+            h.div(id=f"{dict_['name']}_samples")[
+                h.button(type="button")[h.h3[h.u["Run Samples:"]]],
+                h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample.sample_id)[sample.sample_id], h.br] for sample in dict_.get("sample", []))]
+            ] if dict_.get("sample") else "",
+            [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],
+            h.button(type="button", id="sign_btn", hidden=hidden)["Sign Off"]
+        ]
+        return body
+
 
 class PydTipsLot(PydConcrete):
     
@@ -1617,6 +1697,10 @@ class PydProcedureSampleAssociation(PydConcrete):
     def translate_control(value: int, to_str:bool = False) -> str:
         from backend.db import Sample
         return Sample.translate_control(value, to_str=to_str)
+
+    @property
+    def sample_id(self):
+        return self.sample.sample_id if isinstance(self.sample, PydSample) else self.sample
 
     @property
     def abbreviation_name(self):

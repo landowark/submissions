@@ -2776,6 +2776,8 @@ class Procedure(BaseClass):
     def equipment_order(self) -> List[str]:
         return self.parent_type.equipment_order
 
+    
+
 @event.listens_for(Procedure.proceduresampleassociation, "append")
 def _add_new_sample_association(procedure, association, initiator):
     """

@@ -3,18 +3,25 @@ Reuseable components to be used in htpy.
 """
 from __future__ import annotations
 from logging import getLogger
-from typing import List
 logger = getLogger(f"submissions.{__name__}")
+from typing import List
 from pathlib import Path
 from markupsafe import Markup
 import htpy as h
 from datetime import date, datetime, timedelta
+from pandas import DataFrame
+from tools import handle_results, handle_keys
 
 CHANGE = "instumentedattribute_change(this.id, this.value)"
+
+nbsp = Markup("&nbsp;")
 
 def _plain(node) -> str:
     # NOTE: htpy renders markupsafe.Markup; WebView2 (via pythonnet) only accepts a plain str.
     return str.__str__(str(node))
+
+def _tab(spaces:int):
+    return nbsp * spaces
 
 def _asset(kind: str, name: str) -> Markup:
     """
@@ -141,5 +148,24 @@ def _control(item: dict):
 
     return None
 
+def _render_dataframe(df: DataFrame, index: bool = False):
+    """
+    Convert a pandas dataframe into htpy elements
+    """
+    return h.table(".pandas-table")[
+        h.thead[
+            h.tr[(h.th(style="border: 1px solid black;")[handle_keys(col)] for col in df.columns)]
+        ],
+        h.tbody[
+            (
+                h.tr[
+                    (h.td(style="border: 1px solid black;")[handle_results(val)] for val in row)
+                ]
+                for row in df.itertuples(index=index)
+            )
+        ],
+    ]
+
+
 __all__ = ["_plain", "_asset", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
-           "_active_name_cards", "_order_active_list", "_date_range_picker"]
+           "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe"]
