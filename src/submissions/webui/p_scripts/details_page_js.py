@@ -5,12 +5,12 @@ from pscript import py2js
 
 def details_page_script():
 
-    async def load():
-        for ii in document.querySelectorAll(".data-link .proceduresampleassociation"):
-            ii.addEventListener("click", link_clicked)
+    async def init():
+        info = await window.pywebview.api.app_info()
+        document.querySelectorAll(".data-link .proceduresampleassociation").forEach(addEventListener("clicked", link_clicked));
 
     def link_clicked(e):
-        console.log(e)    
+        print(e)    
 
 
 # NOTE: Compiled once, when this module is imported.
