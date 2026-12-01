@@ -28,6 +28,7 @@ from sqlalchemy.orm.collections import InstrumentedList
 from sqlalchemy.ext.associationproxy import _AssociationList
 from PyQt6.QtWidgets import QDialog
 import htpy as h
+from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 
 T = TypeVar("T")
 
@@ -1118,40 +1119,41 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 template = jinja_env.get_template("details.html")
         return template
         
-    def to_html(self, css_in: List[str| Path] | str = [], js_in: List[str | Path] | str = [],
-                            **kwargs) -> str:
-        details_name = self.details_template.name.lower().replace("_details.html", "")
-        details = {details_name: self.clean_details_for_render(self.improved_dict | kwargs)}
-        if isinstance(css_in, str | Path):
-            css_in = [css_in]
-        html_folder = Path(jinja_env.loader.__getattribute__("searchpath")[0])
-        css_in = ["styles", self._sql_name.lower()] + css_in
-        css_in = [html_folder.joinpath("css", f"{c}.css") for c in css_in]
-        if isinstance(js_in, str | Path):
-            js_in = [js_in]
-        js_in = ["bridge", "details", self._sql_name.lower()] + js_in
-        js_in = [html_folder.joinpath("js", f"{j}.js") for j in js_in]
-        css_out = []
-        for css in css_in:
-            if not css.exists():
-                logger.warning(f"CSS file {css} does not exist; skipping.")
-                continue
-            with open(css, "r") as f:
-                css_out.append(f.read())
-        js_out = []
-        for js in js_in:
-            if not js.exists():
-                logger.warning(f"JS file {js} does not exist; skipping.")
-                continue
-            with open(js, "r") as f:
-                js_out.append(f.read())
-        return self.details_template.render(css=css_out, js=js_out, **details)
+    # def to_html(self, css_in: List[str| Path] | str = [], js_in: List[str | Path] | str = [],
+    #                         **kwargs) -> str:
+    #     details_name = self.details_template.name.lower().replace("_details.html", "")
+    #     details = {details_name: self.clean_details_for_render(self.improved_dict | kwargs)}
+    #     if isinstance(css_in, str | Path):
+    #         css_in = [css_in]
+    #     html_folder = Path(jinja_env.loader.__getattribute__("searchpath")[0])
+    #     css_in = ["styles", self._sql_name.lower()] + css_in
+    #     css_in = [html_folder.joinpath("css", f"{c}.css") for c in css_in]
+    #     if isinstance(js_in, str | Path):
+    #         js_in = [js_in]
+    #     js_in = ["bridge", "details", self._sql_name.lower()] + js_in
+    #     js_in = [html_folder.joinpath("js", f"{j}.js") for j in js_in]
+    #     css_out = []
+    #     for css in css_in:
+    #         if not css.exists():
+    #             logger.warning(f"CSS file {css} does not exist; skipping.")
+    #             continue
+    #         with open(css, "r") as f:
+    #             css_out.append(f.read())
+    #     js_out = []
+    #     for js in js_in:
+    #         if not js.exists():
+    #             logger.warning(f"JS file {js} does not exist; skipping.")
+    #             continue
+    #         with open(js, "r") as f:
+    #             js_out.append(f.read())
+    #     return self.details_template.render(css=css_out, js=js_out, **details)
 
-    def _details_html(self, *args, **kwargs):
+    def to_html(self, *args, **kwargs):
         from webui import css
         page = h.html[
             h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
-            self._body_html
+            self._body_html,
+            h.script[Markup(DETAILS_PAGE_JS)]
         ]
         return _plain(page)
 

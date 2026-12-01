@@ -15,8 +15,10 @@ from backend.validators.shared import coerce_none_to_na, parse_optional_datetime
 from backend.validators.pydant import PydConcrete, SourcedField, _coerce_datetime_field, _coerce_int_field, _coerce_str_field, RelationshipField
 from backend.validators.pydant.abstract import PydEquipmentRole, PydProcedureType, PydReagent, PydResultsType, PydReagentRole
 from pandas import DataFrame
+from markupsafe import Markup
 import htpy as h
 from webui.components import *
+from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
     convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys
@@ -1065,10 +1067,30 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 h.button(type="button")[h.h3[h.u["Equipment:"]]], h.br,
                 _render_dataframe(self.equipment_table), h.br
             ] if dict_.get("equipment") else "",
+            h.div(class_="info_results")[
+                h.button(type="button")[h.h3[h.u["Results:"]]],
+                (
+                    [
+                        h.u[h.h4[f"{handle_keys(key)}:"]],
+                        h.div(class_="info_result_container", style="border: 1px double black;")[
+                            h.br,
+                            (
+                                [
+                                    [[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(handle_results(v)), h.br] for k, v in result.items()],
+                                    h.br,
+                                ]
+                                for result in value
+                            ),
+                        ],
+                        h.br,
+                    ]
+                    for key, value in dict_['results'].items()
+                ),
+            ] if dict_.get("results") else "",
             h.div(id=f"{dict_['name']}_samples")[
                 h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
                 self.make_procedure_platemap(creation=False)
-            ] if dict_['sample'] else ""
+            ] if dict_.get('sample') else ""
         ]
         return body
     
