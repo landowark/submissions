@@ -1224,6 +1224,7 @@ class ProcedureType(BaseClass):
         pydrun = run.to_pydantic() if run is not None else None
         sample_list = []
         if run is not None:
+            # Put run samples in to new procedure
             for iii, assoc in enumerate(run.runsampleassociation, start=1):
                 assoc: RunSampleAssociation
                 sample = assoc.to_PydProcedureSampleAssociation(procedure=Procedure())  # or a dummy PydProcedure

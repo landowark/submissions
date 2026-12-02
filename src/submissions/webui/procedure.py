@@ -9,7 +9,7 @@ from datetime import datetime
 from pprint import pformat
 from typing import Callable, List
 import webview
-from tools import DictMode, render_details_template, find_first_matching_dict
+from tools import DictMode, render_details_template, find_first_matching_dict, handle_results
 from .modal import add_buttons
 from .window_thread import WindowThread, on_window_thread
 

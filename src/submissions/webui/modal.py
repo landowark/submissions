@@ -4,6 +4,7 @@ Blocking windows for the web UI: the pywebview stand-in for QDialog.exec().
 from __future__ import annotations
 import threading
 import webview
+from .components import *
 
 # NOTE: Calls pywebview.api directly so pages without bridge.js can use it too.
 MODAL_BUTTONS = """
@@ -39,7 +40,7 @@ def add_buttons(html: str) -> str:
     Puts OK/Cancel at the end of a page's body.
     """
     if "</body>" in html:
-        return html.replace("</body>", MODAL_BUTTONS + "</body>", 1)
+        return _plain(html).replace("</body>", MODAL_BUTTONS + "</body>", 1)
     return html + MODAL_BUTTONS
 
 def exec_window(title: str, html: str, api: ModalApi, width: int = 900, height: int = 650) -> bool:

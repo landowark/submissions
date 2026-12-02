@@ -1139,7 +1139,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             h.h1[h.u["Reagents"]], h.br,
                             (h.div(class_="reagentrole_container")[
                                 h.input(type="checkbox", class_="procedure_checkbox", id=f"{assoc.reagentrole}_check"), h.label(for_=assoc.reagentrole)[assoc.reagentrole],
-                                h.select(class_="reagentrole dropdown", id=assoc.reagentrole, name=assoc.reagentrole, multiple=assoc.multiselect),
+                                h.select(class_="reagentrole dropdown", id=assoc.reagentrole, name=assoc.reagentrole, multiple=assoc.multiselect)[
+                                    (_option(rr) for rr in self.get_possible_reagentlots(assoc.reagentrole))
+                                ],
                                 h.div(class_="new_reagent", id=f"new_{assoc.reagentrole}"), h.br
                             ] for assoc in self.proceduretype.proceduretypereagentroleassociation)
                         ]
@@ -1150,20 +1152,20 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                 ],
                 h.h1[h.u["Equipment"]],
-                (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
-                    h.div[
-                        h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
-                        h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
-                    ],
-                    h.div[
-                        h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
-                        h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
-                    ],
-                    h.div[
-                        h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
-                        h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
-                    ], h.br
-                ] for equipmentrole in self.proceduretype.equipmentrole),
+                # (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
+                #     h.div[
+                #         h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
+                #         h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
+                #     ],
+                #     h.div[
+                #         h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
+                #         h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
+                #     ],
+                #     h.div[
+                #         h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
+                #         h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
+                #     ], h.br
+                # ] for equipmentrole in self.proceduretype.equipmentrole),
                 h.nav(class_="flexDiv context-menu", id="context-menu")[
                     h.h4(id="menu-header"),
                     h.ul(class_="context-menu__items no-bullets")[
