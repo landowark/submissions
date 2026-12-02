@@ -3076,7 +3076,7 @@ class RunSampleAssociation(BaseClass):
                         is_control=getattr(sample, "is_control", Parser.check_sample_id(sample_id=sample.sample_id)),
                         run=self.run.rsl_plate_number
                     )
-        output.sample_id = self.sample.sample_id 
+        # output.sample_id = self.sample.sample_id
         try:
             output.submission_rank = self.misc_info.get('submission_rank', None)
         except KeyError:

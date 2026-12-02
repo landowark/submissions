@@ -95,8 +95,8 @@ class ProcedureApi(object):
             raise TypeError(f"Unexpected procedure type: {procedure.proceduretype}")
         self._procedure = procedure
         self._run = procedure.run
-        self._proceduretype_dict = procedure.reorder_proceduretype_by_procedure()
-        self._platemap = self._proceduretype_dict['platemap']
+        # self._proceduretype_dict = procedure.reorder_proceduretype_by_procedure()
+        # self._platemap = self._proceduretype_dict['platemap']
         procedure.update_samples(sample_list=list(constructed_sample_list(procedure)))
         if not all(item.procedure_rank > 0 for item in procedure.sample):
             logger.error("Got some messed up samples here.")
@@ -104,16 +104,17 @@ class ProcedureApi(object):
         return f"{verb} {procedure.proceduretype.name} for {plate_name(self._run)}", self._page()
 
     def _page(self) -> str:
-        html = render_details_template(
-            template="procedure_creation",
-            js_in=["procedure_form", "grid_drag", "context_menu"],
-            proceduretype=self._proceduretype_dict,
-            run=self._run.improved_dict,
-            procedure=self._procedure,
-            platemap=self._platemap,
-            now=datetime.now(),
-            edit=self._edit,
-        )
+        # html = render_details_template(
+        #     template="procedure_creation",
+        #     js_in=["procedure_form", "grid_drag", "context_menu"],
+        #     proceduretype=self._proceduretype_dict,
+        #     run=self._run.improved_dict,
+        #     procedure=self._procedure,
+        #     platemap=self._platemap,
+        #     now=datetime.now(),
+        #     edit=self._edit,
+        # )
+        html = self._procedure.procedure_creation_form(edit=self._edit)
         return add_buttons(html)
 
     def _set_text(self, key: str, new_value: str) -> None:

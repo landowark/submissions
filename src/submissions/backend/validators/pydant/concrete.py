@@ -1199,7 +1199,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return page
 
     
-    
 class PydClientSubmission(PydConcrete):
 
     filepath: Path | None = Field(default=None)

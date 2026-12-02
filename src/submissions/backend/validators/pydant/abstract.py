@@ -403,7 +403,6 @@ class PydProcedureType(PydAbstract):
         ]
         return plate
 
-    
     def pad_sample_dicts(self, sample_dicts: List[PydSample]) -> Generator[PydSample, None, None]:
         """
         Pads out a list of sample dicts to the length of an associated plate.
