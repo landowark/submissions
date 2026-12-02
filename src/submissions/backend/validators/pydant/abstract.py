@@ -276,7 +276,7 @@ class PydProcedureType(PydAbstract):
     submissiontype: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Submission Types using this type.", repr=False, validate_default=True)
     resultstype: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Results Types used by this type.", repr=False)
     equipmentrole: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Equipment roles used by this type.", repr=False)
-    reagentrole: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Reagent roles used by this type.", repr=False)
+    reagentrole: Annotated[List[str | dict | PydReagentRole], RelationshipField(uselist=True)] = Field(default_factory=list, description="Reagent roles used by this type.", repr=False)
     info_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Info fields to write on export", repr=False)
     sample_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Sample fields to write on export", repr=False)
     reagent_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Reagent fields to write on export", repr=False)

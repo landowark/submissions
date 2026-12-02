@@ -1295,6 +1295,18 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
     def has_field(cls, fieldname):
         return fieldname in cls.model_fields
 
+    def expand_field(self, fieldname):
+        replacement_value = getattr(self.sql_instance, fieldname, None)
+        match replacement_value:
+            case _AssociationList() | InstrumentedList():
+                output = [r_value.to_pydantic() for r_value in replacement_value if hasattr(r_value, "to_pydantic")]
+            case _:
+                try:
+                    output = replacement_value.to_pydantic()
+                except AttributeError:
+                    return None
+        setattr(self, fieldname, output)
+        
 
 class PydAbstract(PydBaseClass):
 

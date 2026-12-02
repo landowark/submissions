@@ -1015,9 +1015,12 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
     :param input_value: The input object.
     :type input_value: dict | bool | str | datetime | date | None
     """
+    from backend.validators import SourcedField
     if isinstance(value, dict):
         value = value.get("value", value)
     match value:
+        case SourcedField():
+            output = handle_results(value=value.value)
         case list():
             output = "<br>".join([handle_results(item) for item in value])
         case bool():
@@ -1149,6 +1152,8 @@ def bubble_to_top_of_list(list_: list, value_to_match, key: str | None = None):
     Returns:
         None. The list is modified in place.
     """
+    if value_to_match is None:
+        return list_
     from backend.validators.pydant import PydBaseClass
     from backend.db.models import BaseClass
     if all(isinstance(item, dict) for item in list_) or all(issubclass(item.__class__, (BaseClass, PydBaseClass)) for item in list_):

@@ -21,7 +21,7 @@ from webui.components import *
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys, bubble_to_top_of_list
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run
@@ -953,7 +953,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         self.proceduretype = self._strip_procedure_refs(proceduretype_dict)
         return proceduretype_dict
     
-    def make_procedure_platemap(self, creation: bool = False) -> str:
+    def make_procedure_platemap(self, creation: bool = False) -> h.Element:
         """
         Make a platemap for this procedure.
 
@@ -1000,6 +1000,21 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         else:
             return {}
 
+    def get_reagentlot_used_for_reagentrole(self, reagentrole: str):
+        return next((reagentlot for reagentlot in self.reagentlot if reagentlot.reagentrole == reagentrole), None)
+
+    def get_possible_reagentlots(self, reagentrole: str):
+        from backend.db.models import ProcedureTypeReagentRoleAssociation
+        assoc: ProcedureTypeReagentRoleAssociation | None = next(
+                (rr for rr in self.proceduretype.sql_instance.proceduretypereagentroleassociation if rr.reagentrole.name == reagentrole and rr.proceduretype.name == self.proceduretype.name)
+                , None
+            )
+        if not assoc:
+            return
+        lots = assoc.active_reagentlots
+        lots = bubble_to_top_of_list(lots, self.get_reagentlot_used_for_reagentrole(reagentrole=reagentrole))
+        return lots
+            
     @property
     def used_reagentlots(self) -> List[str]:
         return [item.name for item in self.sql_instance.reagentlot]
@@ -1047,6 +1062,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
 
     def _body_html(self, is_child: bool = False):
+        """
+        Details html body
+        """
         dict_ = self.improved_dict
         if is_child:
             element = h.div
@@ -1093,6 +1111,93 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             ] if dict_.get('sample') else ""
         ]
         return body
+
+    def procedure_creation_form(self, edit: bool = False):
+        from webui.components import default_head, _option
+        verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
+        title = f"{verb} for {self.run.rsl_plate_number}"
+        self.proceduretype.expand_field("proceduretypereagentroleassociation")
+        platemap = self.make_procedure_platemap(creation = not edit)
+        page = h.html[
+            default_head(title=title),
+            h.body[
+                h.h1[title], h.br, h.br,
+                h.div(class_="procedure_creation_leftright")[
+                    h.div(class_="left")[
+                        h.form[
+                            h.label(for_="technician")["Technician"], h.br,
+                            h.input(type="text", class_="form_text full", id="technician", name="technician", width="100%", value=handle_results(self.technician)), h.br, h.br,
+                            h.label(for_="repeat")["Repeat:"], h.br,
+                            h.input(type="checkbox", id="repeat", name="repeat", value=self.repeat), h.br,
+                            h.select(class_="dropdown hidden_input", id="repeat_of")[
+                                _option(value="")
+                            ], h.br, h.br,
+                            h.label(for_="started_dated")["Started Date:"], h.br,
+                            h.input(type="datetime-local", id="started_date", class_="form_text", value=handle_results(self.started_date, keep_iso=True)), h.br,
+                            h.label(for_="completed_dated")["Completed Date:"], h.br,
+                            h.input(type="datetime-local", id="completed_date", class_="form_text", value=handle_results(self.completed_date, keep_iso=True), disabled=not edit), h.br,
+                            h.h1[h.u["Reagents"]], h.br,
+                            (h.div(class_="reagentrole_container")[
+                                h.input(type="checkbox", class_="procedure_checkbox", id=f"{assoc.reagentrole}_check"), h.label(for_=assoc.reagentrole)[assoc.reagentrole],
+                                h.select(class_="reagentrole dropdown", id=assoc.reagentrole, name=assoc.reagentrole, multiple=assoc.multiselect),
+                                h.div(class_="new_reagent", id=f"new_{assoc.reagentrole}"), h.br
+                            ] for assoc in self.proceduretype.proceduretypereagentroleassociation)
+                        ]
+                    ],
+                    h.div(class_="right")[
+                        h.h1["Plate Map:"] if platemap else "",
+                        platemap if platemap else ""
+                    ]
+                ],
+                h.h1[h.u["Equipment"]],
+                (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
+                    h.div[
+                        h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
+                        h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
+                    ],
+                    h.div[
+                        h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
+                        h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
+                    ],
+                    h.div[
+                        h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
+                        h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
+                    ], h.br
+                ] for equipmentrole in self.proceduretype.equipmentrole),
+                h.nav(class_="flexDiv context-menu", id="context-menu")[
+                    h.h4(id="menu-header"),
+                    h.ul(class_="context-menu__items no-bullets")[
+                        h.li(class_="context-menu__item")[
+                            h.a(href="#", class_="context-menu__link", data_action="InsertSample")[
+                                h.i(class_="fa fa-eye")["Insert Sample"]
+                            ]
+                        ],
+                        h.li(class_="context-menu__item")[
+                            h.a(href="#", class_="context-menu__link", data_action="InsertEN")[
+                                h.i(class_="fa fa-edit")["Insert EN"]
+                            ]
+                        ],
+                        h.li(class_="context-menu__item")[
+                            h.a(href="#", class_="context-menu__link", data_action="InsertPositive")[
+                                h.i(class_="fa fa-edit")["Insert Positive"]
+                            ]
+                        ],
+                        h.li(class_="context-menu__item")[
+                            h.a(href="#", class_="context-menu__link", data_action="InsertNegative")[
+                                h.i(class_="fa fa-edit")["Insert Negative Control"]
+                            ]
+                        ],    
+                        h.li(class_="context-menu__item")[
+                            h.a(href="#", class_="context-menu__link", data_action="RemoveSample")[
+                                h.i(class_="fa fa-times")["Remove Sample"]
+                            ]
+                        ],    
+                    ]
+                ]
+            ]
+        ]
+        return page
+
     
     
 class PydClientSubmission(PydConcrete):
@@ -1353,13 +1458,13 @@ class PydClientSubmission(PydConcrete):
             for r in worksheet.rows:
                 c.writerow([cell.value for cell in r])
 
-    def to_html(self, **kwargs):
-        details = self.improved_dict_expand_fields(fields=[{"run": "sample"}, "sample"])
-        details['sample'] = [sample.sample_id for sample in self.sql_instance.sample]
-        details['run'] = [run.to_pydantic().improved_dict_expand_fields(fields=[{"procedure":["sample"]}, "sample"], include_procedures=True) for run in self.sql_instance.run]
-        # Up to this point, the samples are fine.
-        output = super().to_html(**details)
-        return output
+    # def to_html(self, **kwargs):
+    #     details = self.improved_dict_expand_fields(fields=[{"run": "sample"}, "sample"])
+    #     details['sample'] = [sample.sample_id for sample in self.sql_instance.sample]
+    #     details['run'] = [run.to_pydantic().improved_dict_expand_fields(fields=[{"procedure":["sample"]}, "sample"], include_procedures=True) for run in self.sql_instance.run]
+    #     # Up to this point, the samples are fine.
+    #     output = super().to_html(**details)
+    #     return output
 
     def add_run_comments(self, run: PydRun):
         if isinstance(run.comment, SourcedField):
@@ -1564,10 +1669,10 @@ class PydRun(PydConcrete):
         output['sample_count'] = self.sample_count
         return output
 
-    def to_html(self, **kwargs):
-        details = self.improved_dict_expand_fields(fields=['procedure', 'sample'])
-        output = super().to_html(**details)
-        return output
+    # def to_html(self, **kwargs):
+    #     details = self.improved_dict_expand_fields(fields=['procedure', 'sample'])
+    #     output = super().to_html(**details)
+    #     return output
 
     def add_samples(self, samples):
         if not isinstance(samples, list):

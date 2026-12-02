@@ -4,8 +4,10 @@ Details windows for the web UI. Replaces frontend.widgets.submission_details.Sub
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
+from webui.components import _plain
 from datetime import datetime
 from getpass import getuser
+import htpy as h
 import webview
 from .api import db_call
 
@@ -31,6 +33,15 @@ class DetailsApi(object):
         self._current = None
         self._history = []
 
+    def _toolbar(self):
+        disabled="" if self._history else " disabled"
+        bar = h.div(id="details-toolbar", style="padding: 6px 0 10px; display: flex; gap: 8px;")[
+            h.button(type="button", id="details-back", disabled=disabled)["Back"],
+            h.button(type="button", onclick="window.print()")["Export PDF"]
+        ]
+        sty = h.style["@media print {{ #details-toolbar {{ display: none; }} }}"]
+        return bar + sty
+
     def _page(self, obj) -> tuple[str, str]:
         """
         Renders an object's details page.
@@ -39,20 +50,22 @@ class DetailsApi(object):
         """
         pyd = obj.to_pydantic()
         html = pyd.to_html(creation=False)
-        html = html.replace("<body>", "<body>" + TOOLBAR.format(disabled="" if self._history else " disabled"), 1)
+        html = html.replace("<body>", "<body>" + _plain(self._toolbar), 1)
         return f"{pyd.__class__.__name__} Details - {pyd.name}", html
 
-    def _show(self, obj, push: bool = True) -> None:
+    def _show(self, obj, push: bool = True) -> dict:
         if push and self._current is not None:
             self._history.append(self._current)
         self._current = (type(obj), obj.id)
         title, html = self._page(obj)
         self._window.set_title(title)
-        self._window.load_html(html)
+        # self._window.load_html(html)
+        return dict(title=title, html=html)
 
     def _reload(self, push: bool = False) -> None:
         model, id = self._current
-        self._show(self._ctx.database.session().get(model, id), push=push)
+        # self._show(self._ctx.database.session().get(model, id), push=push)
+        return self._show(self._ctx.database.session().get(model, id), push=push)
 
     @db_call
     def show_sub_details(self, sub_name: str, sub_type: str) -> None:
@@ -72,7 +85,8 @@ class DetailsApi(object):
         if obj is None:
             logger.error(f"{sub_type} with name {sub_name} not found.")
             return
-        self._show(obj)
+        # self._show(obj)
+        return self._show(obj)
 
     @db_call
     def sign_off(self, run_name: str) -> None:
@@ -85,14 +99,14 @@ class DetailsApi(object):
         run.signed_by = getuser()
         run.completed_date = datetime.now()
         run.save()
-        self._reload()
+        return self._reload()
 
     @db_call
     def back(self) -> None:
         if not self._history:
             return
         self._current = self._history.pop()
-        self._reload()
+        return self._reload()
 
 def open_details_window(ctx, obj) -> None:
     """

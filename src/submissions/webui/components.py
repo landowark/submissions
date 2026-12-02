@@ -23,6 +23,13 @@ def _plain(node) -> str:
 def _tab(spaces:int):
     return nbsp * spaces
 
+def default_head(title: str):
+    from . import css
+    return h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(css)]]
+
+def _option(value):
+    return h.option(value=value)[value]
+
 def _asset(kind: str, name: str) -> Markup:
     """
     The contents of templates/<kind>/<name>.<kind> (css or js), inlined as render_details_template does.
@@ -168,4 +175,5 @@ def _render_dataframe(df: DataFrame, index: bool = False):
 
 
 __all__ = ["_plain", "_asset", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
-           "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe"]
+           "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe", "default_head",
+           "_option"]

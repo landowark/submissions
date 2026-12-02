@@ -10,7 +10,7 @@ from sqlalchemy.ext.mutable import MutableList
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
 from datetime import datetime, timedelta
-from tools import check_authorization, classproperty, iterable_enforcer, setup_lookup, timezone, bubble_to_top_of_list
+from tools import check_authorization, classproperty, iterable_enforcer, setup_lookup, timezone, bubble_to_top_of_list, flatten_list
 from typing import List, TYPE_CHECKING
 from backend.validators.shared import parse_expiry, vet_comment, booleanize, Booleanize
 from .. import BaseClass, LogMixin
@@ -286,6 +286,13 @@ class ReagentRole(BaseClass):
                 used_reagents.append(reagent)
         return used_reagents
 
+    # def get_active_reagentlots(self, proceduretype: str | ProcedureType):
+    #     used_reagents = self.get_reagents(proceduretype=proceduretype)
+    #     lots = flatten_list([item.reagentlot for item in used_reagents])
+    #     for reagentlot in lots:
+    #         if reagentlot.active:
+    #             yield reagentlot.name
+            
     
 class Reagent(BaseClass, LogMixin):
     """
@@ -1395,6 +1402,13 @@ class ProcedureTypeReagentRoleAssociation(BaseClass):
         :rtype: List[str]
         """
         return bubble_to_top_of_list(reagentlot_list, self.last_used.name)
+
+    @property
+    def active_reagentlots(self):
+        used_reagents = self.reagentrole.get_reagents(proceduretype=self.proceduretype)
+        lots = flatten_list([item.reagentlot for item in used_reagents])
+        return self.bubble_last_used([reagentlot.name for reagentlot in lots if reagentlot.active])
+        
         
 
 class ProcedureReagentLotAssociation(BaseClass):
