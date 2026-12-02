@@ -462,15 +462,15 @@ ul.no-bullets {
     margin: 0;
 }
 
-.negativecontrol {
+.well.negativecontrol {
     background-color: cyan;
 }
 
-.positivecontrol {
+.well.positivecontrol {
     background-color: pink;
 }
 
-.sample {
+.well.sample {
     background-color: greenyellow;
 }
 
