@@ -23,7 +23,7 @@ from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys, bubble_to_top_of_list
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run
@@ -1025,20 +1025,20 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return [item.name for item in run.procedure
                 if item.proceduretype.name == proceduretype and item.id != own_id and not repeat_regex.match(item.name)]
 
-    def get_reagentlot_used_for_reagentrole(self, reagentrole: str):
-        return next((reagentlot for reagentlot in self.reagentlot if reagentlot.reagentrole == reagentrole), None)
+    # def get_reagentlot_used_for_reagentrole(self, reagentrole: str):
+    #     return next((reagentlot for reagentlot in self.reagentlot if reagentlot.reagentrole == reagentrole), None)
 
-    def get_possible_reagentlots(self, reagentrole: str):
-        from backend.db.models import ProcedureTypeReagentRoleAssociation
-        assoc: ProcedureTypeReagentRoleAssociation | None = next(
-                (rr for rr in self.proceduretype.sql_instance.proceduretypereagentroleassociation if rr.reagentrole.name == reagentrole and rr.proceduretype.name == self.proceduretype.name)
-                , None
-            )
-        if not assoc:
-            return
-        lots = assoc.active_reagentlots
-        lots = bubble_to_top_of_list(lots, self.get_reagentlot_used_for_reagentrole(reagentrole=reagentrole))
-        return lots
+    # def get_possible_reagentlots(self, reagentrole: str):
+    #     from backend.db.models import ProcedureTypeReagentRoleAssociation
+    #     assoc: ProcedureTypeReagentRoleAssociation | None = next(
+    #             (rr for rr in self.proceduretype.sql_instance.proceduretypereagentroleassociation if rr.reagentrole.name == reagentrole and rr.proceduretype.name == self.proceduretype.name)
+    #             , None
+    #         )
+    #     if not assoc:
+    #         return
+    #     lots = assoc.active_reagentlots
+    #     lots = bubble_to_top_of_list(lots, self.get_reagentlot_used_for_reagentrole(reagentrole=reagentrole))
+    #     return lots
             
     @property
     def used_reagentlots(self) -> List[str]:

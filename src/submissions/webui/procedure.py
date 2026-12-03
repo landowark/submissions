@@ -9,7 +9,6 @@ from datetime import datetime
 from pprint import pformat
 from typing import Callable, List
 import webview
-from tools import DictMode, render_details_template, find_first_matching_dict, handle_results
 from .modal import add_buttons
 from .window_thread import WindowThread, on_window_thread
 
@@ -71,8 +70,8 @@ class ProcedureApi(object):
         self._on_done = on_done
         self._procedure = None
         self._run = None
-        self._proceduretype_dict = None
-        self._platemap = None
+        # self._proceduretype_dict = None
+        # self._platemap = None
 
     def _load(self, run_id: int | None, proceduretype_name: str | None, procedure_id: int | None) -> tuple[str, str]:
         """
@@ -180,83 +179,83 @@ class ProcedureApi(object):
     def log(self, logtext: str) -> None:
         logger.debug(logtext)
 
-    @on_window_thread
-    def add_new_reagent(self, reagentrole: str, reagent: str, lot: str, expiry: str) -> None:
-        from backend.validators.pydant import PydReagentLot
-        from backend.db.models import ReagentLot
-        expiry = datetime.combine(datetime.strptime(expiry, "%Y-%m-%d"), datetime.max.time())
-        pyd = PydReagentLot(reagent=reagent, lot=lot, expiry=expiry, active=True)
-        # NOTE: If the underlying SQL instance has not been saved yet, ensure a DB row exists.
-        if getattr(pyd.sql_instance, "id", None) is None:
-            existing_lot = ReagentLot.query(reagent=reagent, lot=lot, limit=1)
-            if existing_lot:
-                pyd.sql_instance = existing_lot
-                existing_lot.active = True
-            else:
-                new_lot = ReagentLot(reagent=reagent, lot=lot, expiry=expiry, active=True)
-                new_lot.save()
-                pyd.sql_instance = new_lot
-        reagentrole_idx, rr_dummy = find_first_matching_dict(key="name", value_to_match=reagentrole,
-                                                            list_of_dicts=self._proceduretype_dict['reagentrole'],
-                                                            mode=DictMode.INDEX)
-        reagent_idx, _ = find_first_matching_dict(key="name", value_to_match=reagent,
-                                                list_of_dicts=rr_dummy['reagent'], mode=DictMode.POP)
-        self._proceduretype_dict['reagentrole'][reagentrole_idx]['reagent'][reagent_idx]['reagentlot'].insert(0, pyd)
-        self._window.load_html(self._page())
+    # @on_window_thread
+    # def add_new_reagent(self, reagentrole: str, reagent: str, lot: str, expiry: str) -> None:
+    #     from backend.validators.pydant import PydReagentLot
+    #     from backend.db.models import ReagentLot
+    #     expiry = datetime.combine(datetime.strptime(expiry, "%Y-%m-%d"), datetime.max.time())
+    #     pyd = PydReagentLot(reagent=reagent, lot=lot, expiry=expiry, active=True)
+    #     # NOTE: If the underlying SQL instance has not been saved yet, ensure a DB row exists.
+    #     if getattr(pyd.sql_instance, "id", None) is None:
+    #         existing_lot = ReagentLot.query(reagent=reagent, lot=lot, limit=1)
+    #         if existing_lot:
+    #             pyd.sql_instance = existing_lot
+    #             existing_lot.active = True
+    #         else:
+    #             new_lot = ReagentLot(reagent=reagent, lot=lot, expiry=expiry, active=True)
+    #             new_lot.save()
+    #             pyd.sql_instance = new_lot
+    #     reagentrole_idx, rr_dummy = find_first_matching_dict(key="name", value_to_match=reagentrole,
+    #                                                         list_of_dicts=self._proceduretype_dict['reagentrole'],
+    #                                                         mode=DictMode.INDEX)
+    #     reagent_idx, _ = find_first_matching_dict(key="name", value_to_match=reagent,
+    #                                             list_of_dicts=rr_dummy['reagent'], mode=DictMode.POP)
+    #     self._proceduretype_dict['reagentrole'][reagentrole_idx]['reagent'][reagent_idx]['reagentlot'].insert(0, pyd)
+    #     self._window.load_html(self._page())
 
-    @on_window_thread
-    def update_reagent(self, reagentrole: str, name_lot_expiry: str | List[str], checked: bool = True) -> None:
-        if name_lot_expiry in ("", "--New--"):
-            return
-        if not isinstance(name_lot_expiry, list):
-            name_lot_expiry = [name_lot_expiry]
-        multiple = len(name_lot_expiry) > 1
-        for item in name_lot_expiry:
-            try:
-                name, lot = item.split(" - ", 1)
-            except ValueError as e:
-                logger.exception(f"Could not split reagent name and lot from: {name_lot_expiry} due to {e}")
-                continue
-            self._procedure.update_reagents(reagentrole=reagentrole, name=name, lot=lot, checked=checked, multiple=multiple)
+    # @on_window_thread
+    # def update_reagent(self, reagentrole: str, name_lot_expiry: str | List[str], checked: bool = True) -> None:
+    #     if name_lot_expiry in ("", "--New--"):
+    #         return
+    #     if not isinstance(name_lot_expiry, list):
+    #         name_lot_expiry = [name_lot_expiry]
+    #     multiple = len(name_lot_expiry) > 1
+    #     for item in name_lot_expiry:
+    #         try:
+    #             name, lot = item.split(" - ", 1)
+    #         except ValueError as e:
+    #             logger.exception(f"Could not split reagent name and lot from: {name_lot_expiry} due to {e}")
+    #             continue
+    #         self._procedure.update_reagents(reagentrole=reagentrole, name=name, lot=lot, checked=checked, multiple=multiple)
 
-    @on_window_thread
-    def get_reagent_names(self, reagentrole_name: str) -> list:
-        from backend.db.models import ReagentRole
-        reagentrole = ReagentRole.query(name=reagentrole_name, limit=1)
-        if not reagentrole:
-            return []
-        return [getattr(item, "name", str(item)) for item in reagentrole.get_reagents(proceduretype=self._procedure.proceduretype)]
+    # @on_window_thread
+    # def get_reagent_names(self, reagentrole_name: str) -> list:
+    #     from backend.db.models import ReagentRole
+    #     reagentrole = ReagentRole.query(name=reagentrole_name, limit=1)
+    #     if not reagentrole:
+    #         return []
+    #     return [getattr(item, "name", str(item)) for item in reagentrole.get_reagents(proceduretype=self._procedure.proceduretype)]
 
-    @on_window_thread
-    def get_reagentlot_names(self, reagentrole_name: str) -> list:
-        from backend.db.models import ReagentRole
-        role = ReagentRole.query(name=reagentrole_name, limit=1)
-        if not role:
-            return []
-        # NOTE: Normalise proceduretype to the SQL-backed ProcedureType when possible
-        proc_type = getattr(self._procedure.proceduretype, "sql_instance", self._procedure.proceduretype)
-        assoc = next((item for item in role.reagentroleproceduretypeassociation if item.proceduretype == proc_type), None)
-        names: list[str] = []
-        for reagent in role.get_reagents(proceduretype=self._procedure.proceduretype):
-            for lot in getattr(reagent, 'reagentlot', []):
-                # NOTE: Lots may be SQL objects or, in fallback/pydantic cases, simple strings.
-                if isinstance(lot, str):
-                    names.append(lot)
-                    continue
-                lot_name = getattr(lot, 'name', None)
-                if lot_name is not None and (getattr(lot, 'active', True) or lot_name in self._procedure.used_reagentlots):
-                    names.append(lot_name)
-        if assoc and getattr(assoc, 'last_used', None) is not None:
-            names = assoc.bubble_last_used(reagentlot_list=names)
-        return names
+    # @on_window_thread
+    # def get_reagentlot_names(self, reagentrole_name: str) -> list:
+    #     from backend.db.models import ReagentRole
+    #     role = ReagentRole.query(name=reagentrole_name, limit=1)
+    #     if not role:
+    #         return []
+    #     # NOTE: Normalise proceduretype to the SQL-backed ProcedureType when possible
+    #     proc_type = getattr(self._procedure.proceduretype, "sql_instance", self._procedure.proceduretype)
+    #     assoc = next((item for item in role.reagentroleproceduretypeassociation if item.proceduretype == proc_type), None)
+    #     names: list[str] = []
+    #     for reagent in role.get_reagents(proceduretype=self._procedure.proceduretype):
+    #         for lot in getattr(reagent, 'reagentlot', []):
+    #             # NOTE: Lots may be SQL objects or, in fallback/pydantic cases, simple strings.
+    #             if isinstance(lot, str):
+    #                 names.append(lot)
+    #                 continue
+    #             lot_name = getattr(lot, 'name', None)
+    #             if lot_name is not None and (getattr(lot, 'active', True) or lot_name in self._procedure.used_reagentlots):
+    #                 names.append(lot_name)
+    #     if assoc and getattr(assoc, 'last_used', None) is not None:
+    #         names = assoc.bubble_last_used(reagentlot_list=names)
+    #     return names
 
-    @on_window_thread
-    def get_selected_reagent(self, reagentrole_name: str) -> dict:
-        assoc = next((a for a in self._procedure.reagentlot
-                    if getattr(a.reagentrole, "name", a.reagentrole) == reagentrole_name), None)
-        if not assoc:
-            return {}
-        return {"reagentlot": getattr(assoc.reagentlot, "name", assoc.reagentlot)}
+    # @on_window_thread
+    # def get_selected_reagent(self, reagentrole_name: str) -> dict:
+    #     assoc = next((a for a in self._procedure.reagentlot
+    #                 if getattr(a.reagentrole, "name", a.reagentrole) == reagentrole_name), None)
+    #     if not assoc:
+    #         return {}
+    #     return {"reagentlot": getattr(assoc.reagentlot, "name", assoc.reagentlot)}
 
     # @on_window_thread
     # def get_equipment_names(self, equipmentrole: str) -> list:
