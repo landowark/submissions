@@ -796,6 +796,14 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         from backend.db.models import Procedure
         # Filter invalid samples up front so the base relationship handler wires only valid ones.
         self.sample = [s for s in self.sample if PydSample.is_sample_id_valid(s)]
+        if self.new and isinstance(self.sql_instance, Procedure) and self.sql_instance.id is None:
+            # NOTE: A procedure being added is always a new row. The base to_sql would look it up by name
+            # (run - type - start date), find any existing procedure of the same type started at the same minute and
+            # save over it, or, with a new start date, create a row with no procedure type (improved_dict then fails).
+            self.sql_instance.run = getattr(self.run, "sql_instance", None) or self.sql_instance.run
+            self.sql_instance.proceduretype = getattr(self.proceduretype, "sql_instance", None) or self.sql_instance.proceduretype
+            self.sql_instance.misc_info = {k: v for k, v in self.model_extra.items()}
+            object.__setattr__(self, "new", False)   # resolved: skip the base class's name lookup
         self.sql_instance: Procedure = super().to_sql(update=update)  # sets sample/reagentlot/equipment once
         assert self.run is not None
         if not update:
