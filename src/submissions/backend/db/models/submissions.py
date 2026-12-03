@@ -1133,14 +1133,14 @@ class Run(BaseClass, LogMixin):
         :param value: Input value.
         :type value: str | dict | PydClientSubmission | ClientSubmission
         """
-        from backend.validators.pydant import PydProcedure
+        from backend.validators.pydant import PydClientSubmission
         match value:
             case str():
                 output = ClientSubmission.query(name=value, limit=1)
             case dict():
                 output = ClientSubmission.query_or_create(**value)
-            case PydProcedure():
-                output = value.to_sql(update=False)
+            case PydClientSubmission():
+                output = value.sql_instance if isinstance(value.sql_instance, ClientSubmission) else value.to_sql(update=False)
             case ClientSubmission():
                 output = value
             case _:
@@ -2613,13 +2613,13 @@ class ClientSubmissionSampleAssociation(BaseClass):
 
     @clientsubmission.setter
     def clientsubmission(self, value):
-        from backend.validators.pydant import PydProcedure
+        from backend.validators.pydant import PydClientSubmission
         match value:
             case str():
                 output = ClientSubmission.query(name=value, limit=1)
             case dict():
                 output = ClientSubmission.query_or_create(**value)
-            case PydProcedure():
+            case PydClientSubmission():
                 output = value.to_sql(update=False)
             case ClientSubmission():
                 output = value
