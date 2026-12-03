@@ -235,8 +235,15 @@ def plate_map_script():
 
     def insert_control(target, prefix, classes, counted_class):
         number = len(plate.getElementsByClassName(counted_class)) + 1
-        plate.insertBefore(new_well(prefix + str(number) + "-" + plate_number(), classes), target)
-        drop_last_empty_well()
+        well = new_well(prefix + str(number) + "-" + plate_number(), classes)
+        if not target.dataset.sample:
+            # NOTE: An empty well is simply replaced, so no other well moves.
+            target.replaceWith(well)
+        else:
+            # NOTE: A well with a sample keeps it: the control goes in before it, the wells after it shift along one,
+            # and the plate gives up its last empty well to stay the same size.
+            plate.insertBefore(well, target)
+            drop_last_empty_well()
 
     def remove_sample(target):
         plate.insertBefore(new_well("", ""), target)
