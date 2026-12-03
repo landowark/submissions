@@ -122,8 +122,8 @@ class ProcedureApi(object):
             case "rsl_plate_num":
                 setattr(self._procedure.run, key, new_value)
             case "repeat_of":
-                from backend.db.models import Procedure
-                self._procedure.repeat_of = Procedure.query(name=new_value, limit=1)
+                # from backend.db.models import Procedure
+                self._procedure.repeat_of = new_value or None
             case _:
                 attribute = getattr(self._procedure, key)
                 match attribute:
@@ -169,6 +169,9 @@ class ProcedureApi(object):
     @on_window_thread
     def check_toggle(self, key: str, ischecked: bool) -> None:
         setattr(self._procedure, key, ischecked)
+        if key == "repeat" and not ischecked:
+            # NOTE: Procedure.repeat is just "repeat_of is set", so unticking Repeat means no repeat_of.
+            self._procedure.repeat_of = None
 
     @on_window_thread
     def rearrange_plate(self, sample_list: List[dict]) -> None:

@@ -397,7 +397,7 @@ class PydProcedureType(PydAbstract):
         #                        vw=vw, creation=creation)
         # return html + "<br/>"
         plate = h.div(class_="plate", id="plate-container", data_rows=self.plate_rows, data_columns=self.plate_columns, style=f"grid-template-rows: repeat({self.plate_rows}, 1fr); aspect-ratio: { aspect_ratio };")[
-            (h.div(class_=f"well {getattr(sample, "control_type", "")}", draggable=draggable)[
+            (h.div(class_=f"well {getattr(sample, "control_type", "")}", draggable="true" if draggable else None, data_sample=sample.sample_id or "")[
                 h.a(style="font-size: 0.7em; text-align: center; word-wrap: break-word;", title=getattr(sample, "tooltip", None), class_="data-link sample", id=sample.sample_id)[sample.sample_id]
             ] for sample in sample_dicts)
         ]

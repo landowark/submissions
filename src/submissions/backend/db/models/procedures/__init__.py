@@ -1732,7 +1732,9 @@ class Procedure(BaseClass):
         except AttributeError:
             proceduretype = "Unknown ProcedureType"
         try:
-            started_date = self.started_date.isoformat(timespec="minutes")
+            # NOTE: Local time without the UTC offset, the same form name lookups (query(name=...)) match against;
+            # a timezone-aware started_date would otherwise add "-06:00" and the procedure couldn't be found by name.
+            started_date = self.started_date.replace(tzinfo=None).isoformat(timespec="minutes")
         except AttributeError:
             started_date = "NA"
         return f"{run} - {proceduretype} - {started_date}"  

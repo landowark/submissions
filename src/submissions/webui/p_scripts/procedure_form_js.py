@@ -171,7 +171,41 @@ def procedure_form_script():
                                                             p["process"].value or None,
                                                             selected_values(p["tips"]), p["check"].checked))
 
+    # ── The procedure's own fields: Technician, Repeat / Repeat of, dates ─────────────────────────────────
+
+    def on_field(event):
+        """
+        Sends a changed field to Python. Returns True when the event was one of these fields.
+        NOTE: Technician is sent on every keystroke (`input`), as the Qt-era script did: pywebview runs each call on
+        its own thread, so a value sent only on blur could reach Python after the OK click. The others send on
+        `change`, which fires as soon as they're changed.
+        """
+        target = event.target
+        if target.id == "technician" and event.type == "input":
+            api().text_changed("technician", target.value)
+        elif target.id == "repeat" and event.type == "change":
+            api().check_toggle("repeat", target.checked)
+            repeat_of = document.getElementById("repeat_of")
+            if target.checked:
+                repeat_of.classList.remove("hidden_input")
+            else:
+                repeat_of.classList.add("hidden_input")
+                repeat_of.value = ""
+        elif target.id == "repeat_of" and event.type == "change":
+            api().text_changed("repeat_of", target.value)
+        elif target.id in ["started_date", "completed_date"] and event.type == "change":
+            if target.value:
+                api().update_date(target.id, target.value)
+        else:
+            return False
+        return True
+
+    def on_input(event):
+        on_field(event)
+
     def on_change(event):
+        if on_field(event):
+            return
         # NOTE: One listener for every role's checkbox and dropdowns; the container says which role changed.
         if event.target.closest(".new_reagent_form") is not None:
             return   # typing in the "--New--" form isn't a change to the role yet
@@ -203,6 +237,7 @@ def procedure_form_script():
             refresh(container, True)
 
     document.addEventListener("change", on_change)
+    document.addEventListener("input", on_input)
     document.addEventListener("click", on_click)
     if window.pywebview and window.pywebview.api and window.pywebview.api.select_reagent:
         start()

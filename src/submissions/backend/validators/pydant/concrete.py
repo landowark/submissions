@@ -20,6 +20,7 @@ import htpy as h
 from webui.components import *
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
+from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
     convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys, bubble_to_top_of_list
@@ -1001,6 +1002,21 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         else:
             return {}
 
+    def repeat_candidates(self) -> List[str]:
+        """
+        Names of the procedures this one could be a repeat of: the run's other procedures of the same type that aren't
+        repeats themselves (names ending in R<digit>). Was 'previous' in reorder_proceduretype_by_procedure.
+        """
+        run = getattr(self.run, "sql_instance", None)
+        proceduretype = getattr(self.proceduretype, "name", self.proceduretype)
+        if run is None:
+            return []
+        # NOTE: Excluded by id: this procedure's name changes as its fields are edited (it's built from them).
+        own_id = getattr(getattr(self, "sql_instance", None), "id", None)
+        repeat_regex = rcompile(r".*R\d$")
+        return [item.name for item in run.procedure
+                if item.proceduretype.name == proceduretype and item.id != own_id and not repeat_regex.match(item.name)]
+
     def get_reagentlot_used_for_reagentrole(self, reagentrole: str):
         return next((reagentlot for reagentlot in self.reagentlot if reagentlot.reagentrole == reagentrole), None)
 
@@ -1118,7 +1134,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
         title = f"{verb} for {handle_results(self.run.rsl_plate_number)}"
         self.proceduretype.expand_field("proceduretypereagentroleassociation")
-        platemap = self.make_procedure_platemap(creation = not edit)
+        platemap = self.make_procedure_platemap(creation = True)
         page = h.html[
             default_head(title=title),
             h.body[
@@ -1129,9 +1145,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             h.label(for_="technician")["Technician"], h.br,
                             h.input(type="text", class_="form_text full", id="technician", name="technician", width="100%", value=handle_results(self.technician)), h.br, h.br,
                             h.label(for_="repeat")["Repeat:"], h.br,
-                            h.input(type="checkbox", id="repeat", name="repeat", value=self.repeat), h.br,
+                            h.input(type="checkbox", id="repeat", name="repeat", checked=bool(self.repeat)), h.br,
                             h.select(class_="dropdown hidden_input", id="repeat_of")[
-                                _option(value="")
+                                h.option(value="")[""],
+                                (h.option(value=name, selected=name == getattr(self.repeat_of, "name", self.repeat_of))[name]
+                                   for name in self.repeat_candidates())
                             ], h.br, h.br,
                             h.label(for_="started_dated")["Started Date:"], h.br,
                             h.input(type="datetime-local", id="started_date", class_="form_text", value=handle_results(self.started_date, keep_iso=True)), h.br,
@@ -1145,7 +1163,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             ] for assoc in self.proceduretype.proceduretypereagentroleassociation)
                         ]
                     ],
-                    h.div(class_="right")[
+                    h.div(class_="right", data_plate=handle_results(self.run.rsl_plate_number))[
                         h.h1["Plate Map:"] if platemap else "",
                         platemap if platemap else ""
                     ]
@@ -1195,7 +1213,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                         ],    
                     ]
                 ],
-                h.script[Markup(PROCEDURE_FORM_JS)]
+                h.script[Markup(PROCEDURE_FORM_JS)],
+                h.script[Markup(PLATE_MAP_JS)
             ]
         ]
         return page

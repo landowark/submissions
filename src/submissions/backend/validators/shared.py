@@ -83,7 +83,11 @@ def parse_optional_datetime(value: dict | SourcedField | str | datetime | date |
             output = datetime.now()
     if timefill is not None:
         output = datetime.combine(output, timefill.value())
-    return output.replace(tzinfo=timezone)
+    # NOTE: pytz zones must be attached with localize(); replace(tzinfo=...) uses the zone's first historical
+    # offset (Winnipeg local mean time, -06:29).
+    if output.tzinfo is None:
+        return timezone.localize(output)
+    return output.astimezone(timezone)
     
         
 def parse_expiry(value: date | None, days: int = 365) -> datetime | None:
