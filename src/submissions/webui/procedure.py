@@ -290,6 +290,85 @@ class ProcedureApi(object):
             "tipslot": [getattr(t, "name", t) for t in (eoi.tipslot or [])],
         }
 
+    def _equipment_options(self, equipmentrole:str) -> List[str]:
+        from backend.db.models import EquipmentRole
+        role = EquipmentRole.query(name=equipmentrole, limit=1)
+        return [equipment.name for equipment in role.equipment]
+
+    def _processversion_options(self, equipmentrole: str, equipment: str) -> List[str]:
+        from backend.db.models import EquipmentRoleEquipmentAssociation
+        if not equipment:
+            return []
+        assoc = EquipmentRoleEquipmentAssociation.query(equipmentrole=equipmentrole, equipment=equipment, limit=1)
+        if not assoc:
+            return []
+        return [pv.name for process in assoc.process for pv in process.processversion if pv.active]
+
+    def _tips_options(self, processversion: str | None) -> List[str]:
+        from backend.db.models import ProcessVersion
+        if not processversion:
+            return []
+        pv = ProcessVersion.query(name=processversion, limit=1)
+        if not pv or getattr(pv, "process", None) is None:
+            return []
+        return [lot.name for tips in pv.processversion.tips for lot in in tips.lot if lot.active]
+
+    def _equipment_in_procedure(self, equipmentrole: str):
+        """
+        The procedure's current PydProcedureEquipmentAssociation for a role, or None.
+        """
+        return next((item for item in self._procedure.equipment if item.equipmentrole == equipmentrole), None)
+
+    @staticmethod
+    def _still_offered(choice: str | None, options: List[str]) -> str | None:
+        """
+        Keeps a choice only if it's still in the options; otherwise falls back to the first options (or None)
+        """
+        if choice in options:
+            return choice
+        return options[0] if options else None
+
+    @on_window_thread
+    def select_equipment(self, equipmentrole: str, equipment: str | None = None, processversion: str | None = None,
+                        tips: str | List[str] | None = None, checked: bool | None = None) -> dict:
+        """
+        One equipment role's choices, after recording what the page has selected.
+
+        At start-up the page passes only the role: the procedure's current equipment for it is used (or the first
+        options, for a role with nothing chosen yet). After a change, the page passes all of the role's current values;
+        anything no longer offered under a changed choice is reset (e.g. a new piece of equipment whose processes
+        don't include the old one). The result is recorded on the procedure (update_equipment), so the page doesn't
+        need a second call.
+
+        :return: dict(equipmentrole, checked, equipment, equipment_options, processversion, processversion_options,
+                tips, tips_options); every value is a str, a bool or a list of str.
+        """
+        current = self._equipment_in_procedure(equipmentrole)
+        if equipment is None and processversion is None and tips is None and checked is None:
+            if current is not None:
+                equipment = getattr(current.equipment, "name", current.equipment)
+                processversion = getattr(current.processversion, "name", current.processversion)
+                tips = [getattr(lot, "name", lot) for lot in (current.tipslot or [])]
+            checked = current is not None or equipmentrole in (getattr(self._procedure, "active_equipmentroles", None) or [])
+        equipment_options = self._equipment_options(equipmentrole)
+        equipment = self._still_offered(equipment, equipment_options)
+        processversion_options = self._processversion_options(equipmentrole, equipment)
+        processversion = self._still_offered(processversion, processversion_options)
+        tips_options = self._tips_options(processversion)
+        tips = [tips] if isinstance(tips, str) else (tips or [])
+        tips = [lot for lot in tips if lot in tips_options]
+        checked = bool(checked)
+        if equipment is not None:
+            # NOTE: update_equipment also removes the role from the procedure when checked is False.
+            self._procedure.update_equipment(equipmentrole=equipmentrole, equipment=equipment,
+                                            processversion=processversion, tips=tips, checked=checked)
+        elif current is not None and not checked:
+            self._procedure.equipment.remove(current)
+        return dict(equipmentrole=equipmentrole, checked=checked,
+                    equipment=equipment, equipment_options=equipment_options,
+                    processversion=processversion, processversion_options=processversion_options,
+                    tips=tips, tips_options=tips_options)
+
     def run_preprocess_function(self, function_name: str) -> None:
         # NOTE: Broken in the Qt app too (ProcedureCreation.preprocessing_functions is commented out).
         logger.error(f"Preprocessing from the procedure form isn't available: {function_name}")

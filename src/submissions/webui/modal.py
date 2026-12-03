@@ -39,8 +39,9 @@ def add_buttons(html: str) -> str:
     """
     Puts OK/Cancel at the end of a page's body.
     """
+    html = _plain(html)
     if "</body>" in html:
-        return _plain(html).replace("</body>", MODAL_BUTTONS + "</body>", 1)
+        return html.replace("</body>", MODAL_BUTTONS + "</body>", 1)
     return html + MODAL_BUTTONS
 
 def exec_window(title: str, html: str, api: ModalApi, width: int = 900, height: int = 650) -> bool:

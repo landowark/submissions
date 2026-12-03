@@ -1115,7 +1115,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     def procedure_creation_form(self, edit: bool = False):
         from webui.components import default_head, _option
         verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
-        title = f"{verb} for {self.run.rsl_plate_number}"
+        title = f"{verb} for {handle_results(self.run.rsl_plate_number)}"
         self.proceduretype.expand_field("proceduretypereagentroleassociation")
         platemap = self.make_procedure_platemap(creation = not edit)
         page = h.html[
@@ -1152,11 +1152,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                 ],
                 h.h1[h.u["Equipment"]],
-                # (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
-                #     h.div[
-                #         h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
-                #         h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
-                #     ],
+                (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
+                    h.div[
+                        h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
+                        h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
+                    ],
                 #     h.div[
                 #         h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
                 #         h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
@@ -1165,7 +1165,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 #         h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
                 #         h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
                 #     ], h.br
-                # ] for equipmentrole in self.proceduretype.equipmentrole),
+                ] for equipmentrole in self.proceduretype.equipmentrole),
                 h.nav(class_="flexDiv context-menu", id="context-menu")[
                     h.h4(id="menu-header"),
                     h.ul(class_="context-menu__items no-bullets")[
