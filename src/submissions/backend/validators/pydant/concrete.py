@@ -1153,7 +1153,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                 ],
                 h.h1[h.u["Equipment"]],
-                (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container")[
+                (h.div(class_="grid-container equipmentrole_container", id=f"{equipmentrole}_container", data_role=equipmentrole)[
                     h.div[
                         h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
                         h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
@@ -1164,7 +1164,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ],
                     h.div[
                         h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
-                        h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
+                        h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips", multiple=True)
                     ], h.br
                 ] for equipmentrole in self.proceduretype.equipmentrole),
                 h.nav(class_="flexDiv context-menu", id="context-menu")[

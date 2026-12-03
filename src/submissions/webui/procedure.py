@@ -343,6 +343,12 @@ class ProcedureApi(object):
         :return: dict(equipmentrole, checked, equipment, equipment_options, processversion, processversion_options,
                 tips, tips_options); every value is a str, a bool or a list of str.
         """
+        if not equipmentrole:
+            # NOTE: No role name (e.g. a container without data-role): answer with nothing rather than look up None,
+            # which returns an arbitrary role and would record its equipment on the procedure under no role.
+            logger.error("select_equipment called without an equipment role.")
+            return dict(equipmentrole=equipmentrole, checked=False, equipment=None, equipment_options=[],
+                        processversion=None, processversion_options=[], tips=[], tips_options=[])
         current = self._equipment_in_procedure(equipmentrole)
         if equipment is None and processversion is None and tips is None and checked is None:
             if current is not None:
