@@ -290,6 +290,119 @@ class ProcedureApi(object):
     #         "tipslot": [getattr(t, "name", t) for t in (eoi.tipslot or [])],
     #     }
 
+     # ── Reagents: one call per role ───────────────────────────────────────────────────────────────────────────
+    # NOTE: select_reagent / add_reagent_lot do for reagents what select_equipment does for equipment: the page asks
+    # for one role's lots when it starts and after every change. Shared logic is in plain _methods, because
+    # @on_window_thread methods must not call each other (see the class docstring).
+
+    @staticmethod
+    def _role_name(item) -> str:
+        return getattr(item, "name", item)
+
+    def _reagentrole_assoc(self, reagentrole: str):
+        """
+        This procedure type's ProcedureTypeReagentRoleAssociation for a role (multiselect, last_used), or None.
+        """
+        from backend.db.models import ProcedureType
+        proceduretype = getattr(self._procedure.proceduretype, "sql_instance", None) \
+            or ProcedureType.query(name=self._procedure.proceduretype.name, limit=1)
+        if proceduretype is None:
+            return None
+        return next((assoc for assoc in proceduretype.proceduretypereagentroleassociation
+                    if assoc.reagentrole.name == reagentrole), None)
+
+    def _reagentlots_in_procedure(self, reagentrole: str) -> List[str]:
+        return [self._role_name(assoc.reagentlot) for assoc in self._procedure.reagentlot
+                if self._role_name(assoc.reagentrole) == reagentrole]
+
+    def _reagentlot_options(self, assoc) -> dict:
+        """
+        lot name -> ReagentLot for a role: its active lots, plus any inactive lot this procedure already uses,
+        with the role's last used lot first.
+        """
+        if assoc is None:
+            return {}
+        used = set(self._reagentlots_in_procedure(assoc.reagentrole.name))
+        lots = {}
+        for reagent in assoc.reagentrole.get_reagents(proceduretype=assoc.proceduretype):
+            for lot in reagent.reagentlot:
+                if lot.active or lot.name in used:
+                    lots[lot.name] = lot
+        return {name: lots[name] for name in assoc.bubble_last_used(list(lots))}
+
+    def _record_reagentlots(self, reagentrole: str, lots: list) -> None:
+        """
+        Makes the given ReagentLots the role's lots on the procedure (none, to untick the role).
+        NOTE: Replaces all of the role's lots, so a lot deselected in a multi-select role is removed too. The list is
+        changed in place: assigning self._procedure.reagentlot would re-validate the whole model (validate_assignment).
+        """
+        from backend.validators.pydant import PydProcedureReagentLotAssociation
+        self._procedure.reagentlot[:] = [assoc for assoc in self._procedure.reagentlot
+                                        if self._role_name(assoc.reagentrole) != reagentrole]
+        for lot in lots:
+            self._procedure.reagentlot.append(
+                PydProcedureReagentLotAssociation(reagentlot=lot.to_pydantic(), procedure=self._procedure, reagentrole=reagentrole))
+
+    def _select_reagent(self, reagentrole: str, lots: str | List[str] | None, checked: bool | None) -> dict:
+        assoc = self._reagentrole_assoc(reagentrole) if reagentrole else None
+        if assoc is None:
+            logger.error(f"No reagent role {reagentrole!r} for this procedure type.")
+            return dict(reagentrole=reagentrole, checked=False, multiple=False, lots=[], lot_options=[], reagent_options=[])
+        if lots is None and checked is None:
+            lots = self._reagentlots_in_procedure(reagentrole)
+            checked = bool(lots) or reagentrole in (getattr(self._procedure, "active_reagentroles", None) or [])
+        options = self._reagentlot_options(assoc)
+        multiple = bool(assoc.multiselect)
+        lots = [lots] if isinstance(lots, str) else (lots or [])
+        chosen = [name for name in lots if name in options]
+        if not multiple:
+            chosen = chosen[:1]
+        checked = bool(checked)
+        if checked and not chosen and options:
+            chosen = [next(iter(options))]
+        self._record_reagentlots(reagentrole, [options[name] for name in chosen] if checked else [])
+        return dict(reagentrole=reagentrole, checked=checked, multiple=multiple, lots=chosen, lot_options=list(options),
+                    reagent_options=[reagent.name for reagent in assoc.reagentrole.get_reagents(proceduretype=assoc.proceduretype)])
+
+    @on_window_thread
+    def select_reagent(self, reagentrole: str, lots: str | List[str] | None = None, checked: bool | None = None) -> dict:
+        """
+        One reagent role's lots, after recording what the page has selected.
+
+        At start-up the page passes only the role: the procedure's current lots for it are used (or the first lot, the
+        last used one when known, for a ticked role with nothing chosen). After a change, the page passes the role's
+        selected lot names (one, or several for a multiselect role) and whether it's ticked. Names no longer offered
+        are dropped.
+
+        :return: dict(reagentrole, checked, multiple, lots, lot_options, reagent_options); reagent_options are the
+                reagent names for the page's "--New--" lot form.
+        """
+        return self._select_reagent(reagentrole, lots, checked)
+
+    @on_window_thread
+    def add_reagent_lot(self, reagentrole: str, reagent: str, lot: str, expiry: str | None = None) -> dict:
+        """
+        Adds a lot from the page's "--New--" form (or reactivates an existing one), selects it for the role and
+        returns the role's new state, as select_reagent does. The page updates itself from the reply: no page reload.
+
+        :param expiry: "YYYY-MM-DD", or empty.
+        """
+        from backend.db.models import ReagentLot
+        if not (reagentrole and reagent and lot):
+            logger.error(f"Can't add a reagent lot without a role, reagent and lot: {reagentrole!r}, {reagent!r}, {lot!r}")
+            return self._select_reagent(reagentrole, None, None)
+        reagentlot = ReagentLot.query(reagent=reagent, lot=lot, limit=1)
+        if reagentlot:
+            reagentlot.active = True
+        else:
+            expiry_date = datetime.combine(datetime.strptime(expiry, "%Y-%m-%d"), datetime.max.time()) if expiry else None
+            reagentlot = ReagentLot(reagent=reagent, lot=lot, expiry=expiry_date, active=True)
+        reagentlot.save()
+        assoc = self._reagentrole_assoc(reagentrole)
+        current = self._reagentlots_in_procedure(reagentrole)
+        lots = current + [reagentlot.name] if assoc is not None and assoc.multiselect else [reagentlot.name]
+        return self._select_reagent(reagentrole, lots, True)
+
     def _equipment_options(self, equipmentrole:str) -> List[str]:
         from backend.db.models import EquipmentRole
         role = EquipmentRole.query(name=equipmentrole, limit=1)
