@@ -19,6 +19,7 @@ from markupsafe import Markup
 import htpy as h
 from webui.components import *
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
+from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
     convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys, bubble_to_top_of_list

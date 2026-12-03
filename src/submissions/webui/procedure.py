@@ -293,7 +293,7 @@ class ProcedureApi(object):
     def _equipment_options(self, equipmentrole:str) -> List[str]:
         from backend.db.models import EquipmentRole
         role = EquipmentRole.query(name=equipmentrole, limit=1)
-        return [equipment.name for equipment in role.equipment]
+        return [equipment.name for equipment in role.equipment] if role else []
 
     def _processversion_options(self, equipmentrole: str, equipment: str) -> List[str]:
         from backend.db.models import EquipmentRoleEquipmentAssociation
@@ -311,7 +311,7 @@ class ProcedureApi(object):
         pv = ProcessVersion.query(name=processversion, limit=1)
         if not pv or getattr(pv, "process", None) is None:
             return []
-        return [lot.name for tips in pv.processversion.tips for lot in in tips.lot if lot.active]
+        return [lot.name for tips in pv.processversion.tips for lot in tips.lot if lot.active]
 
     def _equipment_in_procedure(self, equipmentrole: str):
         """

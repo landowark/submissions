@@ -1293,7 +1293,7 @@ class ProcedureType(BaseClass):
         if 'proceduretypereagentroleassociation' in expanded:
             del expanded['proceduretypereagentroleassociation']
 
-        pyd_proc_type.model_extra.update(expanded)
+        # pyd_proc_type.model_extra.update(expanded)
 
         pyd = PydProcedure(
             proceduretype=pyd_proc_type,
@@ -2580,21 +2580,21 @@ class Procedure(BaseClass):
         # dicts (reagentrole/equipmentrole) to its model_extra. Mark which
         # roles are already present on this Procedure with a 'filled' flag.
         # As of right here, sample list is correct       
-        try:
-            pyd_proc_type = self.proceduretype.to_pydantic()
-            expanded = pyd_proc_type.improved_dict_expand_fields([
-                {"reagentrole": [{"reagent": ["reagentlot"]}]},
-                {"equipmentrole": [{"equipmentroleequipmentassociation": ["equipment", {"process": ["processversion", "tips"]}]}]}
-            ])
-            # annotate filled flags on expanded entries
-            # attach expanded dicts so templates can read them via proceduretype['reagentrole']
-            pyd_proc_type.model_extra.update(expanded)
-        except Exception as e:
-            logger.error(f"Couldn't build expanded proceduretype for {self.__class__.__qualname__} with name {self.name}")
-            logger.exception(f"Error: {e}")
-            pyd_proc_type = self.proceduretype.to_pydantic() if hasattr(self.proceduretype, 'to_pydantic') else self.proceduretype
+        # try:
+        #     pyd_proc_type = self.proceduretype.to_pydantic()
+        #     expanded = pyd_proc_type.improved_dict_expand_fields([
+        #         {"reagentrole": [{"reagent": ["reagentlot"]}]},
+        #         {"equipmentrole": [{"equipmentroleequipmentassociation": ["equipment", {"process": ["processversion", "tips"]}]}]}
+        #     ])
+        #     # annotate filled flags on expanded entries
+        #     # attach expanded dicts so templates can read them via proceduretype['reagentrole']
+        #     pyd_proc_type.model_extra.update(expanded)
+        # except Exception as e:
+        #     logger.error(f"Couldn't build expanded proceduretype for {self.__class__.__qualname__} with name {self.name}")
+        #     logger.exception(f"Error: {e}")
+        #     pyd_proc_type = self.proceduretype.to_pydantic() if hasattr(self.proceduretype, 'to_pydantic') else self.proceduretype
         output = dict(
-            proceduretype=pyd_proc_type,
+            proceduretype=self.proceduretype.to_pydantic() if hasattr(self.proceduretype, 'to_pydantic') else self.proceduretype,
             run=self.run.to_pydantic(),
             technician=self.technician,
             repeat=bool(self.repeat),

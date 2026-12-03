@@ -1401,6 +1401,8 @@ class ProcedureTypeReagentRoleAssociation(BaseClass):
         :return: Output list with self.last_used.name at the top.
         :rtype: List[str]
         """
+        if self.last_used is None:
+            return reagentlot_list
         return bubble_to_top_of_list(reagentlot_list, self.last_used.name)
 
     @property
