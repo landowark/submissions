@@ -153,10 +153,10 @@ class ProcedureApi(object):
             raise ValueError(f"Run mismatch: got {output.run.rsl_plate_number!r}, expected {expected_plate!r}")
         return output
 
-    @on_window_thread
-    def update_equipment(self, equipmentrole: str, equipment: str, processversion: str, tips, checked: bool = True) -> None:
-        self._procedure.update_equipment(equipmentrole=equipmentrole, equipment=equipment,
-                                        processversion=processversion, tips=tips, checked=checked)
+    # @on_window_thread
+    # def update_equipment(self, equipmentrole: str, equipment: str, processversion: str, tips, checked: bool = True) -> None:
+    #     self._procedure.update_equipment(equipmentrole=equipmentrole, equipment=equipment,
+    #                                     processversion=processversion, tips=tips, checked=checked)
 
     @on_window_thread
     def text_changed(self, key: str, new_value: str) -> None:
@@ -255,40 +255,40 @@ class ProcedureApi(object):
             return {}
         return {"reagentlot": getattr(assoc.reagentlot, "name", assoc.reagentlot)}
 
-    @on_window_thread
-    def get_equipment_names(self, equipmentrole: str) -> list:
-        from backend.db.models import EquipmentRole
-        role = EquipmentRole.query(name=equipmentrole)
-        if not role:
-            return []
-        return [eq.name for eq in role.equipment]
+    # @on_window_thread
+    # def get_equipment_names(self, equipmentrole: str) -> list:
+    #     from backend.db.models import EquipmentRole
+    #     role = EquipmentRole.query(name=equipmentrole)
+    #     if not role:
+    #         return []
+    #     return [eq.name for eq in role.equipment]
 
-    @on_window_thread
-    def get_processversion_names(self, equipmentrole: str, equipment: str) -> list:
-        from backend.db.models import EquipmentRoleEquipmentAssociation
-        assoc = EquipmentRoleEquipmentAssociation.query(equipmentrole=equipmentrole, equipment=equipment, limit=1)
-        if not assoc:
-            return []
-        return [pv.name for process in assoc.process for pv in process.processversion if pv.active]
+    # @on_window_thread
+    # def get_processversion_names(self, equipmentrole: str, equipment: str) -> list:
+    #     from backend.db.models import EquipmentRoleEquipmentAssociation
+    #     assoc = EquipmentRoleEquipmentAssociation.query(equipmentrole=equipmentrole, equipment=equipment, limit=1)
+    #     if not assoc:
+    #         return []
+    #     return [pv.name for process in assoc.process for pv in process.processversion if pv.active]
 
-    @on_window_thread
-    def get_tipslot_names(self, processversion: str) -> list:
-        from backend.db.models import ProcessVersion
-        pv = ProcessVersion.query(name=processversion, limit=1)
-        if not pv or getattr(pv, "process", None) is None:
-            return []
-        return [lot.name for tips in pv.process.tips for lot in tips.tipslot if lot.active]
+    # @on_window_thread
+    # def get_tipslot_names(self, processversion: str) -> list:
+    #     from backend.db.models import ProcessVersion
+    #     pv = ProcessVersion.query(name=processversion, limit=1)
+    #     if not pv or getattr(pv, "process", None) is None:
+    #         return []
+    #     return [lot.name for tips in pv.process.tips for lot in tips.tipslot if lot.active]
 
-    @on_window_thread
-    def get_selected_equipment(self, equipmentrole: str) -> dict:
-        eoi = next((e for e in self._procedure.equipment if e.equipmentrole == equipmentrole), None)
-        if not eoi:
-            return {}
-        return {
-            "equipment": getattr(eoi.equipment, "name", eoi.equipment),
-            "processversion": getattr(eoi.processversion, "name", eoi.processversion),
-            "tipslot": [getattr(t, "name", t) for t in (eoi.tipslot or [])],
-        }
+    # @on_window_thread
+    # def get_selected_equipment(self, equipmentrole: str) -> dict:
+    #     eoi = next((e for e in self._procedure.equipment if e.equipmentrole == equipmentrole), None)
+    #     if not eoi:
+    #         return {}
+    #     return {
+    #         "equipment": getattr(eoi.equipment, "name", eoi.equipment),
+    #         "processversion": getattr(eoi.processversion, "name", eoi.processversion),
+    #         "tipslot": [getattr(t, "name", t) for t in (eoi.tipslot or [])],
+    #     }
 
     def _equipment_options(self, equipmentrole:str) -> List[str]:
         from backend.db.models import EquipmentRole
@@ -311,7 +311,7 @@ class ProcedureApi(object):
         pv = ProcessVersion.query(name=processversion, limit=1)
         if not pv or getattr(pv, "process", None) is None:
             return []
-        return [lot.name for tips in pv.processversion.tips for lot in tips.lot if lot.active]
+        return [lot.name for tips in pv.process.tips for lot in tips.tipslot if lot.active]
 
     def _equipment_in_procedure(self, equipmentrole: str):
         """

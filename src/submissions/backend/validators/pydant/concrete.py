@@ -1158,14 +1158,14 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                         h.input(type="checkbox", class_="procedure_checkbox", id=f"{equipmentrole}_check", name=equipmentrole), h.label(for_=equipmentrole)[f"{equipmentrole}:"], h.br,
                         h.select(class_="equipmentrole dropdown", id=equipmentrole, name=equipmentrole)
                     ],
-                #     h.div[
-                #         h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
-                #         h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
-                #     ],
-                #     h.div[
-                #         h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
-                #         h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
-                #     ], h.br
+                    h.div[
+                        h.label(for_ = f"{equipmentrole}_process")[f"Process:"], h.br,
+                        h.select(class_="process dropdown", id=f"{equipmentrole}_process", name=f"{equipmentrole}_process")
+                    ],
+                    h.div[
+                        h.label(for_ = f"{equipmentrole}_tips")[f"Tips:"], h.br,
+                        h.select(class_="tips dropdown", id=f"{equipmentrole}_tips", name=f"{equipmentrole}_tips")
+                    ], h.br
                 ] for equipmentrole in self.proceduretype.equipmentrole),
                 h.nav(class_="flexDiv context-menu", id="context-menu")[
                     h.h4(id="menu-header"),
@@ -1196,7 +1196,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             ]
                         ],    
                     ]
-                ]
+                ],
+                h.script[Markup(PROCEDURE_FORM_JS)]
             ]
         ]
         return page
