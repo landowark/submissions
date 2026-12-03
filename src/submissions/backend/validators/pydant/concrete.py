@@ -1214,7 +1214,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                 ],
                 h.script[Markup(PROCEDURE_FORM_JS)],
-                h.script[Markup(PLATE_MAP_JS)
+                h.script[Markup(PLATE_MAP_JS)]
             ]
         ]
         return page
