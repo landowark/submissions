@@ -11,15 +11,6 @@ import htpy as h
 import webview
 from .api import db_call
 
-# NOTE: Back/Export PDF bar injected into every details page; hidden when printing.
-TOOLBAR = """
-<div id="details-toolbar" style="padding: 6px 0 10px; display: flex; gap: 8px;">
-<button type="button" onclick="backend.back()"{disabled}>Back</button>
-<button type="button" onclick="window.print()">Export PDF</button>
-</div>
-<style>@media print {{ #details-toolbar {{ display: none; }} }}</style>
-"""
-
 
 class DetailsApi(object):
     """
@@ -34,13 +25,17 @@ class DetailsApi(object):
         self._history = []
 
     def _toolbar(self):
-        disabled="" if self._history else " disabled"
-        bar = h.div(id="details-toolbar", style="padding: 6px 0 10px; display: flex; gap: 8px;")[
-            h.button(type="button", id="details-back", disabled=disabled)["Back"],
-            h.button(type="button", onclick="window.print()")["Export PDF"]
+        """
+        The Back / Export PDF bar at the top of every details page; hidden when printing.
+        NOTE: Back is handled by DETAILS_PAGE_JS (#details-back); it's disabled while there's nothing to go back to.
+        """
+        return h.fragment[
+            h.div(id="details-toolbar", style="padding: 6px 0 10px; display: flex; gap: 8px;")[
+                h.button(type="button", id="details-back", disabled=not self._history)["Back"],
+                h.button(type="button", onclick="window.print()")["Export PDF"],
+            ],
+            h.style["@media print { #details-toolbar { display: none; } }"],
         ]
-        sty = h.style["@media print {{ #details-toolbar {{ display: none; }} }}"]
-        return bar + sty
 
     def _page(self, obj) -> tuple[str, str]:
         """
@@ -50,8 +45,8 @@ class DetailsApi(object):
         """
         pyd = obj.to_pydantic()
         html = pyd.to_html(creation=False)
-        html = html.replace("<body>", "<body>" + _plain(self._toolbar), 1)
-        return f"{pyd.__class__.__name__} Details - {pyd.name}", html
+        html = html.replace("<body>", "<body>" + _plain(self._toolbar()), 1)
+        return f"{pyd.__class__.__name__} Details - {getattr(pyd.name, 'value', pyd.name)}", html
 
     def _show(self, obj, push: bool = True) -> dict:
         if push and self._current is not None:

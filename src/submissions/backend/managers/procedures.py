@@ -162,6 +162,7 @@ class DefaultProcedureManager(DefaultManager):
         self.result_writers = []
         for resulttype_name, parents in self.pyd.sql_instance.grouped_results.items():
             grouped_writer = {}
+            res_info_writer = None
             info_result = parents['info']
             if isinstance(info_result, list):
                 if len(info_result) > 0:
@@ -193,10 +194,8 @@ class DefaultProcedureManager(DefaultManager):
                     logger.error(f"Couldn't get {resulttype_name.replace(" ", "")}SampleWriter, using DefaultResultsSampleWriter")
                     Writer = results_writers.DefaultResultsSampleWriter
                 res_sample_writer = Writer(pydant_obj=sample_results, resultstype=resulttype_name, proceduretype=self.proceduretype)
-                try:
-                    new_start_row = res_info_writer.end_row
-                except UnboundLocalError:
-                    new_start_row = 1
+                # NOTE: Not every info writer writes (QubitInfoWriter has no info section), so end_row may be missing.
+                new_start_row = getattr(res_info_writer, "end_row", None) or 1
                 workbook = res_sample_writer.write_to_workbook(workbook=workbook, start_row=new_start_row)
                 grouped_writer['sample'] = res_sample_writer
             self.result_writers.append(grouped_writer)

@@ -163,7 +163,7 @@ class DefaultKEYVALUEWriter(DefaultWriter):
         self.excluded = exclude or []
         self.key_value_order = order or []
         logger.debug(f"Creating fill dictionary for {self.pydant_obj}")
-        fill_dictionary = {k: v for k, v in self.pydant_obj.improved_dict.items() if k not in self.excluded}
+        fill_dictionary = {k: v for k, v in self.pydant_obj.improved_dict.items() if k not in self.excluded + ['platemap']}
         self.fill_dictionary = sort_dict_by_list(fill_dictionary, self.key_value_order)
 
     def delineate_end_row(self, start_row: int = 1) -> int:

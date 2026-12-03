@@ -10,7 +10,8 @@ from . import DefaultResultsInfoWriter, DefaultResultsSampleWriter
 
 class QubitInfoWriter(DefaultResultsInfoWriter):
 
-    def write_to_workbook(self, workbook: Workbook, *args, **kwargs) -> Workbook:
+    def write_to_workbook(self, workbook: Workbook, start_row: int = 1, *args, **kwargs) -> Workbook:
+        self.end_row = start_row
         return workbook
 
 
