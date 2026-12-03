@@ -367,17 +367,17 @@ class Api(object):
                       open_sample_checker(self._ctx, "Create Run",
                                           samples=[assoc.to_pydantic() for assoc in obj.clientsubmissionsampleassociation],
                                           rsl_plate_number=dummy.rsl_plate_number.value, submission_id=obj.id,
-                                          on_done=lambda: self._window.evaluate_js("load(state.page)"))
+                                          on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                       return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "procedure":
                     from .procedure import open_procedure_window
                     open_procedure_window(self._ctx, procedure_id=obj.id,
-                                          on_done=lambda: self._window.evaluate_js("load(state.page)"))
+                                          on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Add Procedure":
                     from .procedure import open_procedure_window
                     open_procedure_window(self._ctx, run_id=obj.id, proceduretype_name=option,
-                                          on_done=lambda: self._window.evaluate_js("load(state.page)"))
+                                          on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit":
                     from .sample_checker import open_sample_checker
@@ -483,7 +483,7 @@ class Api(object):
     def _import_path(self, path) -> dict:
         from .submission_form import open_import_window
         try:
-            open_import_window(self._ctx, path, on_done=lambda: self._window.evaluate_js("load(state.page)"))
+            open_import_window(self._ctx, path, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
         except Exception as e:
             logger.exception(f"Couldn't import {path}: {e}")
             return dict(ok=False, message=f"Couldn't import {path.name}: {e}")
@@ -504,13 +504,13 @@ class Api(object):
         paths = [Path(f['pywebviewFullPath']) for f in files if f.get('pywebviewFullPath')]
         path = next((p for p in paths if p.suffix.lower() == ".xlsx"), None)
         if path is None:
-            self._window.evaluate_js("status('Drop an .xlsx submission form to import it.')")
+            self._window.evaluate_js("show_status('Drop an .xlsx submission form to import it.')")
             return
 
         def run():
             result = self._import_path(path)
             if result["message"]:
-                self._window.evaluate_js(f"status({json.dumps(result['message'])})")
+                self._window.evaluate_js(f"show_status({json.dumps(result['message'])})")
 
         # NOTE: Off the event thread, because opening the import window parses the whole file first.
         Thread(target=run, daemon=True).start()

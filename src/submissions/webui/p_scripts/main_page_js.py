@@ -491,6 +491,13 @@ def main_page_script():
         document.getElementById("help").onchange = on_help
         await load(1)
 
+    # NOTE: Hooks Python calls with window.evaluate_js (api.py). Everything in this function is local to it, so only
+    # what's put on `window` can be reached from outside.
+    def reload_submissions():
+        load(state["page"])
+
+    window.reload_submissions = reload_submissions
+    window.show_status = status
     if window.pywebview and window.pywebview.api and window.pywebview.api.app_info:
         init()
     else:
