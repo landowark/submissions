@@ -11,6 +11,7 @@ import htpy as h
 from datetime import date, datetime, timedelta
 from pandas import DataFrame
 from tools import handle_results, handle_keys
+from . import css
 
 CHANGE = "instumentedattribute_change(this.id, this.value)"
 
@@ -19,6 +20,8 @@ nbsp = Markup("&nbsp;")
 def _plain(node) -> str:
     # NOTE: htpy renders markupsafe.Markup; WebView2 (via pythonnet) only accepts a plain str.
     return str.__str__(str(node))
+
+
 
 def _tab(spaces:int):
     return nbsp * spaces

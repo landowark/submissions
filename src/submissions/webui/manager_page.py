@@ -39,7 +39,7 @@ class ManagerForm(object):
         The object picker page (default_manager.html). The chosen object's form is loaded into #object_form.
         """
         page = h.html[
-            h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
+            
             h.body[
                 h.select(id="initial_object", onchange="update_selection(this.value)")[Markup(self._picker_options())],
                 h.div(id="object_form"),

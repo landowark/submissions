@@ -361,12 +361,12 @@ class Api(object):
                       open_details_window(self._ctx, obj)
                       return dict(ok=True, message="", refresh=False)
                 case "Add Run":
-                      from backend.db.models import Run
                       from .sample_checker import open_sample_checker
-                      dummy = Run.construct_dummy_run(clientsubmission=obj)
+                      dummy = obj.construct_dummy_run()
                       open_sample_checker(self._ctx, "Create Run",
-                                          samples=[assoc.to_pydantic() for assoc in obj.clientsubmissionsampleassociation],
-                                          rsl_plate_number=dummy.rsl_plate_number.value, submission_id=obj.id,
+                                        #   samples=[assoc.to_pydantic() for assoc in obj.clientsubmissionsampleassociation],
+                                        #   rsl_plate_number=dummy.rsl_plate_number.value, submission_id=obj.id,
+                                          obj=dummy,
                                           on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                       return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "submission":

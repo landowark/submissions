@@ -5,7 +5,6 @@ from __future__ import annotations
 from logging import getLogger
 from pprint import pprint
 logger = getLogger(f"submissions.{__name__}")
-from pydantic import BaseModel
 from getpass import getuser
 from itertools import chain
 from types import GeneratorType, NoneType
@@ -14,7 +13,6 @@ from numpy import sum as npsum, busday_count
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
 from inspect import isclass
-from operator import attrgetter
 from pandas import DataFrame
 from sqlalchemy.ext.hybrid import hybrid_property
 from . import BaseClass, SubmissionType, ClientLab, Contact, LogMixin, Procedure
@@ -36,7 +34,7 @@ if TYPE_CHECKING:
     from submissions.backend.db.models.procedures import ProcedureType, Procedure, Results
     from backend.validators.pydant import (
         PydSample, PydProcedure, PydSubmissionType, SourcedField, PydContact, PydRun, PydClientLab,
-        PydClientSubmissionSampleAssociation, PydResults
+        PydClientSubmissionSampleAssociation, PydResults, PydClientSubmission
     )
     
 
@@ -663,38 +661,38 @@ class ClientSubmission(BaseClass, LogMixin):
         return ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
         
 
-    def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
-        """
-        Creates and saves a run from this submission's enabled samples, without any UI.
+    # def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
+    #     """
+    #     Creates and saves a run from this submission's enabled samples, without any UI.
 
-        :param samples: Pydantic sample associations; disabled ones are skipped.
-        :type samples: list
-        :param rsl_plate_number: Plate number for the new run.
-        :type rsl_plate_number: str
-        :param run: Dummy PydRun to fill in. Defaults to a new one from Run.construct_dummy_run.
-        :type run: PydRun | None
-        :return: The saved run.
-        :rtype: Run
-        """
-        from backend.validators.pydant import SourcedField
-        if run is None:
-            run = Run.construct_dummy_run(clientsubmission=self)
-        run.rsl_plate_number = SourcedField(value=rsl_plate_number)
-        # NOTE: Rank the selected pydantic samples, then convert them back to SQL Sample
-        selected_samples = []
-        for iii, sample in enumerate(samples, start=1):
-            if not sample.enabled:
-                logger.info(f"Skipping disabled sample {sample.sample_id} at rank {iii}")
-                continue
-            selected_samples.append(self.rank_sample(sample, iii))
-        run.sample = selected_samples
-        run = run.to_sql()
-        if isinstance(run, tuple):
-            run = run[0]
-        run.save()
-        return run
+    #     :param samples: Pydantic sample associations; disabled ones are skipped.
+    #     :type samples: list
+    #     :param rsl_plate_number: Plate number for the new run.
+    #     :type rsl_plate_number: str
+    #     :param run: Dummy PydRun to fill in. Defaults to a new one from Run.construct_dummy_run.
+    #     :type run: PydRun | None
+    #     :return: The saved run.
+    #     :rtype: Run
+    #     """
+    #     from backend.validators.pydant import SourcedField
+    #     if run is None:
+    #         run = Run.construct_dummy_run(clientsubmission=self)
+    #     run.rsl_plate_number = SourcedField(value=rsl_plate_number)
+    #     # NOTE: Rank the selected pydantic samples, then convert them back to SQL Sample
+    #     selected_samples = []
+    #     for iii, sample in enumerate(samples, start=1):
+    #         if not sample.enabled:
+    #             logger.info(f"Skipping disabled sample {sample.sample_id} at rank {iii}")
+    #             continue
+    #         selected_samples.append(self.rank_sample(sample, iii))
+    #     run.sample = selected_samples
+    #     run = run.to_sql()
+    #     if isinstance(run, tuple):
+    #         run = run[0]
+    #     run.save()
+    #     return run
 
-    def to_pydantic(self, filepath: Path | str | None = None, **kwargs) -> PydProcedure:
+    def to_pydantic(self, filepath: Path | str | None = None, **kwargs) -> PydClientSubmission:
         """
         Convert this submission into a PydClientSubmission.
 
@@ -839,6 +837,22 @@ class ClientSubmission(BaseClass, LogMixin):
     @property
     def sample_order(self) -> List[str]:
         return self.parent_type.sample_order
+
+    def construct_dummy_run(self) -> PydRun:
+        """
+        Constructs a dummy run with samples from the given client submission.
+
+        :param clientsubmission: The client submission to base the run on. 
+        :type: clientsubmission: ClientSubmission
+        :return: A dummy Run instance.
+        :rtype: Run
+        """
+        from backend.validators import PydRun, RSLNamer
+        rsl_plate_number = RSLNamer.construct_new_plate_name(data=self.details_dict)
+        dummy_run = PydRun(sample=[], clientsubmission=self.to_pydantic(), rsl_plate_number=rsl_plate_number)
+        for sample in self.clientsubmissionsampleassociation:
+            dummy_run.sample.append(sample.to_pydantic())
+        return dummy_run
 
 class Run(BaseClass, LogMixin):
     """
@@ -1780,23 +1794,23 @@ class Run(BaseClass, LogMixin):
     #         padded_list.append(sample)
     #     return list(sorted(padded_list, key=attrgetter('procedure_rank')))
 
-    @classmethod
-    def construct_dummy_run(cls, clientsubmission: ClientSubmission) -> Run:
-        """
-        Constructs a dummy run with samples from the given client submission.
+    # @classmethod
+    # def construct_dummy_run(cls, clientsubmission: ClientSubmission) -> PydRun:
+    #     """
+    #     Constructs a dummy run with samples from the given client submission.
 
-        :param clientsubmission: The client submission to base the run on. 
-        :type: clientsubmission: ClientSubmission
-        :return: A dummy Run instance.
-        :rtype: Run
-        """
-        from backend.validators import PydRun, RSLNamer
-        data = clientsubmission.details_dict
-        rsl_plate_number = RSLNamer.construct_new_plate_name(data=data)
-        dummy_run = PydRun(sample=[], clientsubmission=clientsubmission.to_pydantic(), rsl_plate_number=rsl_plate_number)
-        for sample in clientsubmission.sample:
-            dummy_run.sample.append(sample.to_pydantic())
-        return dummy_run
+    #     :param clientsubmission: The client submission to base the run on. 
+    #     :type: clientsubmission: ClientSubmission
+    #     :return: A dummy Run instance.
+    #     :rtype: Run
+    #     """
+    #     from backend.validators import PydRun, RSLNamer
+    #     data = clientsubmission.details_dict
+    #     rsl_plate_number = RSLNamer.construct_new_plate_name(data=data)
+    #     dummy_run = PydRun(sample=[], clientsubmission=clientsubmission.to_pydantic(), rsl_plate_number=rsl_plate_number)
+    #     for sample in clientsubmission.sample:
+    #         dummy_run.sample.append(sample.to_pydantic())
+    #     return dummy_run
 
 # NOTE: Sample Classes
 
