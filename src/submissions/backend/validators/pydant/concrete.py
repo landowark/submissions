@@ -9,7 +9,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Dict, Generator, List, Tuple, TYPE_CHECKING, Union
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, computed_field, model_validator
-from PyQt6.QtWidgets import QWidget
 from backend.validators import RSLNamer
 from backend.validators.shared import coerce_none_to_na, parse_optional_datetime, booleanize, parse_expiry
 from backend.validators.pydant import PydConcrete, SourcedField, _coerce_datetime_field, _coerce_int_field, _coerce_str_field, RelationshipField
@@ -743,35 +742,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         q = ProcedureTypeReagentRoleAssociation.query(proceduretype=self.proceduretype, reagentrole=reagentrole, limit=1)
         return q._last_used
 
-    def update_reagents(self, reagentrole: str, name: str, lot: str, expiry: str | None = None, checked:bool=True, multiple:bool=False):
-        from backend.db.models import ReagentLot
-        idx = 0
-        if not multiple:
-            try:
-                # Find the existing reagentlot association with this role, if it exists.
-                removable = next((item for item in self.reagentlot if reagentrole == item.reagentrole), None)
-            except AttributeError as e:
-                logger.exception(e)
-                removable = None
-        else:
-            try:
-                removable = next((item for item in self.reagentlot if reagentrole == item.reagentrole and lot == item.reagentlot.lot), None)
-            except AttributeError as e:
-                logger.exception(e)
-                removable = None        
-        if removable:
-            idx = self.reagentlot.index(removable)
-            self.reagentlot.pop(idx)
-        
-        reagentlot = ReagentLot.query(reagent=name, lot=lot, limit=1)
-        if not reagentlot:
-            logger.warning(f"Could not find reagentlot {name} to update. Creating new reagentlot.")
-            reagentlot = ReagentLot(reagent=name, lot=lot, active=True)
-        reagentlot = reagentlot.to_pydantic()
-        insertable = PydProcedureReagentLotAssociation(reagentlot=reagentlot, procedure=self, reagentrole=reagentrole)
-        if checked:
-            self.reagentlot.insert(idx, insertable)
-
     def update_equipment(self, equipmentrole: str, equipment: str, processversion: str, tips: str, checked: bool=True):
         from backend.db.models import Equipment, ProcessVersion, TipsLot
         equipment_of_interest: PydProcedureEquipmentAssociation = next((item for item in self.equipment if item.equipmentrole == equipmentrole), None)
@@ -902,97 +872,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             pass
         return sort_dict_by_list(output, self.sql_instance.parent_type.info_order)
 
-    def reorder_proceduretype_by_procedure(self):
-        proceduretype_dict = self.proceduretype.improved_dict_expand_fields([
-            {
-                "proceduretypereagentroleassociation": [{"reagentrole": [{"reagent": ["reagentlot"]}]}]
-            }, 
-            {
-                "equipmentrole": [
-                        {"equipmentroleequipmentassociation":["equipment", {"process":["processversion", "tips"]}]}
-                        ]
-            }
-            ])
-
-        # Merge association-level fields into the top-level reagentrole list
-        assoc_list = proceduretype_dict.get("proceduretypereagentroleassociation", [])
-        existing = proceduretype_dict.get("reagentrole", []) or []
-
-        merged = {}
-
-        for item in existing:
-            if isinstance(item, dict) and item.get("name") is not None:
-                merged[item["name"]] = dict(item)
-
-        for assoc in assoc_list:
-            rr = assoc.get("reagentrole") or {}
-            if not isinstance(rr, dict):
-                continue
-            name = rr.get("name")
-            if name is None:
-                continue
-
-            merged.setdefault(name, dict(rr))
-            for k, v in assoc.items():
-                if k in ("reagentrole", "name"):
-                    continue
-                if k == "multiselect":
-                    merged[name]["multiselect"] = bool(v)
-                else:
-                    merged[name][k] = v
-            merged[name].update(rr)
-
-        proceduretype_dict["reagentrole"] = list(merged.values())
-        if "proceduretypereagentroleassociation" in proceduretype_dict:
-            del proceduretype_dict["proceduretypereagentroleassociation"]
-                
-        for reagentlot in self.reagentlot:
-            proceduretype_reagentrole: dict = next((item for item in proceduretype_dict['reagentrole'] if item['name'] == reagentlot.reagentrole), None)
-            if not proceduretype_reagentrole:
-                continue
-            reagent_index = next((iii for iii, item in enumerate(proceduretype_reagentrole['reagent']) if item['name'] == reagentlot.reagent), None)
-            if reagent_index is None:
-                continue
-            proceduretype_reagentrole['reagent'].insert(0, proceduretype_reagentrole['reagent'].pop(reagent_index))
-            reagent = proceduretype_reagentrole['reagent'][0]
-            if len(reagent['reagentlot']) < 1:
-                reagent['reagentlot'].append("")
-            reagentlot_index = next((iii for iii, item in enumerate(reagent['reagentlot']) if item['name'] == reagentlot.reagentlot), None)
-            if reagentlot_index is None:
-                continue
-            
-            reagent['reagentlot'].insert(0, reagent['reagentlot'].pop(reagentlot_index))
-        for equipment in self.equipment:
-            proceduretype_equipmentrole: dict = next((item for item in proceduretype_dict['equipmentrole'] if item['name'] == equipment.equipmentrole), None)
-            if not proceduretype_equipmentrole:
-                continue
-            ass_index = next((iii for iii, item in enumerate(proceduretype_equipmentrole['equipmentroleequipmentassociation']) 
-                        if item['equipmentrole'] == equipment.equipmentrole and item['equipment']['name'] == equipment.equipment), None)
-            if ass_index is None:
-                continue
-            proceduretype_equipmentrole['equipmentroleequipmentassociation'].insert(0, proceduretype_equipmentrole['equipmentroleequipmentassociation'].pop(ass_index))
-            process = next((item for item in proceduretype_equipmentrole['equipmentroleequipmentassociation'][0]['process'] if equipment.processversion in [pv['name'] for pv in item['processversion']]), None)
-            processversion_index = next((iii for iii, item in enumerate(process['processversion']) if item['name'] == equipment.processversion), None)
-            if not processversion_index:
-                continue
-            process['processversion'].insert(0, process['processversion'].pop(processversion_index))
-            if process.get('tips'):
-                for tips in equipment.tipslot:
-                    tipslot_index = next((iii for iii, item in enumerate(process['tips']) if item['name'] == tips), None)
-                    if not tipslot_index:
-                        continue
-                    process['tips'].insert(0, process['tips'].pop(tipslot_index))
-        
-        repeat_regex = rcompile(r".*R\d$")
-        proceduretype_dict['previous'] = [""] + [
-            item.name for item in self.run.sql_instance.procedure if 
-            item.proceduretype.name == self.proceduretype.sql_instance.name 
-            and not bool(repeat_regex.match(item.name))
-        ]
-        proceduretype_dict['platemap'] = self.improved_dict['platemap']
-        self.proceduretype = self._strip_procedure_refs(proceduretype_dict)
-        return proceduretype_dict
-    
     def make_procedure_platemap(self, creation: bool = False) -> h.Element:
         """
         Make a platemap for this procedure.
@@ -1439,27 +1318,6 @@ class PydClientSubmission(PydConcrete):
     @property
     def name(self):
         return self.submitter_plate_id.value
-
-    def to_form(self, parent: QWidget, samples: List = [], disable: list | None = None):
-        """
-        Converts this instance into a frontend.widgets.submission_widget.SubmissionFormWidget
-
-        Args:
-            samples (list): a list of samples from this submission.
-            disable (list, optional): a list of widgets to be disabled in the form. Defaults to None.
-            parent (QWidget): parent widget of the constructed object
-
-        Returns:
-            SubmissionFormWidget: Submission form widget
-        """
-        from frontend.widgets.submission_widget import ClientSubmissionFormWidget
-        if not samples:
-            samples = self.sample
-        # If not coming in from ClientSubmission sql -> make ranks.
-        else:
-            for iii, sample in enumerate(samples):
-                sample.rank = iii
-        return ClientSubmissionFormWidget(parent=parent, clientsubmission=self, samples=samples, disable=disable)
 
     def to_sql(self, update: bool = True):
         from backend.db.models import ClientSubmission
