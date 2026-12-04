@@ -1,3 +1,0 @@
-"""
-Constructs main application.
-"""
