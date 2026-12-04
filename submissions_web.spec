@@ -31,7 +31,6 @@ a = Analysis(
         ("src\\submissions\\templates", "files\\templates"),
         ("src\\submissions\\resources", "files\\resources"),
         ("src\\submissions\\webui\\static", "files\\webui\\static"),
-        ("alembic.ini", "files"),
         ("src\\scripts\\*.py", "files\\scripts"),
         *([("docs\\build", "files\\docs")] if Path("docs", "build").exists() else []),
     ],
