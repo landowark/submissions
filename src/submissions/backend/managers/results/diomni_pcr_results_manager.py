@@ -25,6 +25,9 @@ class DiomniPCRManager(DefaultResultsManager):
             if ui is None:
                 raise ValueError(f"{self.__class__.__name__} needs a ui (webui.results.WebResultsUI) or a file.")
             input_object = ui.choose_file(filetypes="Excel Files (*.xlsx)", parent=parent)
+        if input_object is None:
+            # NOTE: Cancelled. Stop here, or DefaultResultsManager would open the file picker a second time.
+            raise FileNotFoundError("No results file selected.")
         super().__init__(procedure=procedure, parent=parent, input_object=input_object, ui=ui)
         
     def parse(self):

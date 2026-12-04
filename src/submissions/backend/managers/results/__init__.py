@@ -23,7 +23,9 @@ class DefaultResultsManager(DefaultManager):
 
     def __init__(self, procedure: PydProcedure, parent, input_object: Path | str, ui=None):
         self.procedure = procedure
-        self.ui = ui or QtResultsUI()
+        if ui is None:
+            raise ValueError(f"{self.__class__.__name__} needs a ui (webui.results.WebResultsUI).")
+        self.ui = ui
         input_object = Path(input_object) if isinstance(input_object, str) else input_object
         if not input_object or not input_object.exists():
             input_object = self.ui.choose_file(filetypes="Excel Files (*.xlsx)", parent=parent)

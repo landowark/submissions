@@ -406,6 +406,10 @@ class Api(object):
                     if settings.output_path:
                         return dict(ok=True, message=f"Saved {settings.output_path}", refresh=False)
                     return dict(ok=False, message=f"{option} cancelled.", refresh=False)
+        except FileNotFoundError as e:
+            # NOTE: The results managers raise this when the file (or image) picker is cancelled.
+            logger.info(f"{action} on {alias} {id} cancelled: {e}")
+            return dict(ok=False, message=f"{action} cancelled.", refresh=False)
         except Exception as e:
             logger.exception(f"{action} on {alias} {id} failed: {e}")
             return dict(ok=False, message=f"{action} failed: {e}", refresh=False)

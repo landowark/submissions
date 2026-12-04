@@ -7,11 +7,8 @@ from typing import List
 logger = getLogger(f"submissions.{__name__}")
 from copy import deepcopy
 from pathlib import Path
-# from frontend.widgets.functions import select_open_file
-from tools import get_application_from_parent
 from backend.validators import pydant
 from backend.db.models import BaseClass
-
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL.ImageFile import ImageFile
