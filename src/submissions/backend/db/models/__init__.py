@@ -293,7 +293,7 @@ class BaseClass(Base):
         
         :param args: Positional arguments (unused).
         :param kwargs: Keyword arguments. Known attributes are used for model initialization,
-                       while unknown attributes are stored in misc_info.
+                    while unknown attributes are stored in misc_info.
         """
         # Filter kwargs into those that map to SQLAlchemy-mapped attributes
         # (InstrumentedAttribute) or hybrid properties and those that don't.
@@ -301,20 +301,31 @@ class BaseClass(Base):
         # pass arbitrary data without raising TypeError from the Declarative
         # base __init__.
         allowed = set()
+        hybrids = set()
         for name in dir(self.__class__):
-            try:
-                attr = getattr(self.__class__, name)
-            except Exception:
-                continue
+            # NOTE: getattr_static, not getattr: getattr on a class returns a hybrid's SQL expression (or raises), never
+            # the hybrid_property itself, so hybrid kwargs (e.g. always_used, comment) used to land in misc_info unset.
+            attr = getattr_static(self.__class__, name, None)
             # InstrumentedAttribute covers mapped columns/relationships
-            if isinstance(attr, InstrumentedAttribute) or isinstance(attr, hybrid_property):
+            if isinstance(attr, InstrumentedAttribute):
                 allowed.add(name)
+            elif isinstance(attr, hybrid_property) and attr.fset is not None:
+                hybrids.add(name)
         # Keep internal allowed names
         allowed.update({'_misc_info'})
         valid_kwargs = {k: v for k, v in kwargs.items() if k in allowed}
-        misc_kwargs = {k: v for k, v in kwargs.items() if k not in valid_kwargs}
+        hybrid_kwargs = {k: v for k, v in kwargs.items() if k in hybrids and k not in allowed}
+        misc_kwargs = {k: v for k, v in kwargs.items() if k not in valid_kwargs and k not in hybrid_kwargs}
         # Call SQLAlchemy / Declarative __init__ only with valid kwargs
         super().__init__(**valid_kwargs)
+        # NOTE: Hybrids are set afterwards, through their setters: SQLAlchemy's constructor rejects them, and their
+        # setters may need the columns/relationships above. Read-only hybrids (e.g. name) still go to misc_info.
+        for k, v in hybrid_kwargs.items():
+            try:
+                setattr(self, k, v)
+            except Exception as e:
+                logger.error(f"Couldn't set {k} on {self.__class__.__name__}: {e}")
+                misc_kwargs[k] = v
         # Ensure _misc_info exists and is wrapped in the safe dict type
         self._wrap_misc_info()
         if misc_kwargs:
