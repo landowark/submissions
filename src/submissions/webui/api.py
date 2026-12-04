@@ -40,7 +40,7 @@ class Api(object):
 
     # NOTE: Right-click actions the web UI can run so far. The rest still need their Qt dialogs ported.
     WEB_ACTIONS = {
-        "submission": {"Delete", "Add Comment", "Show Details", "Add Run"},
+        "submission": {"Delete", "Add Comment", "Show Details", "Add Run", "Edit"},
         "run": {"Delete", "Add Comment", "Show Details", "Export", "Edit", "Add Procedure"},
         "procedure": {"Preprocessing", "Delete", "Add Comment", "Show Details", "Add Results", "Edit"},
     }
@@ -369,6 +369,11 @@ class Api(object):
                                           rsl_plate_number=dummy.rsl_plate_number.value, submission_id=obj.id,
                                           on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                       return dict(ok=True, message="", refresh=False)
+                case "Edit" if alias == "submission":
+                    from .submission_form import open_edit_window
+                    open_edit_window(self._ctx, submission_id=obj.id,
+                                    on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "procedure":
                     from .procedure import open_procedure_window
                     open_procedure_window(self._ctx, procedure_id=obj.id,

@@ -324,10 +324,6 @@ def open_import_window(ctx, path: Path, on_done: Callable[[], None] | None = Non
     api = SubmissionFormApi(ctx, edit=False, on_done=on_done)
     _open(api, api._load_import, path)
 
-def open_import_window(ctx, path: Path, on_done: Callable[[], None] | None = None) -> None:
-    api = SubmissionFormApi(ctx, edit=False, on_done=on_done)
-    _open(api, api._load_import, path)
-
 def open_edit_window(ctx, submission_id: int, on_done: Callable[[], None] | None = None) -> None:
     api = SubmissionFormApi(ctx, edit=True, on_done=on_done)
     _open(api, api._load_edit, submission_id)
