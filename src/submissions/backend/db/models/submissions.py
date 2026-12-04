@@ -25,8 +25,8 @@ from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityErr
 from sqlalchemy.ext.mutable import MutableList
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
 from tools import (
-    TimeFill, check_authorization, convert_row_column_to_well, flatten_list, replace_or_prepend_prefix, setup_lookup, jinja_template_loading, create_holidays_for_year,
-    is_power_user, Report, get_application_from_parent, iterable_enforcer
+    TimeFill, convert_row_column_to_well, flatten_list, replace_or_prepend_prefix, setup_lookup, create_holidays_for_year,
+    is_power_user, Report, is_power_user, Report, iterable_enforcer
 )
 from backend.validators.shared import parse_optional_datetime, vet_comment
 from datetime import datetime, date
@@ -35,13 +35,10 @@ from pathlib import Path
 if TYPE_CHECKING:
     from submissions.backend.db.models.procedures import ProcedureType, Procedure, Results
     from backend.validators.pydant import (
-        PydSample, PydProcedure, PydProcedureSampleAssociation, 
-        PydSubmissionType, SourcedField, PydContact, PydRun, PydClientLab,
+        PydSample, PydProcedure, PydSubmissionType, SourcedField, PydContact, PydRun, PydClientLab,
         PydClientSubmissionSampleAssociation, PydResults
     )
-    from frontend.widgets import SubmissionsTree, SubmissionFormContainer
-    from frontend.widgets.omni_search import SearchResults
-
+    
 
 class ClientSubmission(BaseClass, LogMixin):
     """
@@ -655,7 +652,7 @@ class ClientSubmission(BaseClass, LogMixin):
         return df
 
     @property
-    def custom_context_events(self) -> dict:
+    def custom_context_events(self) -> List[str]:
         """
         Creates dictionary of str:function to be passed to context menu.
         Current options: ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
@@ -663,8 +660,8 @@ class ClientSubmission(BaseClass, LogMixin):
         :return: {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
         :rtype: dict
         """
-        names = ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
-        return {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
+        return ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
+        
 
     def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
         """
@@ -696,33 +693,6 @@ class ClientSubmission(BaseClass, LogMixin):
             run = run[0]
         run.save()
         return run
-
-    def edit(self, obj: SubmissionFormContainer):
-        """
-        Opens details of this submission in the left pane.
-
-        :param obj: The widget to be used as parent.
-        :type obj: SubmissionFormContainer
-        """
-        app = get_application_from_parent(obj)
-        app.table_widget.formwidget.edit_submission_function(clientsubmission=self)
-
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save()
 
     def to_pydantic(self, filepath: Path | str | None = None, **kwargs) -> PydProcedure:
         """
@@ -777,38 +747,6 @@ class ClientSubmission(BaseClass, LogMixin):
         results = cls.query(clientlab=clientlab, start_date=search_date)
         return len(results)
         
-    @check_authorization
-    def delete(self, obj: SubmissionsTree | None =None):
-        """
-        Performs backup and deletes this instance from database.
-
-        :param obj: Parent widget. Defaults to None.
-        :type obj: SubmissionsTree | None
-
-        :raises: SQLIntegrityError or SQLOperationalError if problem with commit.
-        """
-        from frontend.widgets.pop_ups import QuestionAsker
-        msg = QuestionAsker(title="Delete?", message=f"Are you sure you want to delete {self.submitter_plate_id}?\n")
-        # if msg.exec():
-        #     self.run = []
-        #     self.clientsubmissionsampleassociation = []
-        #     self.__database_session__.delete(self)
-        #     try:
-        #         self.__database_session__.commit()
-        #     except (SQLIntegrityError, SQLOperationalError, AlcIntegrityError, AlcOperationalError) as e:
-        #         self.__database_session__.rollback()
-        #         raise e
-        #     try:
-        #         obj.set_data()
-        #     except AttributeError:
-        #         logger.exception("App will not refresh data at this time.")
-        if msg.exec():
-              self.remove_from_db()
-              try:
-                  obj.set_data()
-              except AttributeError:
-                  logger.exception("App will not refresh data at this time.")
-
     def remove_from_db(self) -> None:
         """
         Deletes this submission from the database, without any UI.
@@ -1671,7 +1609,7 @@ class Run(BaseClass, LogMixin):
     # NOTE: Custom context events for the ui
 
     @property
-    def custom_context_events(self) -> dict:
+    def custom_context_events(self) -> List[str]:
         """
         Creates dictionary of str:function to be passed to context menu
 
@@ -1680,60 +1618,8 @@ class Run(BaseClass, LogMixin):
         :return: {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
         :rtype: dict
         """
-        names = ["Add Procedure", "Edit", "Export", "Add Comment", "Show Details", "Delete"]
-        output = {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
-        return output
-
-    def add_procedure(self, obj: SubmissionsTree, proceduretype_name: str):
-        """
-        Create a new procedure for this run.
-
-        :param obj: Widget to be used for parent dependent functions.
-        :type obj: SubmissionsTree
-        """
-        from frontend.widgets.procedure_creation import ProcedureCreation
-        procedure_type: ProcedureType = next((proceduretype for proceduretype in self.allowed_procedures if proceduretype.name == proceduretype_name))
-        procedure = procedure_type.construct_dummy_procedure(run=self)
-        assert len(procedure.sample) > 0
-        assert procedure.run is not None
-        # As of here, samples are fine.
-        # Passed check
-        dlg = ProcedureCreation(parent=obj, procedure=procedure)
-        if dlg.exec():
-            if obj:
-                sql = dlg.return_sql(new=True)
-                try:
-                    assert len(sql.sample) == len(dlg.procedure.sample)
-                    sql.update_last_useds()
-                    sql.save()
-                except AssertionError as e:
-                    raise ValueError(f"SQL object sample length\n{pformat(sql.sample)} did not equal input sample length\n{dlg.procedure.sample}")
-            else:
-                pprint(dlg.debug_output())
-        # Refresh only the parent submission's row instead of the entire tree.
-        # Here self is the Run, so the changed submission is self.clientsubmission.
-        if hasattr(obj, "upsert_submission"):
-            obj.upsert_submission(self.clientsubmission)
-        else:
-            obj.set_data()
-
-    @check_authorization
-    def delete(self, obj=None):
-        """
-        Performs backup and deletes this instance from database.
-
-        :param obj: Parent widget. Defaults to None.
-        :type obj: Any
-        :raises: SQLIntegrityError or SQLOperationalError if problem with commit.
-        """
-        from frontend.widgets.pop_ups import QuestionAsker
-        msg = QuestionAsker(title="Delete?", message=f"Are you sure you want to delete {self.rsl_plate_number}?\n")
-        if msg.exec():
-              self.remove_from_db()
-              try:
-                  obj.set_data()
-              except AttributeError:
-                  logger.exception("App will not refresh data at this time.")
+        return ["Add Procedure", "Edit", "Export", "Add Comment", "Show Details", "Delete"]
+        
 
     def remove_from_db(self) -> None:
         """
@@ -1747,51 +1633,6 @@ class Run(BaseClass, LogMixin):
         except (SQLIntegrityError, SQLOperationalError, AlcIntegrityError, AlcOperationalError) as e:
             self.__database_session__.rollback()
             raise e
-
-    def edit(self, obj):
-        """
-        Return procedure to form widget for updating
-
-        :param obj: Parent widget
-        :type obj: Any
-        """
-        logger.info("Edit!")
-        from frontend.widgets.sample_checker import SampleChecker
-        samples = [sample.to_pydantic() for sample in self.sample]
-        checker = SampleChecker(parent=obj, title="Edit Run", samples=samples, run=self.to_pydantic())
-        if checker.exec():
-            pass
-
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save(original=False)
-
-    def export(self, obj, output_filepath: str | Path | None = None):
-        """
-        Save this run as an excel workbook.
-
-        :param obj: Parent object for the export action.
-        :type obj: Any
-        :param output_filepath: Path in the folder structure to save the workbook to.
-        :type output_filepath: str | Path | None
-        """
-        from frontend.widgets.functions import select_save_file
-        workbook, default_name = self.export_workbook()
-        output_filepath = select_save_file(obj=obj, default_name=default_name, file_extension="xlsx")
-        workbook.save(filename=output_filepath)
 
     def export_workbook(self) -> tuple:
         """
@@ -2390,15 +2231,6 @@ class Sample(BaseClass, LogMixin):
         """
         return cls.samples_to_df(sample_list=objects or [])
 
-    def edit_from_search(self, obj: SearchResults, **kwargs):
-        """
-        Function called form search. "Edit" is dependent on function as this one just shows details.
-
-        :param obj: Parent widget for the edit action.
-        :type obj: SearchResults
-        """
-        self.show_details(obj)
-
     def save(self) -> Report | NoneType:
         """
         Persist this sample to the database. If the sample_id is None or a blank/NA value, the save operation is skipped.
@@ -2409,24 +2241,7 @@ class Sample(BaseClass, LogMixin):
             return
         super().save()                                    
 
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        :return: None
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save(original=False)
-
+    
 # NOTE: Submission to Sample Associations
 
 class ClientSubmissionSampleAssociation(BaseClass):
@@ -2773,23 +2588,6 @@ class ClientSubmissionSampleAssociation(BaseClass):
         :rtype: List[str]
         """
         return super().aliases + ["sampleclientsubmissionassociation"]
-
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save(original=False)
 
     def to_pydantic(self, **kwargs) -> PydClientSubmissionSampleAssociation:
         """
@@ -3200,24 +2998,7 @@ class RunSampleAssociation(BaseClass):
         output['sql_instance'] = self.sample
         return output
 
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save(original=False)
-
-
+    
 class ProcedureSampleAssociation(BaseClass):
     """
     Represents the association between a procedure and a sample.
@@ -3412,24 +3193,6 @@ class ProcedureSampleAssociation(BaseClass):
         :type value: List[dict]
         """
         self._comment = vet_comment(value, current=self._comment)
-
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        :return: None
-        """
-        logger.info("Add Comment!")
-        from frontend.widgets import SubmissionComment
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            comment = dlg.parse_form()
-            self.comment = comment
-            self.save(original=False)
 
     @hybrid_property
     def abbreviation_name(self) -> str:
