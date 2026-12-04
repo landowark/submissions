@@ -634,20 +634,6 @@ def setup_lookup(func):
     return wrapper
 
 
-def get_application_from_parent(widget):
-    try:
-        return widget.app
-    except AttributeError:
-        logger.info("Using recursion to get application object.")
-    from frontend.widgets.app import App
-    while not isinstance(widget, App):
-        try:
-            widget = widget.parent()
-        except AttributeError:
-            return widget
-    return widget
-
-
 class AlertStatus(str, Enum):
     """
     Deliberately uses the exact PyQt6 QMessageBox.Icon member names as values,
@@ -724,11 +710,7 @@ class Alert(BaseModel, arbitrary_types_allowed=True):
         super().__init__(*args, **kwargs)
         self.owner = stack()[1].function
 
-    def report(self):
-        from frontend.widgets.pop_ups import AlertPop
-        return AlertPop(message=self.msg, status=self.status, owner=self.owner)
-
-
+   
 class Report(BaseModel):
     results: List[Alert] = Field(default=[])
 
@@ -837,12 +819,11 @@ def under_development(func):
     return wrapper
 
 
-def _qt_alert_handler(alert: Alert) -> None:
-      alert.report().exec()
-
+def _log_alert_handler(alert: Alert) -> None:
+    logger.warning(f"{alert.owner}: {alert.msg}")
 
 # NOTE: How report_result shows alerts. Defaults to a Qt AlertPop; the web UI swaps it via set_alert_handler.
-alert_handler = _qt_alert_handler
+alert_handler = _log_alert_handler
 
 
 def set_alert_handler(handler) -> None:

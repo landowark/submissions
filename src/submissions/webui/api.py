@@ -299,7 +299,7 @@ class Api(object):
         """
         obj = self._get(alias, id)
         menu = []
-        for key in obj.custom_context_events.keys():
+        for key in obj.custom_context_events:
             match key.lower():
                 case "add procedure":
                     options = [procedure.name for procedure in obj.allowed_procedures]

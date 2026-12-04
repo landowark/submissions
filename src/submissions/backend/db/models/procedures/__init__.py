@@ -1302,30 +1302,30 @@ class ProcedureType(BaseClass):
         """
         return [item.details_dict for item in self.resultstype]
     
-    # @property
-    # def preprocessing_methods(self) -> List[dict]:
-    #     """
-    #     Yield preprocessing controls for each allowed result method.
+    @property
+    def preprocessing_methods(self) -> List[dict]:
+        """
+        Yield preprocessing controls for each allowed result method.
 
-    #     :return: Generator yielding tuples of (label, function, ResultsType).
-    #     :rtype: Iterator[tuple[str, callable, ResultsType]]
-    #     """
-    #     from backend.excel.writers import results_settings
-    #     output = []
-    #     for method in self.allowed_result_methods:
-    #         settings_name = f"{method['name'].replace(' ', '')}Settings"
-    #         results_type = next((item for item in self.resultstype if item.name == method['name']), None)
-    #         if not results_type:
-    #             continue
-    #         try:
-    #             func = getattr(results_settings, settings_name, None)
-    #         except AttributeError:
-    #             continue
-    #         if not func:
-    #             continue
-    #         if func:
-    #             output.append(dict(name=func.label, function=func, results_type=results_type))
-    #     return output
+        :return: Generator yielding tuples of (label, function, ResultsType).
+        :rtype: Iterator[tuple[str, callable, ResultsType]]
+        """
+        from backend.excel.writers import results_settings
+        output = []
+        for method in self.allowed_result_methods:
+            settings_name = f"{method['name'].replace(' ', '')}Settings"
+            results_type = next((item for item in self.resultstype if item.name == method['name']), None)
+            if not results_type:
+                continue
+            try:
+                func = getattr(results_settings, settings_name, None)
+            except AttributeError:
+                continue
+            if not func:
+                continue
+            if func:
+                output.append(dict(name=func.label, function=func, results_type=results_type))
+        return output
 
     def load_resultstypeassoc_settings(self, resultstype: str | ResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> List[dict]:
         """
@@ -2285,12 +2285,12 @@ class Procedure(BaseClass):
         return super().query(query=query, limit=limit, **kwargs)
 
     @property
-    def custom_context_events(self) -> dict:
+    def custom_context_events(self) -> List[str]:
         """
         Create a mapping of event names to handler methods for context menus.
 
-        :return: mapping of context menu labels to callable methods.
-        :rtype: dict[str, callable]
+        :return: list of context menu labels to callable methods.
+        :rtype: List[str]
         """
         return ["Preprocessing", "Add Results", "Edit", "Add Comment", "Show Details", "Delete"]
 

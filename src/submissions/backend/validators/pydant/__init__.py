@@ -6,7 +6,6 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from markupsafe import Markup
 from webui.components import _plain
-from pathlib import Path
 from re import sub as rsub
 from inspect import signature, getmembers, getattr_static
 from string import ascii_lowercase
@@ -26,12 +25,18 @@ from sqlalchemy.orm import DeclarativeMeta
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.orm.collections import InstrumentedList
 from sqlalchemy.ext.associationproxy import _AssociationList
-from PyQt6.QtWidgets import QDialog
 import htpy as h
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 
 T = TypeVar("T")
 
+def _no_submissiontype_chooser(message: str):
+    logger.error(f"No way to ask for a submission type ({message}); set one with set_submissiontype_chooser.")
+    return None
+
+# NOTE: How ClientSubmissionNamer asks for a submission type it couldn't work out.
+# The web UI sets it via set_submissiontype_chooser (webui.submission_form).
+submissiontype_chooser = _no_submissiontype_chooser  
 
 class SourcedField(BaseModel, Generic[T]):
     """
@@ -1003,19 +1008,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         html = template.render(object=self.form_dictionary, association=association, class_name=self.__class__.__name__)
         return html
             
-    @classmethod
-    def manage(cls, parent=None) -> QDialog:
-        """
-        Creates a manager dialog for this class.
-
-        Args:
-            parent: The parent widget for this Dialog
-        """
-        from frontend.widgets.omni_manager_pydant import OmniManager
-        widget = OmniManager(parent=parent, object_type=cls)
-        widget.exec()
-        return widget
-
     @classproperty
     def subclasses(cls) -> Generator[type[PydBaseClass], None, None]:
         def _walk(class_):

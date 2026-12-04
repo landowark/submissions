@@ -21,9 +21,10 @@ class QubitManager(DefaultResultsManager):
     resultstype = "Qubit"
 
     def __init__(self, procedure: PydProcedure, parent, input_object: Path | str | Workbook | Worksheet | None = None, ui=None):
-        from . import QtResultsUI
         if input_object is None:
-            input_object = (ui or QtResultsUI()).choose_file(filetypes="CSV Files (*.csv)", parent=parent)
+            if ui is None:
+                raise ValueError(f"{self.__class__.__name__} needs a ui (webui.results.WebResultsUI) or a file.")
+            input_object = ui.choose_file(filetypes="CSV Files (*.csv)", parent=parent)
         super().__init__(procedure=procedure, parent=parent, input_object=input_object, ui=ui)
         self.sample_matcher()
 

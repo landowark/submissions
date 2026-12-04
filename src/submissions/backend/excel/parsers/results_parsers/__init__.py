@@ -90,33 +90,6 @@ class DefaultResultsSampleParser(DefaultTABLEParser):
         self._pyd_object = PydResults
 
 
-class DefaultResultsWidgetParser(object):
-    """
-    Widget to display results information and samples in a GUI dialog. 
-    This class extends QDialog to provide a user interface for viewing parsed results data.
-
-    :cvar pyd_name: Name of the Pydantic model associated with this parser.
-    :type pyd_name: str
-    """
-
-    pyd_name = "PydResults"
-
-    # def __init__(self, results_type:str | None, *args, **kwargs) -> None:
-    #     """
-    #     :param results_type: The type of results to be parsed. If None, a default value will be used.
-    #     :type results_type: str | None
-    #     :param *args: Additional positional arguments.
-    #     :param **kwargs: Additional keyword arguments. Expected to include 'start_row' and 'end_row' for delineating the parsing range.
-    #     """
-    #     super().__init__(*args, **kwargs)
-    #     self.setWindowFlag(Qt.WindowType.WindowMinimizeButtonHint, True)
-    #     self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
-        
-    #     # Optional: ensure it stays resizable
-    #     self.setWindowState(Qt.WindowState.WindowNoState)
-    #     from backend.validators.pydant import PydResults
-    #     self.resultstype = results_type or "Default ResultsType"
-    #     self._pyd_object = PydResults
 
 
 from .diomni_pcr_results_parser import *

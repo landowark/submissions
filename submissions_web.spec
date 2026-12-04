@@ -9,13 +9,8 @@ from pathlib import Path
 sys.path.append(Path(__name__).parent.joinpath('src').absolute().__str__())
 from submissions import __version__, __project__, project_path
 
-# NOTE: The Qt frontend, its charts and Qt WebEngine (bundled Chromium). Nothing the web UI runs imports these.
-QT_FRONTEND = [
-    "frontend",
-    "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets", "PyQt6.QtWebEngineQuick", "PyQt6.QtWebChannel",
-    "PyQt6.QtQml", "PyQt6.QtQuick", "PyQt6.QtPdf", "PyQt6.QtPdfWidgets",
-    "pyqtgraph", "kaleido",
-]
+# NOTE: Qt is gone from the app. Excluded anyway so a PyQt6 still installed in the venv is never bundled.
+QT_FRONTEND = ["PyQt6", "pyqtgraph", "kaleido"]
 # NOTE: Optional imports of pandas/numpy and friends that the app never uses.
 UNUSED = ["tkinter", "matplotlib", "scipy", "IPython", "jupyter", "notebook", "pytest", "sphinx", "docutils",
         "pyarrow", "numba"]

@@ -104,7 +104,7 @@ class SearchApi(object):
             return dict(ok=True, message="")
         # NOTE: Same rule as SearchResults.parse_row: only types with edit_from_search open anything,
         # and Sample.edit_from_search just shows details.
-        if obj is None or not hasattr(obj, "edit_from_search"):
+        if obj is None:
             return dict(ok=False, message=f"Nothing to open for a {self._last_model.__name__}.")
         from .details import open_details_window
         open_details_window(self._ctx, obj)

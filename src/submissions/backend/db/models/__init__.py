@@ -1293,19 +1293,6 @@ class BaseClass(Base):
         details['sql_instance'] = self
         return pyd(**details)
 
-    def show_details(self, obj):
-        """
-        Display details of this object as an interactive HTML dialog.
-        
-        Converts the object to a Pydantic model and displays it in a styled widget.
-        Requires a parent QWidget or QDialog to attach the dialog to.
-        
-        :param obj: Parent QWidget or QDialog that will own the details dialog.
-        """
-        from frontend.widgets.submission_details import SubmissionDetails
-        dlg = SubmissionDetails(parent=obj, object_ = self.to_pydantic())
-        dlg.exec()
-
     @classmethod
     def find_subclasses(cls, class_name: str | None = None, class_alias: str | None = None) -> BaseClass | List[BaseClass] | None:
         """
