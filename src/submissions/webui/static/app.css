@@ -54,6 +54,16 @@ th {
     background: #e8e8e8;
 }
 
+th.tip { 
+    color: blue; 
+    text-decoration: underline; 
+    cursor: help; 
+}
+
+td input{
+    width: 5em;
+}
+
 tr.alt td {
     background: var(--alt);
 }
@@ -573,4 +583,38 @@ ul.no-bullets {
     font-size: 12px;
     line-height: 1.35;
     pointer-events: none;
+}
+
+.viewer { 
+    height: 55vh; 
+    overflow: auto; 
+    border: 1px solid #ccc; background: #111; 
+}
+
+.viewer img { 
+    display: block; 
+}
+
+.sliders { 
+    display: flex; 
+    gap: 16px; 
+    margin: 6px 0 10px; 
+}
+
+.bottom { 
+    display: flex; 
+    gap: 16px; 
+    align-items: flex-start; 
+}
+
+textarea { 
+    width: 320px; 
+    height: 70px; 
+}
+
+.buttons { 
+    padding: 10px 0; 
+    display: flex; 
+    gap: 8px; 
+    justify-content: flex-end; 
 }
