@@ -1697,7 +1697,8 @@ class PydRun(PydConcrete):
         self.sql_instance.started_date   = self.started_date.value
         self.sql_instance.completed_date = self.completed_date.value
         self.sql_instance.signed_by      = self.signed_by.value
-        self.sql_instance.run_cost       = self.run_cost.value
+        if not self.run_cost.missing:
+              self.sql_instance._run_cost = self.run_cost.value
         samples = [s for s in self.sample if PydSample.is_sample_id_valid(s)]
         # As of here, there, samples == []
         self.sql_instance.sample = samples

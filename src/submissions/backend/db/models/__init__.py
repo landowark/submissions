@@ -548,13 +548,11 @@ class BaseClass(Base):
         :rtype: Set[str]
         """
         fields = set()
-        # Collect instrumented attributes (columns, relationships) via getattr
+        # Collect instrumented attributes (columns, relationships)
         for name in dir(cls):
-            try:
-                attr = getattr(cls, name)
-            except Exception:
-                continue
-            if isinstance(attr, InstrumentedAttribute):
+            # NOTE: getattr_static, not getattr: getattr evaluates every hybrid on the class, and some fail there
+            # (Run.started_date logged "<built-in function getitem>" on every query_or_create).
+            if isinstance(getattr_static(cls, name, None), InstrumentedAttribute):
                 fields.add(name)
         # hybrid_property descriptors live on the class __dict__ (or base classes)
         # and may not be detectable via getattr(cls, name) at runtime because
@@ -643,6 +641,9 @@ class BaseClass(Base):
         for k, v in fields.items():
             if k == "id":                      # never force/overwrite the primary key
                 continue
+            attr = getattr_static(cls, k, None)
+            if isinstance(attr, hybrid_property) and attr.fset is None:
+                continue                       # read-only (e.g. name): used for the lookup above, can't be set
             try:
                 setattr(instance, k, v)
             except (AttributeError, ValueError) as e:
