@@ -22,6 +22,7 @@ UNUSED = ["tkinter", "matplotlib", "scipy", "IPython", "jupyter", "notebook", "p
 
 name = f"{__project__}_{__version__}"
 
+
 a = Analysis(
     ['src\\submissions\\web_main.py'],
     pathex=[project_path.absolute().__str__(), project_path.joinpath("src", "submissions").__str__()],
