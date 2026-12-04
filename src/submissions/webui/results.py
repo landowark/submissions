@@ -119,7 +119,7 @@ def _png_base64(image) -> str:
     image.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
-def "font: 14px \'Segoe UI\', sans-serif;"(title: str, image_b64: str, controls: dict) -> str:
+def _gel_page(title: str, image_b64: str, controls: dict) -> str:
     esc = html_lib.escape
     headers, columns = controls["headers"], controls["headers"][2:]
     head = (f'<th title="{esc(controls["tip"])}" class="{"tip" if controls["tip"] else ""}">{esc(headers[0])}</th>'
