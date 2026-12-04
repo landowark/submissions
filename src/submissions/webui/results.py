@@ -70,11 +70,11 @@ def _sheet_page(sheetnames: list) -> str:
             (h.label[h.input(type="checkbox", onchange=f"pywebview.api.toggle({name}, this.checked)"), name], h.br for name in sheetnames)
         ]
     ].__str__()
-    boxes = "".join(
-        f'<label><input type="checkbox" onchange="pywebview.api.toggle('
-        f'{html_lib.escape(json.dumps(name))}, this.checked)"> {html_lib.escape(name)}</label><br>'
-        for name in sheetnames)
-    return f'<html><body style="font: 14px \'Segoe UI\', sans-serif;"><p>Select the sheet to import:</p>{boxes}</body></html>'
+    # boxes = "".join(
+    #     f'<label><input type="checkbox" onchange="pywebview.api.toggle('
+    #     f'{html_lib.escape(json.dumps(name))}, this.checked)"> {html_lib.escape(name)}</label><br>'
+    #     for name in sheetnames)
+    # return f'<html><body style="font: 14px \'Segoe UI\', sans-serif;"><p>Select the sheet to import:</p>{boxes}</body></html>'
 
 class GelApi(ModalApi):
 
@@ -119,7 +119,7 @@ def _png_base64(image) -> str:
     image.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
-def _gel_page(title: str, image_b64: str, controls: dict) -> str:
+def "font: 14px \'Segoe UI\', sans-serif;"(title: str, image_b64: str, controls: dict) -> str:
     esc = html_lib.escape
     headers, columns = controls["headers"], controls["headers"][2:]
     head = (f'<th title="{esc(controls["tip"])}" class="{"tip" if controls["tip"] else ""}">{esc(headers[0])}</th>'
