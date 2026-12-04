@@ -7,6 +7,8 @@ from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 import json
+from threading import Timer
+from typing import Callable
 import htpy as h
 from markupsafe import Markup
 from .p_scripts.search_page_js import SEARCH_PAGE_JS
@@ -19,11 +21,17 @@ class SearchApi(object):
     """
     js_api for one search window. Port of SearchBox / FieldSearch / SearchResults.
     """
-    def __init__(self, ctx, object_type: type):
+    def __init__(self, ctx, object_type: type, on_pick: Callable[[object], str | None] | None = None):
+        """
+        :param on_pick: Pick mode: double-clicking a row calls this with the object (in this window's session, so
+            take plain values from it) instead of opening its details. It returns an error message to show, or None,
+            and then this window closes. Used by the procedure form's Insert Sample.
+        """
         self._ctx = ctx
         self._window = None
         self._object_type = object_type
-        self.title = f"Search {self._object_type.__name__}"
+        self._on_pick = on_pick
+        self.title = f"{'Pick' if on_pick else 'Search'} {self._object_type.__name__}"
         self._last_model = object_type
         # NOTE: ids of the last results, by row, so double-click doesn't need to re-query by column values.
         self._ids = []
@@ -42,7 +50,7 @@ class SearchApi(object):
         page = h.html[
             # h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(_css(STYLE))]],
             h.head[h.meta(charset="utf-8"), h.title[self.title], h.style[Markup(css)]],
-            h.body[
+            h.body(data_verb="insert" if self._on_pick else "open")[
                 h.h2[self.title],
                 subclass_select,
                 h.div(id="fields"),
@@ -85,6 +93,15 @@ class SearchApi(object):
     @db_call
     def open(self, row: int) -> dict:
         obj = self._ctx.database.session().get(self._last_model, self._ids[int(row)])
+        if self._on_pick is not None:
+            if obj is None:
+                return dict(ok=False, message="That row is no longer in the database.")
+            problem = self._on_pick(obj)
+            if problem:
+                return dict(ok=False, message=problem)
+            # NOTE: Closed just after this call returns, so pywebview can still deliver the reply to this page.
+            Timer(0.1, self._window.destroy).start()
+            return dict(ok=True, message="")
         # NOTE: Same rule as SearchResults.parse_row: only types with edit_from_search open anything,
         # and Sample.edit_from_search just shows details.
         if obj is None or not hasattr(obj, "edit_from_search"):

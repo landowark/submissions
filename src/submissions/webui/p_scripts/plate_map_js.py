@@ -26,7 +26,7 @@ def plate_map_script():
     columns = int(plate.dataset.columns or 12)
     # NOTE: selected well positions (indexes into the plate's children), the last clicked one, the dragged well and the
     # well the menu was opened on. In a dict so the nested functions can change them.
-    state = {"selected": [], "last": None, "dragged": None, "menu_well": None}
+    state = {"selected": [], "last": None, "dragged": None, "menu_well": None, "insert_target": None}
 
     def api():
         return window.pywebview.api if window.pywebview else None
@@ -235,12 +235,33 @@ def plate_map_script():
 
     def insert_control(target, prefix, classes, counted_class):
         number = len(plate.getElementsByClassName(counted_class)) + 1
-        well = new_well(prefix + str(number) + "-" + plate_number(), classes)
+        place(target, new_well(prefix + str(number) + "-" + plate_number(), classes))
+
+    def insert_sample(sample_id):
+        """
+        Puts a sample picked in the Insert Sample search (ProcedureApi.find_sample) into the well the menu was opened
+        on. Called by Python with evaluate_js; returns "" when it went in, otherwise the reason, which the search
+        window shows (and stays open).
+        """
+        target = state["insert_target"]
+        if target is None or target.parentNode is not plate:
+            return "Right-click a well on the plate and choose Insert Sample first."
+        for well in wells():
+            if well.dataset.sample == sample_id:
+                return sample_id + " is already on this plate."
+        state["insert_target"] = None
+        place(target, new_well(sample_id, "sample"))
+        send_layout()
+        return ""
+
+    window.insert_sample = insert_sample
+
+    def place(target, well):
         if not target.dataset.sample:
             # NOTE: An empty well is simply replaced, so no other well moves.
             target.replaceWith(well)
         else:
-            # NOTE: A well with a sample keeps it: the control goes in before it, the wells after it shift along one,
+            # NOTE: A well with a sample keeps it: the new well goes in before it, the wells after it shift along one,
             # and the plate gives up its last empty well to stay the same size.
             plate.insertBefore(well, target)
             drop_last_empty_well()
@@ -266,9 +287,13 @@ def plate_map_script():
         elif action == "InsertNegative":
             insert_control(target, "NC", "negativecontrol", "negativecontrol")
         elif action == "RemoveSample":
-            remove_sample(target)
+              remove_sample(target)
+        elif action == "InsertSample":
+            # NOTE: The well is filled later, by insert_sample, once a sample is picked in the search window.
+            state["insert_target"] = target
+            api().find_sample()
+            return
         else:
-            # NOTE: "Insert Sample" never did anything in the Qt app either.
             window.console.warn("Plate action not available: " + action)
             return
         send_layout()

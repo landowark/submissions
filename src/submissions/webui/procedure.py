@@ -172,6 +172,23 @@ class ProcedureApi(object):
             # NOTE: Procedure.repeat is just "repeat_of is set", so unticking Repeat means no repeat_of.
             self._procedure.repeat_of = None
 
+    def find_sample(self) -> None:
+        """
+        Insert Sample on the plate map: opens a sample search in pick mode. Double-clicking a sample puts it in the
+        well the menu was opened on (plate_map_js insert_sample), which sends the new layout to rearrange_plate.
+        NOTE: Not @on_window_thread: it only opens a window and talks to the page; the procedure isn't touched here.
+        """
+        from backend.db.models import Sample
+        from .search import SearchApi
+
+        def picked(sample) -> str | None:
+            # NOTE: Runs on the search window's thread, so only the id crosses over. evaluate_js returns what
+            # insert_sample returns: "" when the sample went in, otherwise why it didn't.
+            problem = self._window.evaluate_js(f"window.insert_sample({json.dumps(sample.sample_id)})")
+            return problem or None
+
+        SearchApi(self._ctx, Sample, on_pick=picked)
+
     @on_window_thread
     def rearrange_plate(self, sample_list: List[dict]) -> None:
         self._procedure.update_samples(sample_list=sample_list)

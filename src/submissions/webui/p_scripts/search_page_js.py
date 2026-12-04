@@ -107,7 +107,8 @@ def search_page_script():
         count = len(state["data"])
         if count:
             limit = " (first 50)" if count >= 50 else ""
-            message(f"{count} result(s){limit}. Double-click a row to open it.")
+            verb = document.body.dataset.verb or "open"
+            message(f"{count} result(s){limit}. Double-click a row to {verb} it.")
         else:
             message("No matches.")
     
