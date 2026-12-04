@@ -4,12 +4,9 @@ Results dialogs for the web UI. Implements the interface of backend.managers.res
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import html as html_lib
-import json
-import base64,  re 
 from io import BytesIO
 from itertools import zip_longest
-import numpy as np
+import numpy as np, html_lib as html, json, base64, re, webview, htpy as h
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
@@ -17,8 +14,8 @@ import webview
 from tools import convert_well_to_row_column, render_details_template
 from .modal import ModalApi, add_buttons, exec_window
 
-# NOTE: Results types the web UI can add. Gel Box still needs its image dialog ported.
-WEB_RESULTS_TYPES = {"Diomni PCR", "Qubit", "Gel Box"}
+# NOTE: Results types the web UI can add (menu names, i.e. ResultsType names). "Gel" uses GelManager.
+WEB_RESULTS_TYPES = {"Diomni PCR", "Qubit", "Gel", "Gel Box"}
 
 
 class SheetChooserApi(ModalApi):
@@ -67,6 +64,12 @@ def _association(procedure, sample: str):
 
 
 def _sheet_page(sheetnames: list) -> str:
+    return h.html[
+        h.body(style="font: 14px Segoe UI sans-serif;")[
+            h.p["Select the sheet to import"],
+            (h.label[h.input(type="checkbox", onchange=f"pywebview.api.toggle({name}, this.checked)"), name], h.br for name in sheetnames)
+        ]
+    ].__str__()
     boxes = "".join(
         f'<label><input type="checkbox" onchange="pywebview.api.toggle('
         f'{html_lib.escape(json.dumps(name))}, this.checked)"> {html_lib.escape(name)}</label><br>'

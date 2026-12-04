@@ -1005,7 +1005,7 @@ class BaseClass(Base):
                         return setter(self, value)
             except Exception as e:
                 # fall back to default behavior if detection fails
-                logger.exception(f"Unable to call setter for {self.__str__()}.{attr.__name__} due to {e}")
+                logger.exception(f"Unable to call setter for {self.__str__()}.{key} due to {e}")
                 return super().__setattr__(key, current)
             try:
                 return super().__setattr__(key, value)

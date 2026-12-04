@@ -14,6 +14,7 @@ from numpy import array as nparray, ndenumerate, sum as npsum
 from re import compile as rcompile, Pattern, IGNORECASE, VERBOSE, error as rerror
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+from inspect import signature
 from sqlalchemy import Column, String, TIMESTAMP, JSON, INTEGER, ForeignKey, Interval, Table, FLOAT, cast, func, select, event
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship, Query, object_session
@@ -2352,7 +2353,10 @@ class Procedure(BaseClass):
         from backend.validators.pydant import PydResults
         results_manager = getattr(results, f"{resultstype}Manager")
         # e.g. DiomniPCRManager
-        rs = results_manager(procedure=self.to_pydantic(), parent=obj, ui=ui)
+        # NOTE: Managers that take the results type's name (GelManager) get the one from the menu, so their results
+        # are saved under it ("Gel") rather than the manager's default ("Gel Box"), which isn't a ResultsType.
+        kwargs = dict(resultstype=resultstype_name) if "resultstype" in signature(results_manager).parameters else {}
+        rs = results_manager(procedure=self.to_pydantic(), parent=obj, ui=ui, **kwargs)
         # The general results info, like the run info from an exported Diomni PCR xlsx file.
         procedure_results = rs.procedure_to_pydantic()
         # Actual per sample results.
@@ -3105,23 +3109,31 @@ class Results(BaseClass):
                 return f.read()
 
     @image.setter
-    def image(self, value: str | Path):
+    def image(self, value: str | Path | bytes):
         """
-        Set the image associated with these results.
+        Set the image associated with these results: adds it to the results type's image zip.
 
-        :param value: The location of the input image.
-        :type value: str | Path
+        :param value: The location of the input image, or the image itself as PNG bytes (GelManager).
+        :type value: str | Path | bytes
         """
         if isinstance(value, str):
             value = Path(value).absolute()
-        if not isinstance(value, Path):
-            raise ValueError("Path object required.")
+        if not isinstance(value, (Path, bytes)):
+            raise ValueError(f"Path or PNG bytes required, not {type(value).__name__}.")
         dir = self.img_zip_path
         if not dir:
             raise ValueError("No image zip file available.")
-        image_name = value.name
-        with ZipFile(dir, "w", ZIP_DEFLATED) as zf:
-            zf.write(value, arcname=image_name)
+        dir.parent.mkdir(parents=True, exist_ok=True)
+        # NOTE: Append ("a"), not "w": the zip holds every image of this results type, and "w" emptied it first.
+        # A timestamp keeps names unique, since a zip can hold two entries with the same name.
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        with ZipFile(dir, "a", ZIP_DEFLATED) as zf:
+            if isinstance(value, bytes):
+                image_name = f"{stamp}.png"
+                zf.writestr(image_name, value)
+            else:
+                image_name = f"{value.name} - {stamp}"
+                zf.write(value, arcname=image_name)
         self._img = image_name
 
     @hybrid_property
