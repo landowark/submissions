@@ -7,9 +7,8 @@ logger = getLogger(f"submissions.{__name__}")
 from pandas import DataFrame, ExcelWriter, to_numeric
 from pathlib import Path
 from datetime import date
-from typing import Generator, Tuple, List, TYPE_CHECKING
+from typing import Generator, Tuple, List, TYPE_CHECKING, Any
 from tools import convert_row_column_to_well, find_paths_to_value, get_first_blank_df_row, convert_strings, jinja_env
-from PyQt6.QtWidgets import QWidget
 from openpyxl.worksheet.worksheet import Worksheet
 if TYPE_CHECKING:
     from backend.db.models import ClientSubmission, Results
@@ -20,13 +19,13 @@ class ReportArchetype(object):
     Made for children to inherit 'write_report", etc.
     """
 
-    def write_report(self, filename: Path | str, obj: QWidget | None = None):
+    def write_report(self, filename: Path | str, obj: Any | None = None):
         """
         Writes info to files.
 
         Args:
             filename (Path | str): Basename of output file
-            obj (QWidget | None, optional): Parent object. Defaults to None.
+            obj (Any | None, optional): Parent object. Defaults to None.
         """
         if isinstance(filename, str):
             filename = Path(filename)
@@ -111,7 +110,7 @@ class ReportMaker(object):
         html = temp.render(input=dicto)
         return html
 
-    def write_report(self, filename: Path | str, obj: QWidget | None = None):
+    def write_report(self, filename: Path | str, obj: Any | None = None):
         """
         Writes info to files.
 

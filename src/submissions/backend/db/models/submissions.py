@@ -18,8 +18,6 @@ from operator import attrgetter
 from pandas import DataFrame
 from sqlalchemy.ext.hybrid import hybrid_property
 from . import BaseClass, SubmissionType, ClientLab, Contact, LogMixin, Procedure
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt
 from sqlalchemy import Column, String, TIMESTAMP, INTEGER, ForeignKey, JSON, FLOAT, UniqueConstraint, cast, func, select, or_
 from sqlalchemy.orm import relationship, Query, declared_attr
 from sqlalchemy.ext.associationproxy import association_proxy, _AssociationList
@@ -667,33 +665,6 @@ class ClientSubmission(BaseClass, LogMixin):
         """
         names = ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
         return {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
-
-    def add_run(self, obj: SubmissionsTree):
-        """
-        From frontend.widgets.SubmissionTree. Creates a new run from this submission.
-
-        :param obj: Widget used as parent.
-        :type obj: SubmissionsTree
-        """
-        from frontend.widgets.sample_checker import SampleChecker
-        samples = [assoc.to_pydantic() for assoc in self.clientsubmissionsampleassociation]
-        run = Run.construct_dummy_run(clientsubmission=self)
-        logger.debug(f"Run: {run.rsl_plate_number}")
-        checker = SampleChecker(parent=None, title="Create Run", samples=samples, run=run)
-        if checker.exec():
-            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            try:
-                self.create_run(samples=samples, rsl_plate_number=checker.rsl_plate_number, run=run)
-            finally:
-                QApplication.restoreOverrideCursor()
-        else:
-            logger.warning("Run cancelled.")
-        # Incrementally refresh just this submission's row rather than rebuilding
-        # the whole tree. Fall back to a full refresh if the view predates upsert.
-        if hasattr(obj, "upsert_submission"):
-            obj.upsert_submission(self)
-        else:
-            obj.set_data()
 
     def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
         """

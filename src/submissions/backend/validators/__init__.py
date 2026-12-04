@@ -32,21 +32,6 @@ class DefaultNamer(object):
         elif isinstance(filepath, Workbook):
             self.workbook = filepath
 
-def _qt_submissiontype_chooser(message: str):
-    """
-    Asks the user for a submission type with a Qt ObjectSelector.
-    """
-    from frontend.widgets import ObjectSelector
-    from backend.db.models import SubmissionType
-    dlg = ObjectSelector(title="Couldn't parse submission type.", message=message, obj_type=SubmissionType)
-    if dlg.exec():
-        return dlg.parse_form()
-    return None
-
-# NOTE: How ClientSubmissionNamer asks for a submission type it couldn't work out.
-# The web UI swaps it via set_submissiontype_chooser.
-submissiontype_chooser = _qt_submissiontype_chooser
-
 
 def set_submissiontype_chooser(chooser) -> None:
     """

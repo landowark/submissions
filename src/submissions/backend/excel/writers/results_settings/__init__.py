@@ -3,37 +3,32 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from backend.db.models import ResultsType
 from backend.validators.pydant import PydProcedure, PydProcedureType
-# from frontend.widgets import DefaultWebDialog
-# from PyQt6.QtCore import pyqtSlot, QVariant
-# from PyQt6.QtWidgets import QDialog
 from datetime import date
-from tools import render_details_template
 from pathlib import Path
-# from frontend.widgets.functions import select_save_file
 
 
-class QtSettingsUI(object):
-    """
-    The dialogs DefaultSettings needs, shown with Qt. The web UI passes webui.preprocessing.WebSettingsUI instead.
-    """
+# class QtSettingsUI(object):
+#     """
+#     The dialogs DefaultSettings needs, shown with Qt. The web UI passes webui.preprocessing.WebSettingsUI instead.
+#     """
 
-    def __init__(self, parent=None):
-        self.parent = parent
+#     def __init__(self, parent=None):
+#         self.parent = parent
 
-    def edit_settings(self, settings, template_name: str):
-        """
-        :return: The edited settings, or None if cancelled.
-        """
-        from frontend.widgets.results_settings_dialog import DefaultSettingsDialog
-        dlg = DefaultSettingsDialog(parent=self.parent, settings=settings, template_name=template_name)
-        dlg.setModal(True)
-        if dlg.exec():
-            return dlg.settings
-        return None
+#     def edit_settings(self, settings, template_name: str):
+#         """
+#         :return: The edited settings, or None if cancelled.
+#         """
+#         from frontend.widgets.results_settings_dialog import DefaultSettingsDialog
+#         dlg = DefaultSettingsDialog(parent=self.parent, settings=settings, template_name=template_name)
+#         dlg.setModal(True)
+#         if dlg.exec():
+#             return dlg.settings
+#         return None
 
-    def choose_save_file(self, default_name: str, file_extension: str):
-        from frontend.widgets.functions import select_save_file
-        return select_save_file(obj=self.parent, default_name=default_name, file_extension=file_extension)
+#     def choose_save_file(self, default_name: str, file_extension: str):
+#         from frontend.widgets.functions import select_save_file
+#         return select_save_file(obj=self.parent, default_name=default_name, file_extension=file_extension)
 
 
 class DefaultSettings(object):
@@ -52,7 +47,7 @@ class DefaultSettings(object):
         :type procedure: PydProcedure
         """
         self.parent = obj
-        self.ui = ui or QtSettingsUI(parent=obj)
+        self.ui = ui 
         self.settings = resultstype.load_saved_settings()
         self.procedure = procedure
         self.resultstype = resultstype
