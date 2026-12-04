@@ -9,7 +9,6 @@ from webui.components import _plain
 from re import sub as rsub
 from inspect import signature, getmembers, getattr_static
 from string import ascii_lowercase
-from jinja2 import Template, TemplateNotFound
 from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_validator, ConfigDict, field_validator
 from pydantic_core import core_schema
 from pydantic.fields import FieldInfo
@@ -992,21 +991,21 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             logger.error(f"Could not find association class for merged alias: {merged}")
         return subclass
 
-    @property
-    def html_form(self) -> str:
-        """
-        Renders instance data through a jinja2 template to an html str.
+    # @property
+    # def html_form(self) -> str:
+    #     """
+    #     Renders instance data through a jinja2 template to an html str.
 
-        Returns:
-            str: Rendered HTML string.
-        """
-        if "association" in self.__class__.__name__.lower():
-            association = True
-        else:
-            association = False
-        template = jinja_env.get_template("managers/manager_form.html")
-        html = template.render(object=self.form_dictionary, association=association, class_name=self.__class__.__name__)
-        return html
+    #     Returns:
+    #         str: Rendered HTML string.
+    #     """
+    #     if "association" in self.__class__.__name__.lower():
+    #         association = True
+    #     else:
+    #         association = False
+    #     template = jinja_env.get_template("managers/manager_form.html")
+    #     html = template.render(object=self.form_dictionary, association=association, class_name=self.__class__.__name__)
+    #     return html
             
     @classproperty
     def subclasses(cls) -> Generator[type[PydBaseClass], None, None]:
@@ -1088,28 +1087,28 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         except ValidationError as e:
             raise e
         
-    @classproperty
-    def details_template(cls) -> Template:
-        """
-        Get the details jinja template for the correct class
+    # @classproperty
+    # def details_template(cls) -> Template:
+    #     """
+    #     Get the details jinja template for the correct class
 
-        Args:
-            base_dict (dict): incoming dictionary of Submission fields
+    #     Args:
+    #         base_dict (dict): incoming dictionary of Submission fields
 
-        Returns:
-            Template: Template to be rendered
-        """
-        temp_name = f"{cls._sql_name.lower()}_details.html"
-        try:
-            template = jinja_env.get_template(temp_name)
-        except TemplateNotFound as e:
-            logger.exception(f"Template {temp_name} not found.")
-            try:
-                template = jinja_env.get_template(f"{cls.class_config.renderclass}_details.html")
-            except TemplateNotFound:
-                logger.exception(f"Failback template {cls.class_config.renderclass}_details.html")
-                template = jinja_env.get_template("details.html")
-        return template
+    #     Returns:
+    #         Template: Template to be rendered
+    #     """
+    #     temp_name = f"{cls._sql_name.lower()}_details.html"
+    #     try:
+    #         template = jinja_env.get_template(temp_name)
+    #     except TemplateNotFound as e:
+    #         logger.exception(f"Template {temp_name} not found.")
+    #         try:
+    #             template = jinja_env.get_template(f"{cls.class_config.renderclass}_details.html")
+    #         except TemplateNotFound:
+    #             logger.exception(f"Failback template {cls.class_config.renderclass}_details.html")
+    #             template = jinja_env.get_template("details.html")
+    #     return template
         
     # def to_html(self, css_in: List[str| Path] | str = [], js_in: List[str | Path] | str = [],
     #                         **kwargs) -> str:
