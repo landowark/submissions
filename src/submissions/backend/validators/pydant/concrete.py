@@ -7,7 +7,7 @@ from re import compile as rcompile
 from csv import writer as csvwriter
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Dict, Generator, List, Literal, Tuple, TYPE_CHECKING, Union
+from typing import Annotated, Any, Dict, Generator, List, Tuple, TYPE_CHECKING, Union
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, computed_field, model_validator
 from PyQt6.QtWidgets import QWidget
 from backend.validators import RSLNamer
@@ -447,6 +447,7 @@ class PydSample(PydConcrete):
                             )    
                         ] if getattr(self, "results") else ""
         ]
+
 
 class PydEquipment(PydConcrete):
 

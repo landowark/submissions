@@ -1201,7 +1201,9 @@ class Run(BaseClass, LogMixin):
                     list_.append(output)
             else:
                 logger.error(f"Could not add {item} to {self.__class__.__qualname__}._sample")
+        previous = list(self.runsampleassociation)
         self.runsampleassociation = list_
+        self.discard_unsaved(previous, list_)
 
     @hybrid_property
     def name(self) -> str:

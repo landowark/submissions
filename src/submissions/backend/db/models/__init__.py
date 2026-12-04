@@ -1349,6 +1349,35 @@ class BaseClass(Base):
         sample.rank = iii
         return sample
 
+    @staticmethod
+    def discard_unsaved(old: list, new: list) -> None:
+        """
+        For a setter that replaced a list of association objects: unhooks the ones it dropped that were never saved
+        from the other side of their relationships (e.g. Sample.samplerunassociation). Otherwise they stay in that
+        list and the next commit warns "Object of type <...> not in session, add operation along ... will not proceed".
+        Saved associations are left alone, so removing them on edit works as before.
+
+        :param old: The associations before the setter ran.
+        :param new: The associations it kept or made.
+        """
+        for assoc in old:
+            if any(assoc is item for item in new):
+                continue
+            state = sql_inspect(assoc)
+            if not state.transient:
+                continue
+            for rel in state.mapper.relationships:
+                other = state.dict.get(rel.key)          # NOTE: only what's already loaded; never triggers a query
+                if not rel.back_populates or other is None or isinstance(other, list):
+                    continue
+                collection = getattr(other, rel.back_populates, None)
+                if not isinstance(collection, list):
+                    continue
+                # NOTE: By identity: unsaved associations have no primary key, so == could match the wrong one.
+                index = next((ii for ii, item in enumerate(collection) if item is assoc), None)
+                if index is not None:
+                    del collection[index]
+
     @classmethod
     def already_in_collection(cls, obj: BaseClass, collection: list) -> bool:
         """

@@ -507,8 +507,8 @@ class ProcedureApi(object):
             if not self._edit and len(sql.sample) != len(self._procedure.sample):
                 raise ValueError(f"SQL object sample length {len(sql.sample)} did not equal "
                                 f"input sample length {len(self._procedure.sample)}")
-            sql.update_last_useds()
             sql.save()
+            sql.update_last_useds()
             logger.info("Procedure samples in database: " + ", ".join(
                   f"{a.sample.sample_id if a.sample else None}@{a.row},{a.column}" for a in sql.proceduresampleassociation))
         except Exception as e:
