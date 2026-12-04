@@ -85,9 +85,15 @@ def parse_optional_datetime(value: dict | SourcedField | str | datetime | date |
         output = datetime.combine(output, timefill.value())
     # NOTE: pytz zones must be attached with localize(); replace(tzinfo=...) uses the zone's first historical
     # offset (Winnipeg local mean time, -06:29).
-    if output.tzinfo is None:
-        return timezone.localize(output)
-    return output.astimezone(timezone)
+    try:
+        if output.tzinfo is None:
+            return timezone.localize(output)
+        return output.astimezone(timezone)
+    except OverflowError:
+        # NOTE: localize/astimezone step a few hours either way to check daylight saving, which runs off the calendar for
+        # the sentinel dates at its very ends (e.g. a reagent lot expiry of 9999-12-31, meaning "never"). Those just get
+        # the zone's standard offset; the exact hour doesn't matter there.
+        return output.replace(tzinfo=timezone.localize(datetime(2000, 1, 1)).tzinfo)
     
         
 def parse_expiry(value: date | None, days: int = 365) -> datetime | None:

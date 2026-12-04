@@ -6,6 +6,7 @@ process versions, tips, and related associations. It includes rich association t
 for flexible input types.
 """
 from __future__ import annotations
+from contextlib import nullcontext
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from jinja2 import Template
@@ -1748,35 +1749,39 @@ class Procedure(BaseClass):
         if not isinstance(value, list):
             value = [value]
         built = []  # Clear existing associations to prevent duplicates when resetting reagent lots
-        for item in value:
-            match item:
-                case str():
-                    try:
-                        output = next((assoc for assoc in self.procedurereagentlotassociation if assoc.reagentlot.name==item))
-                    except StopIteration:
-                        logger.error(f"Couldn't find {item} in {[eq.reagentlot.name for eq in self.procedurereagentlotassociation]}")
+        # NOTE: No autoflush while building: each item's to_sql() queries, and a flush part-way would try to save
+        # half-built associations ("not in session" warnings), as happened with the sample setter.
+        session = object_session(self)
+        with session.no_autoflush if session is not None else nullcontext():
+            for item in value:
+                match item:
+                    case str():
+                        try:
+                            output = next((assoc for assoc in self.procedurereagentlotassociation if assoc.reagentlot.name==item))
+                        except StopIteration:
+                            logger.error(f"Couldn't find {item} in {[eq.reagentlot.name for eq in self.procedurereagentlotassociation]}")
+                            output = ProcedureReagentLotAssociation(reagentlot=item, procedure=self)
+                    case PydProcedureReagentLotAssociation():
+                        # If the child Pydantic object has a reference to the parent, 
+                        # update its internal reference to match the current live sql_instance first.
+                        output = item.to_sql()
+                    case dict():
+                        output = ProcedureReagentLotAssociation(reagentlot=item, procedure=self, **{k: v for k, v in item.items() if k not in ['reagentlot', 'procedure']})
+                    case ReagentLot():
                         output = ProcedureReagentLotAssociation(reagentlot=item, procedure=self)
-                case PydProcedureReagentLotAssociation():
-                    # If the child Pydantic object has a reference to the parent, 
-                    # update its internal reference to match the current live sql_instance first.
-                    output = item.to_sql()
-                case dict():
-                    output = ProcedureReagentLotAssociation(reagentlot=item, procedure=self, **{k: v for k, v in item.items() if k not in ['reagentlot', 'procedure']})
-                case ReagentLot():
-                    output = ProcedureReagentLotAssociation(reagentlot=item, procedure=self)
-                case ProcedureReagentLotAssociation():
-                    output = item
-                case _:
-                    logger.error(f"Unmatched value {item} for {self.__class__.__qualname__}._reagentlot")
-                    continue
-            if isinstance(output, tuple):
-                output = output[0]
-            if isinstance(output, ProcedureReagentLotAssociation):
-                if not self.already_in_collection(output, built):
-                    built.append(output)
-            else:
-                logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._reagentlot")
-        self.procedurereagentlotassociation = built    
+                    case ProcedureReagentLotAssociation():
+                        output = item
+                    case _:
+                        logger.error(f"Unmatched value {item} for {self.__class__.__qualname__}._reagentlot")
+                        continue
+                if isinstance(output, tuple):
+                    output = output[0]
+                if isinstance(output, ProcedureReagentLotAssociation):
+                    if not self.already_in_collection(output, built):
+                        built.append(output)
+                else:
+                    logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._reagentlot")
+            self.procedurereagentlotassociation = built    
         
     @hybrid_property
     def equipment(self):
@@ -1800,40 +1805,44 @@ class Procedure(BaseClass):
         if not isinstance(value, list):
             value = [value]
         built = []                                   # build into a temp list...
-        for item in value:
-            match item:
-                case str():
-                    output = ProcedureEquipmentAssociation(equipment=item)
-                case Equipment():
-                    output = ProcedureEquipmentAssociation(equipment=item)
-                case PydEquipment():
-                    output = ProcedureEquipmentAssociation(
-                        equipment=item,
-                        **{k: v for k, v in item.improved_dict.items()
-                        if k not in ['name', 'procedure', 'equipment']})
-                case dict():
-                    output = ProcedureEquipmentAssociation(
-                        equipment=item,
-                        **{k: v for k, v in item.items()
-                        if k not in ['name', 'procedure', 'equipment']})
-                case ProcedureEquipmentAssociation():
-                    output = item
-                case PydProcedureEquipmentAssociation():
-                    output = item.to_sql()
-                case _:
-                    logger.error(f"Unmatched value {item} for {self.__class__.__qualname__}._equipment")
-                    continue
-            if isinstance(output, tuple):            # tolerate any legacy tuple return
-                output = output[0]
-            if isinstance(output, ProcedureEquipmentAssociation):
-                if not self.already_in_collection(output, built):
-                    built.append(output)
-            else:
-                logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._equipment")
-        # ...then one atomic assignment. This replaces contents, sets each member's
-        # back-ref to self via back_populates, and only runs if the whole list built
-        # without raising. No clear-first window, and no double-add.
-        self.procedureequipmentassociation = built
+        # NOTE: No autoflush while building: each item's to_sql() queries, and a flush part-way would try to save
+          # half-built associations ("not in session" warnings), as happened with the sample setter.
+        session = object_session(self)
+        with session.no_autoflush if session is not None else nullcontext():
+            for item in value:
+                match item:
+                    case str():
+                        output = ProcedureEquipmentAssociation(equipment=item)
+                    case Equipment():
+                        output = ProcedureEquipmentAssociation(equipment=item)
+                    case PydEquipment():
+                        output = ProcedureEquipmentAssociation(
+                            equipment=item,
+                            **{k: v for k, v in item.improved_dict.items()
+                            if k not in ['name', 'procedure', 'equipment']})
+                    case dict():
+                        output = ProcedureEquipmentAssociation(
+                            equipment=item,
+                            **{k: v for k, v in item.items()
+                            if k not in ['name', 'procedure', 'equipment']})
+                    case ProcedureEquipmentAssociation():
+                        output = item
+                    case PydProcedureEquipmentAssociation():
+                        output = item.to_sql()
+                    case _:
+                        logger.error(f"Unmatched value {item} for {self.__class__.__qualname__}._equipment")
+                        continue
+                if isinstance(output, tuple):            # tolerate any legacy tuple return
+                    output = output[0]
+                if isinstance(output, ProcedureEquipmentAssociation):
+                    if not self.already_in_collection(output, built):
+                        built.append(output)
+                else:
+                    logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._equipment")
+            # ...then one atomic assignment. This replaces contents, sets each member's
+            # back-ref to self via back_populates, and only runs if the whole list built
+            # without raising. No clear-first window, and no double-add.
+            self.procedureequipmentassociation = built
 
     @hybrid_property
     def sample(self):
@@ -1856,50 +1865,54 @@ class Procedure(BaseClass):
         from ..submissions import ProcedureSampleAssociation, Sample
         from backend.validators.pydant import PydSample, PydProcedureSampleAssociation
         value = iterable_enforcer(value)
-        self.proceduresampleassociation = []  # Clear existing associations to prevent duplicates when resetting samples
-        seen = set()
-        for iii, item in enumerate(value, start=1):
-            match item:
-                case str():
-                    try:
-                        output = next((assoc for assoc in self.proceduresampleassociation if assoc.sample.name==item))
-                    except StopIteration:
-                        logger.error(f"Couldn't find {item} in {[eq.sample.name for eq in self.proceduresampleassociation]}")
-                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=iii)
-                case PydProcedureSampleAssociation():
-                    output = item.to_sql()
-                case Sample():
-                    output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item._misc_info.get("rank", iii))
-                case PydSample():
-                    output = ProcedureSampleAssociation(sample=item, procedure=self, rank=getattr(item, "rank", iii), **{k: v for k, v in item.improved_dict.items() if k not in ['name', 'rank', 'sample', 'procedure']})
-                case dict():
-                    output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item.get("rank", iii), **{k: v for k, v in item.items() if k not in ['name', 'rank', 'sample', 'procedure']})
-                case ProcedureSampleAssociation():
-                    output = item
-                    output.procedure_rank = iii
-                case _:
-                    logger.error(f"Unmatched value {item} for {item.__class__.__qualname__}._sample")
+        # NOTE: Build the new list first and assign it once at the end, as the reagentlot/equipment setters do. This used
+        # to empty proceduresampleassociation first and re-add as it went; if anything flushed in between (e.g. after
+        # the procedure form committed a new reagent lot), the emptied-out associations were deleted as orphans, could
+        # not be re-added ("Instance ... has been deleted"), and the procedure was saved with no samples.
+        previous = list(self.proceduresampleassociation)
+        made, built, seen = [], [], set()
+        session = object_session(self)
+        with session.no_autoflush if session is not None else nullcontext():
+            for iii, item in enumerate(value, start=1):
+                match item:
+                    case str():
+                        output = next((assoc for assoc in previous if assoc.sample.name == item), None)
+                        if output is None:
+                            logger.error(f"Couldn't find {item} in {[assoc.sample.name for assoc in previous]}")
+                            output = ProcedureSampleAssociation(sample=item, procedure=self, rank=iii)
+                    case PydProcedureSampleAssociation():
+                        output = item.to_sql()
+                    case Sample():
+                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item._misc_info.get("rank", iii))
+                    case PydSample():
+                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=getattr(item, "rank", iii), **{k: v for k, v in item.improved_dict.items() if k not in ['name', 'rank', 'sample', 'procedure']})
+                    case dict():
+                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item.get("rank", iii), **{k: v for k, v in item.items() if k not in ['name', 'rank', 'sample', 'procedure']})
+                    case ProcedureSampleAssociation():
+                        output = item
+                        output.procedure_rank = iii
+                    case _:
+                        logger.error(f"Unmatched value {item} for {item.__class__.__qualname__}._sample")
+                        continue
+                if isinstance(output, tuple):
+                    output = output[0]
+                if not isinstance(output, ProcedureSampleAssociation):
+                    logger.error(f"Could not add {output} to {self.__class__.__qualname__}._sample")
                     continue
-            if isinstance(output, tuple):
-                output = output[0]
-            output.procedure = self
-            if isinstance(output, ProcedureSampleAssociation):
-                try:
-                    check = output.sample.sample_id.lower().startswith(("blank", "na", "none", ""))
-                except AttributeError as e:
-                    logger.exception(f"Couldn't get sample_id due to {e}")
-                    check = True
-                if check:
+                made.append(output)
+                # NOTE: Skip empty plate wells. The old check included "" in startswith(...), which every string matches.
+                sample_id = getattr(output.sample, "sample_id", None)
+                if not sample_id or sample_id.lower() in ("na", "none") or sample_id.lower().startswith("blank"):
                     continue
-                key = (getattr(output.sample, "sample_id", None), output.procedure_rank)
+                key = (sample_id, output.procedure_rank)
                 if key in seen:
                     continue
                 seen.add(key)
-                # Check for existing association by comparing all primary key values
-                if not self.already_in_collection(output, self.proceduresampleassociation):
-                    self.proceduresampleassociation.append(output)
-            else:
-                logger.error(f"Could not add {output} to {self.__class__.__qualname__}._sample")
+                if not self.already_in_collection(output, built):
+                    built.append(output)
+            self.proceduresampleassociation = built
+        # NOTE: Unsaved associations made above but not kept (e.g. empty wells) are unhooked from their samples.
+        self.discard_unsaved(previous + made, built)
         
     @hybrid_property
     def started_date(self) -> datetime:
