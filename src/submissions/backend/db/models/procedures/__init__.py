@@ -771,6 +771,7 @@ class SubmissionType(BaseClass):
         prelim = [item for item in self.sample_exclude_order if item['active']]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
+
 class ProcedureType(BaseClass):
     """
     Represents a category of procedure and its permitted reagents, equipment, results, and submission types.
@@ -1241,53 +1242,6 @@ class ProcedureType(BaseClass):
                         else "sample"
                     )
                     sample_list.append(sample)
-        # pyd_proc_type = self.to_pydantic()
-        # # Expand the association objects so association-level flags (e.g. multiselect)
-        # # are available. Expand the ProcedureType<->ReagentRole association then
-        # # merge the association fields into the reagentrole entries.
-        # expanded = pyd_proc_type.improved_dict_expand_fields([
-        #     {"proceduretypereagentroleassociation": [{"reagentrole": [{"reagent": ["reagentlot"]}]}]},
-        #     {"equipmentrole": [{"equipmentroleequipmentassociation": ["equipment", {"process": ["processversion", "tips"]}]}]}
-        # ])
-        # # Merge association-level fields into the top-level reagentrole list
-        # assoc_list = expanded.get('proceduretypereagentroleassociation', [])
-        # reagentrole_list = expanded.get('reagentrole', []) or []
-        # merged_reagentroles = []
-        # seen_reagentroles = set()
-
-        # for item in reagentrole_list:
-        #     if not isinstance(item, dict):
-        #         merged_reagentroles.append(item)
-        #         continue
-        #     name = item.get('name')
-        #     if name is None:
-        #         merged_reagentroles.append(item)
-        #         continue
-        #     if name not in seen_reagentroles:
-        #         seen_reagentroles.add(name)
-        #         merged_reagentroles.append(item)
-
-        # for assoc in assoc_list:
-        #     rr = assoc.get('reagentrole') or {}
-        #     if not isinstance(rr, dict):
-        #         continue
-        #     for k, v in assoc.items():
-        #         if k in ('reagentrole', 'name'):
-        #             continue
-        #         if k == 'multiselect':
-        #             rr['multiselect'] = bool(v)
-        #         else:
-        #             rr[k] = v
-        #     rr_name = rr.get('name')
-        #     if rr_name is None:
-        #         merged_reagentroles.append(rr)
-        #         continue
-        #     existing = next((item for item in merged_reagentroles if isinstance(item, dict) and item.get('name') == rr_name), None)
-        #     if existing is None:
-        #         merged_reagentroles.append(rr)
-        #         seen_reagentroles.add(rr_name)
-        #     else:
-        #         existing.update(rr)
 
         # expanded['reagentrole'] = merged_reagentroles
         # if 'proceduretypereagentroleassociation' in expanded:
@@ -2578,23 +2532,6 @@ class Procedure(BaseClass):
                 sample.control_type = ('positivecontrol' if sample.is_control == 1 else 'negativecontrol' if sample.is_control == -1 else 'sample')
             assert hasattr(sample, "sample_id")
             sample_list.append(sample)
-        # Build a PydProcedureType instance and attach expanded relationship
-        # dicts (reagentrole/equipmentrole) to its model_extra. Mark which
-        # roles are already present on this Procedure with a 'filled' flag.
-        # As of right here, sample list is correct       
-        # try:
-        #     pyd_proc_type = self.proceduretype.to_pydantic()
-        #     expanded = pyd_proc_type.improved_dict_expand_fields([
-        #         {"reagentrole": [{"reagent": ["reagentlot"]}]},
-        #         {"equipmentrole": [{"equipmentroleequipmentassociation": ["equipment", {"process": ["processversion", "tips"]}]}]}
-        #     ])
-        #     # annotate filled flags on expanded entries
-        #     # attach expanded dicts so templates can read them via proceduretype['reagentrole']
-        #     pyd_proc_type.model_extra.update(expanded)
-        # except Exception as e:
-        #     logger.error(f"Couldn't build expanded proceduretype for {self.__class__.__qualname__} with name {self.name}")
-        #     logger.exception(f"Error: {e}")
-        #     pyd_proc_type = self.proceduretype.to_pydantic() if hasattr(self.proceduretype, 'to_pydantic') else self.proceduretype
         output = dict(
             proceduretype=self.proceduretype.to_pydantic() if hasattr(self.proceduretype, 'to_pydantic') else self.proceduretype,
             run=self.run.to_pydantic(),
@@ -2779,7 +2716,6 @@ class Procedure(BaseClass):
     def equipment_order(self) -> List[str]:
         return self.parent_type.equipment_order
 
-    
 
 @event.listens_for(Procedure.proceduresampleassociation, "append")
 def _add_new_sample_association(procedure, association, initiator):

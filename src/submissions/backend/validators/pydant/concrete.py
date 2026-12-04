@@ -418,6 +418,35 @@ class PydSample(PydConcrete):
             logger.error(f"Object {self} has no abbreviation_name property.")
             return None
 
+    def _body_html(self, is_child: bool = False, *args, **kwargs):
+        """
+        Generic details page for types without their own htpy _body_html yet: a heading and the object's fields.
+        NOTE: Always a <body> (or a <div> for a child), so DetailsApi can put its toolbar in and the page isn't blank.
+        """
+        from tools import handle_results, handle_keys
+        from webui.components import _tab
+        dict_ = self.improved_dict
+        excluded = list(dict_.get("excluded") or []) + ["excluded"]
+        element = h.div if is_child else h.body
+        kind = self.__class__.__name__.replace("Pyd", "")
+        return element[
+            h.h2[h.u[f"{handle_keys(kind)} Details for {handle_results(dict_.get('name'))}"]],
+            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(handle_results(value) or ""), h.br]
+                for key, value in dict_.items() if key not in excluded)],
+            h.div(class_="info_results")[
+                            h.button(type="button")[h.h3[h.u["Results:"]]],
+                            (
+                                (   
+                                    h.u[h.h4[f"{result.name}:"]],
+                                    h.div(class_="info_result_container", style="border: 1px double black;")[
+                                        h.br,
+                                        (h.p[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(handle_results(v))] for k, v in result.result.items())
+                                    ],
+                                    h.br,
+                                ) for result in getattr(self, "results", [])
+                            )    
+                        ] if getattr(self, "results") else ""
+        ]
 
 class PydEquipment(PydConcrete):
 
