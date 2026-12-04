@@ -1302,30 +1302,30 @@ class ProcedureType(BaseClass):
         """
         return [item.details_dict for item in self.resultstype]
     
-    @property
-    def preprocessing_methods(self) -> List[dict]:
-        """
-        Yield preprocessing controls for each allowed result method.
+    # @property
+    # def preprocessing_methods(self) -> List[dict]:
+    #     """
+    #     Yield preprocessing controls for each allowed result method.
 
-        :return: Generator yielding tuples of (label, function, ResultsType).
-        :rtype: Iterator[tuple[str, callable, ResultsType]]
-        """
-        from backend.excel.writers import results_settings
-        output = []
-        for method in self.allowed_result_methods:
-            settings_name = f"{method['name'].replace(' ', '')}Settings"
-            results_type = next((item for item in self.resultstype if item.name == method['name']), None)
-            if not results_type:
-                continue
-            try:
-                func = getattr(results_settings, settings_name, None)
-            except AttributeError:
-                continue
-            if not func:
-                continue
-            if func:
-                output.append(dict(name=func.label, function=func, results_type=results_type))
-        return output
+    #     :return: Generator yielding tuples of (label, function, ResultsType).
+    #     :rtype: Iterator[tuple[str, callable, ResultsType]]
+    #     """
+    #     from backend.excel.writers import results_settings
+    #     output = []
+    #     for method in self.allowed_result_methods:
+    #         settings_name = f"{method['name'].replace(' ', '')}Settings"
+    #         results_type = next((item for item in self.resultstype if item.name == method['name']), None)
+    #         if not results_type:
+    #             continue
+    #         try:
+    #             func = getattr(results_settings, settings_name, None)
+    #         except AttributeError:
+    #             continue
+    #         if not func:
+    #             continue
+    #         if func:
+    #             output.append(dict(name=func.label, function=func, results_type=results_type))
+    #     return output
 
     def load_resultstypeassoc_settings(self, resultstype: str | ResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> List[dict]:
         """
@@ -2292,8 +2292,7 @@ class Procedure(BaseClass):
         :return: mapping of context menu labels to callable methods.
         :rtype: dict[str, callable]
         """
-        names = ["Preprocessing", "Add Results", "Edit", "Add Comment", "Show Details", "Delete"]
-        return {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
+        return ["Preprocessing", "Add Results", "Edit", "Add Comment", "Show Details", "Delete"]
 
     @property
     def run_samples(self) -> Generator:
@@ -2347,9 +2346,6 @@ class Procedure(BaseClass):
         """
         return len(list(self.active_samples))
 
-    def preprocessing(self, obj):
-        return self.proceduretype.preprocessing_methods
-
     def add_results(self, obj, resultstype_name: str, ui=None):
         """
         Add results for this procedure using a manager determined by resultstype_name.
@@ -2402,61 +2398,6 @@ class Procedure(BaseClass):
             
             sample_sql.is_sample = 1
             sample_sql.save()
-
-    def edit(self, obj):
-        """
-        Launch the procedure edit dialog and persist updated procedure details.
-
-        :param obj: Parent UI object used for dialog control.
-        :type obj: Any
-        :return: None
-        """
-        from frontend.widgets.procedure_creation import ProcedureCreation
-        logger.info("Edit!")
-        procedure = self.construct_pyd_procedure_for_creation()   
-        dlg = ProcedureCreation(parent=obj, procedure=procedure, creation=True)
-        if dlg.exec():
-            # Preserve existing procedure results while editing; the edit dialog
-            # does not update results, so avoid re-binding the old list back onto
-            # the SQL instance.
-            sql: Procedure = dlg.return_sql()
-            sql.update_last_useds()
-            # Use the edited PydProcedure from the dialog to populate SQL relationships
-            sql.save()
-        obj.set_data()
-
-    def add_comment(self, obj):
-        """
-        Add a comment to this procedure.
-
-        This method is a placeholder for comment UI integration.
-
-        :param obj: Parent object for the comment action.
-        :type obj: Any
-        :return: None
-        """
-        from frontend.widgets.submission_details import SubmissionComment
-        logger.info("Add Comment!")
-        dlg = SubmissionComment(parent=obj, submission=self)
-        if dlg.exec():
-            self.comment = dlg.parse_form()
-            self.save()
-
-    @check_authorization
-    def delete(self, obj):
-        """
-        Delete this procedure from the database.
-
-        :param obj: The submission table.
-        """
-        from frontend.widgets.pop_ups import QuestionAsker
-        msg = QuestionAsker(title="Delete?", message=f"Are you sure you want to delete {self.name}?\n")
-        if msg.exec():
-            self.remove_from_db()
-            try:
-                obj.set_data()
-            except AttributeError:
-                logger.exception("App will not refresh data at this time.")
 
     def remove_from_db(self) -> None:
         """

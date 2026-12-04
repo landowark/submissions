@@ -17,7 +17,6 @@ from pandas import DataFrame
 from markupsafe import Markup
 import htpy as h
 from webui.components import *
-from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
