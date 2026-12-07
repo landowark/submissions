@@ -1772,8 +1772,11 @@ class PydProcedureSampleAssociation(PydConcrete):
             sample_txt = self.sample.sample_id
         else:
             sample_txt = self.sample 
-        template = jinja_env.get_template("support/tooltip.html")
-        self.tooltip = template.render(sample_id=sample_txt, fields=output)
+        # NOTE: An HTML string: it goes in the plate map well's title, which details_page_js shows as a rich tooltip.
+        self.tooltip = _plain(h.fragment[
+            h.b["Sample:"], f" {sample_txt}", h.br,
+            ([h.b[f"{key}:"], f" {value}", h.br] for key, value in output.items()),
+        ])
 
         
 class PydProcedureEquipmentAssociation(PydConcrete):

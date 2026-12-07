@@ -110,11 +110,19 @@ def open_about(ctx) -> None:
     """
     Port of App.showAbout.
     """
-    from tools import jinja_env
-    html = jinja_env.get_template("project.html").render(info=ctx.package.__dict__)
-    # NOTE: target=_blank links go to the system browser / mail client instead of navigating this window.
-    html = html.replace("<head>", '<head><base target="_blank">', 1)
-    webview.create_window("About", html=html, width=560, height=260)
+    info = ctx.package.__dict__
+    author, github = info["__author__"], info["__github__"]
+    page = h.html(lang="en")[
+        # NOTE: target=_blank links go to the system browser / mail client instead of navigating this window.
+        h.head[h.meta(charset="utf-8"), h.base(target="_blank"), h.title["About"]],
+        h.body[
+            h.p[f"Version: {info['__version__']}"],
+            h.p["Author: ", author["name"], " - ", h.a(href=f"mailto:{author['email']}")[author["email"]]],
+            h.p[f"Copyright: {info['__copyright__']}"],
+            h.p["Github: ", h.a(id="link", href=github)[github]],
+        ],
+    ]
+    webview.create_window("About", html=_plain(page), width=560, height=260)
 
 
 def docs_path() -> Path:

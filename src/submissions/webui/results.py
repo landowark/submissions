@@ -11,11 +11,12 @@ from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
 from markupsafe import Markup
-from tools import convert_well_to_row_column, render_details_template
+from tools import convert_well_to_row_column
 from .modal import ModalApi, add_buttons, exec_window
-from .components import _plain
+from .components import _plain, default_head
 from . import css
 from .p_scripts.gel_page_js import GEL_PAGE_JS
+from .p_scripts.results_match_js import RESULTS_MATCH_JS
 
 # NOTE: Results types the web UI can add (menu names, i.e. ResultsType names). "Gel" uses GelManager.
 WEB_RESULTS_TYPES = {"Diomni PCR", "Qubit", "Gel", "Gel Box"}
@@ -42,16 +43,16 @@ class MatcherApi(ModalApi):
 
     def __init__(self):
         super().__init__()
-        # NOTE: result_text -> {enabled, sample, result}, keyed like the Qt version.
+        # NOTE: row -> {enabled, sample, result}. Keyed by the result's row on the page, not its displayed value as in
+        # the Qt version, so two results showing the same value no longer overwrite each other's match.
         self._matches = {}
 
-    def set_match(self, enabled: bool, sample: str, result_text: str, result: str) -> None:
-        self._matches[result_text] = dict(enabled=enabled, sample=sample, result=result)
+    def set_match(self, enabled: bool, sample: str, row: str, result: str) -> None:
+        self._matches[row] = dict(enabled=enabled, sample=sample, result=result)
 
-    def update_match(self, sample: str, result_text: str) -> None:
-        if result_text in self._matches:
-            self._matches[result_text]["sample"] = sample
-
+    def update_match(self, sample: str, row: str) -> None:
+        if row in self._matches:
+            self._matches[row]["sample"] = sample
 
 def _association(procedure, sample: str):
     """
@@ -65,6 +66,29 @@ def _association(procedure, sample: str):
     return next((assoc for assoc in procedure.proceduresampleassociation
                 if assoc.sample.sample_id == sample_id and assoc.row == row and assoc.column == column), None)
 
+def _match_page(results: list, results_var_name: str, samples: list) -> str:
+    """
+    The results matching page: per result, a tick box, its value and the sample (or sample:well) it belongs to.
+    Port of templates/results_sample_match.html; browser code in p_scripts/results_match_js.py.
+    NOTE: The whole result is kept as JSON in data-value (it used to be Python's repr, parsed back with a quote swap,
+    which broke on None/True/False or an apostrophe in any value).
+    """
+    options = [f"{assoc.sample.sample_id}:{assoc.well}" if assoc.well else assoc.sample.sample_id for assoc in samples]
+    spacer = Markup("&nbsp;&nbsp;")
+    page = h.html[
+        default_head("Matching results"),
+        h.body[
+            (h.div(class_="resultholder", data_row=str(row), style="border-style: solid; border-width: 2px")[
+                h.input(type="checkbox", id=f"{row}_check", class_="checker"), spacer,
+                h.span(id=f"{row}_var", class_="variable", data_value=json.dumps(result, default=str))[
+                    str(result.get(results_var_name, "")) if isinstance(result, dict) else str(result)
+                ], spacer,
+                h.select(id=f"{row}_select", class_="selecter", disabled=True)[(h.option(value=option)[option] for option in options)],
+            ] for row, result in enumerate(results, start=1)),
+            h.script[Markup(RESULTS_MATCH_JS)],
+        ],
+    ]
+    return _plain(page)
 
 def _sheet_page(sheetnames: list) -> str:
     page = h.html[
@@ -189,19 +213,20 @@ class WebResultsUI(object):
             return []
         return [workbook[name] for name in workbook.sheetnames if name in api._selected]
 
+    
+
     def match_samples(self, procedure, results: list, results_var_name: str, results_type: str) -> list:
         from backend.db.models import Results
         api = MatcherApi()
-        page = render_details_template("results_sample_match", results=results, results_var_name=results_var_name,
-                                        samples=procedure.proceduresampleassociation)
+        page = _match_page(results, results_var_name, procedure.proceduresampleassociation)
         if not exec_window("Matching results", add_buttons(page), api):
             return []
         output = []
-        for result_text, match in api._matches.items():
+        for row, match in api._matches.items():
             if not match["enabled"]:
                 continue
             try:     
-                result = json.loads(match["result"].replace("'", '"'))
+                result = json.loads(match["result"])
             except JSONDecodeError as e:
                 logger.exception(f"Could not decode string: {match['result']} due to\n{e}")
                 continue

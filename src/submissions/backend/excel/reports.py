@@ -10,6 +10,8 @@ from datetime import date
 from typing import Generator, Tuple, List, TYPE_CHECKING, Any
 from tools import convert_row_column_to_well, find_paths_to_value, get_first_blank_df_row, convert_strings, jinja_env
 from openpyxl.worksheet.worksheet import Worksheet
+import htpy as h
+from markupsafe import Markup        
 if TYPE_CHECKING:
     from backend.db.models import ClientSubmission, Results
 
@@ -87,6 +89,7 @@ class ReportMaker(object):
         Returns:
             str: html string
         """
+        from webui.components import _plain
         old_lab = ""
         output = []
         for row in df.iterrows():
@@ -105,10 +108,26 @@ class ReportMaker(object):
                              total_runs=kit['run_count'])
                 output.append(adder)
             old_lab = lab
-        dicto = {'start_date': self.start_date, 'end_date': self.end_date, 'labs': output}
-        temp = jinja_env.get_template('summary_report.html')
-        html = temp.render(input=dicto)
-        return html
+        money = "${:,.2f}".format
+        indent = Markup("&nbsp;" * 4)
+        page = h.html[
+            h.head[h.title[f"Submissions Report for {self.start_date} to {self.end_date}"]],
+            h.body[
+                h.h2[f"Submissions Report {self.start_date} to {self.end_date}"],
+                h.br,
+                h.br,
+                ([
+                    h.h3[h.u[f"{lab['lab']}:"]],
+                    ([h.p[h.b[kit['name']]],
+                    h.p[indent, f"Runs: {kit['run_count']}, Samples: {kit['sample_count']}, Cost: {money(kit['cost'])}"]]
+                    for kit in lab['kits']),
+                    h.p[h.b[h.u["Lab total:"]]],
+                    h.p[indent, f"Runs: {lab['total_runs']}, Samples: {lab['total_samples']}, Cost: {money(lab['total_cost'])}"],
+                    h.br,
+                ] for lab in output),
+            ],
+        ]
+        return _plain(page)
 
     def write_report(self, filename: Path | str, obj: Any | None = None):
         """

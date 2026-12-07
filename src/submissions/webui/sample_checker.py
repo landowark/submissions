@@ -15,13 +15,6 @@ from .p_scripts.sample_checker_js import SAMPLE_CHECKER_JS
 if TYPE_CHECKING:
     from backend.validators.pydant import PydRun, PydClientSubmission, PydClientSubmissionSampleAssociation
 
-BUTTONS = """
-    <div id="checker-buttons" style="padding: 10px 0; display: flex; gap: 8px; justify-content: flex-end;">
-    <button type="button" onclick="backend.cancel()">Cancel</button>
-    <button type="button" id="checker-ok" onclick="this.disabled = true; backend.accept()">OK</button>
-    </div>
-"""
-
 
 def format_sample_list(samples: list) -> list[dict]:
     """
