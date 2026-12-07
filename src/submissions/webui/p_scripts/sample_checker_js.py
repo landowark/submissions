@@ -21,7 +21,12 @@ def sample_checker_script():
     def on_input(event):
         target = event.target
         if target.classList.contains("sample-id"):
-            api().text_changed(target.dataset.rank, "sample_id", target.value)
+            # NOTE: The import form shares this markup but saves sample ids itself (SubmissionFormApi has no
+            # text_changed); it only needs the duplicate highlighting.
+            if api().text_changed:
+                api().text_changed(target.dataset.rank, "sample_id", target.value)
+            if window.markDuplicates:
+                window.markDuplicates()
         elif target.id == "rsl_plate_number":
             api().set_rsl_plate_number(target.value)
 

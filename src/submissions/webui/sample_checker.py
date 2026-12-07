@@ -33,6 +33,7 @@ def format_sample_list(samples: list) -> list[dict]:
         s = sample.improved_dict
         s['color'] = "red" if sample.sample_id in seen else "black"
         s['rank'] = getattr(sample, "submission_rank", None) or getattr(sample, "rank", None) or index
+        s['index'] = index - 1
         seen.add(sample.sample_id)
         output.append(s)
     return output
@@ -60,8 +61,8 @@ class SampleCheckerApi(object):
         # of a js_api object and walks into it, so a public PydRun (self.obj) made it crawl the whole ORM graph.
         self._submission_id = obj.clientsubmission.sql_instance.id if create else None
         self._rsl_plate_number = handle_results(obj.rsl_plate_number) if create else None
-        self.create = self._rsl_plate_number is not None
-        self.obj = obj
+        self._create = self._rsl_plate_number is not None
+        self._samples = list(obj.sample)
         self._on_done = on_done
         self._edits = {}
 
@@ -103,10 +104,10 @@ class SampleCheckerApi(object):
 
     @classmethod
     def _page_body_div(cls, samples: List[PydClientSubmissionSampleAssociation], 
-                       rsl_plate_number: str | None = None
-                       ):
-        from backend.validators.pydant import PydClientSubmissionSampleAssociation
-        assert all([isinstance(item, PydClientSubmissionSampleAssociation) for item in samples]), pformat(samples)
+                       rsl_plate_number: str | None = None):
+        from backend.validators.pydant import PydClientSubmissionSampleAssociation, PydSample
+        # NOTE: Add Run / import pass submission-sample associations; Edit Run passes the run's PydSamples.
+        assert all([isinstance(item, (PydClientSubmissionSampleAssociation, PydSample)) for item in samples]), pformat(samples)
         create = bool(rsl_plate_number)
         element = h.body if create else h.div
         body = element[
@@ -124,7 +125,7 @@ class SampleCheckerApi(object):
                                 data_rank=row['rank'], checked=row['enabled']) if create else None,
                         str(row['rank']).zfill(3), _tab(2),
                         h.input(type="text", class_="sample-id", id=f"{row['rank']}_id", name="sample_id",
-                                data_rank=row['rank'], value=row['sample_id'], size="40", style=f"color:{row['color']};", disable=create),
+                                data_rank=row['rank'], data_index=row['index'], value=row['sample_id'], size="40", style=f"color:{row['color']};", disable=create),
                         h.br,
                     ] for row in format_sample_list(samples=samples)),
                 ],
@@ -145,7 +146,7 @@ class SampleCheckerApi(object):
         
         page = h.html[
             default_head(title),
-            self._page_body_div(self.obj.sample, rsl_plate_number=self._rsl_plate_number)
+            self._page_body_div(self._samples, rsl_plate_number=self._rsl_plate_number)
         ]
         # NOTE: A plain str: pywebview's WebView2 backend (pythonnet) rejects str subclasses such as Markup.
         return _plain(page)
