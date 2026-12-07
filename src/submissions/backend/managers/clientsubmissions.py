@@ -120,7 +120,7 @@ class DefaultClientSubmissionManager(DefaultManager):
                         yield sheet
                 
     def parse(self):
-        from backend.validators.pydant import PydSample
+        from backend.validators.pydant import PydSample, PydClientSubmissionSampleAssociation
         try:
             info_parser = getattr(clientsubmission_parser, f"{self.submissiontype.name}InfoParser")
         except AttributeError:
@@ -149,7 +149,8 @@ class DefaultClientSubmissionManager(DefaultManager):
                 samples.append(sample)
         for sample in samples:
             try:
-                self.clientsubmission.sample.append(PydSample(**sample))
+                # self.clientsubmission.sample.append(PydSample(**sample))
+                self.clientsubmission.sample.append(PydClientSubmissionSampleAssociation(**sample))
             except Exception as e:
                 logger.exception(f"Couldn't add sample {sample} due to {e}")
                 continue

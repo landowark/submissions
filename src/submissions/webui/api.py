@@ -386,9 +386,7 @@ class Api(object):
                     return dict(ok=True, message="", refresh=False)
                 case "Edit":
                     from .sample_checker import open_sample_checker
-                    open_sample_checker(self._ctx, "Edit Run",
-                                        samples=[sample.to_pydantic() for sample in obj.sample],
-                                        rsl_plate_number=obj.to_pydantic().rsl_plate_number.value)
+                    open_sample_checker(self._ctx, "Edit Run", obj=obj.to_pydantic(), create=False)
                     return dict(ok=True, message="", refresh=False)
                 case "Add Results":
                     from .results import WebResultsUI, WEB_RESULTS_TYPES

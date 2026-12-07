@@ -1149,7 +1149,7 @@ class PydClientSubmission(PydConcrete):
     cost_centre: SourcedField[str]      = Field(default_factory=lambda: SourcedField(value=None, missing=True))
     contact: SourcedField[str]      = Field(default_factory=lambda: SourcedField(value=None, missing=True))
     submitter_plate_id: SourcedField[str]      = Field(default_factory=lambda: SourcedField(value=None, missing=True))
-    sample: Annotated[List[str | PydSample], RelationshipField(uselist=True)] = Field(default_factory=list, repr=False)
+    sample: Annotated[List[str | PydSample | PydClientSubmissionSampleAssociation], RelationshipField(uselist=True)] = Field(default_factory=list, repr=False)
     run: Annotated[List[str | PydRun | dict ], RelationshipField(uselist=True)] = Field(default_factory=list, repr=False)
 
     model_config = ConfigDict(
@@ -1926,6 +1926,10 @@ class PydClientSubmissionSampleAssociation(PydConcrete):
     def abbreviation_name(self):
         return self.sql_instance.abbreviation_name
 
+
+# class PydRunSampleAssociation(PydConcrete):
+
+#     row: int
 
 __all__ = ["PydResults", "PydReagentLot", "PydDiscount", "PydSample", "PydEquipment", "PydContact", "PydClientLab", 
            "PydProcessVersion", "PydClientSubmission", "PydProcedure", "PydRun", "PydTipsLot", "PydProcedureSampleAssociation",

@@ -157,33 +157,36 @@ def _samples_html(samples: list[dict]) -> str:
     return (f'<section id="samples"><h3>Samples</h3><p>Take a moment to verify sample names.</p>{rows}</section>')
 
 def _form_page(title: str, fields: list[dict], samples: list[dict] | None = None) -> str:
-      rows = "".join(_field_html(field) for field in fields)
-      samples_section = _samples_html(samples) if samples else ""
-      return f"""<!doctype html><html><head><meta charset="utf-8"><title>{html_lib.escape(title)}</title>
-        <style>
-            body {{ font: 14px "Segoe UI", sans-serif; margin: 16px; }}
-            .columns {{ display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }}
-            #submission-form {{ flex: 1 1 380px; }}
-            .field {{ margin-bottom: 10px; }}
-            .field label {{ display: block; font-weight: 600; margin-bottom: 2px; }}
-            .field input, .field select {{ width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }}
-            #samples {{ flex: 1 1 320px; max-height: 75vh; overflow: auto; }}
-            #samples h3 {{ margin-top: 0; }}
-            .sample {{ display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }}
-            .sample span {{ width: 2em; text-align: right; color: #666; }}
-            .sample input {{ flex: 1; padding: 3px; }}
-            .sample input.duplicate {{ color: red; border: 1px solid red; }}
-        </style></head><body>
-        <h2>{html_lib.escape(title)}</h2>
-        <div class="columns">
-            <form id="submission-form" onsubmit="return false">{rows}</form>
-            {samples_section}
-        </div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-            <button type="button" onclick="pywebview.api.cancel()">Cancel</button>
-            <button type="button" onclick="saveForm(this)">Save</button>
-        </div>
-        {FORM_SCRIPT}</body></html>"""
+    from .sample_checker import SampleCheckerApi
+    from webui.components import _plain
+    rows = "".join(_field_html(field) for field in fields)
+#   samples_section = _samples_html(samples) if samples else ""
+    samples_section = _plain(SampleCheckerApi._page_body_div(samples)) if samples else ""
+    return f"""<!doctype html><html><head><meta charset="utf-8"><title>{html_lib.escape(title)}</title>
+    <style>
+        body {{ font: 14px "Segoe UI", sans-serif; margin: 16px; }}
+        .columns {{ display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }}
+        #submission-form {{ flex: 1 1 380px; }}
+        .field {{ margin-bottom: 10px; }}
+        .field label {{ display: block; font-weight: 600; margin-bottom: 2px; }}
+        .field input, .field select {{ width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }}
+        #samples {{ flex: 1 1 320px; max-height: 75vh; overflow: auto; }}
+        #samples h3 {{ margin-top: 0; }}
+        .sample {{ display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }}
+        .sample span {{ width: 2em; text-align: right; color: #666; }}
+        .sample input {{ flex: 1; padding: 3px; }}
+        .sample input.duplicate {{ color: red; border: 1px solid red; }}
+    </style></head><body>
+    <h2>{html_lib.escape(title)}</h2>
+    <div class="columns">
+        <form id="submission-form" onsubmit="return false">{rows}</form>
+        {samples_section}
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <button type="button" onclick="pywebview.api.cancel()">Cancel</button>
+        <button type="button" onclick="saveForm(this)">Save</button>
+    </div>
+    {FORM_SCRIPT}</body></html>"""
 
 
 
@@ -252,23 +255,23 @@ class SubmissionFormApi(object):
         One row per sample in the parsed submission, keyed by list position. At import the samples are
         PydSamples, which have `rank` (not the association's `submission_rank`).
         """
+        from backend.validators.pydant import PydClientSubmissionSampleAssociation
         rows = []
         for index, sample in enumerate(self._pyd.sample):
             rank = getattr(sample, "rank", None)
-            rows.append(dict(index=index,
-                            rank=rank if isinstance(rank, int) and rank > 0 else index + 1,
-                            sample_id=str(sample.improved_dict.get("sample_id") or "")))
+            sample.index = index
+            sample.rank = rank if isinstance(rank, int) and rank > 0 else index + 1
+            rows.append(sample)
         return rows
 
     def _form(self, with_samples: bool = False) -> tuple[str, str]:
         self._fields = form_fields(self._pyd, self._disable)
         samples = self._sample_rows() if with_samples else None
         # NOTE: Remember what was shown, so save() only writes back the ids the user changed.
-        self._sample_ids = {row["index"]: row["sample_id"] for row in samples or []}
+        self._sample_ids = {row.index: row.sample_id for row in samples or []}
         title = "Edit Submission" if self._edit else "New Submission"
         return title, _form_page(title, self._fields, samples)
 
-    
     def cancel(self) -> None:
         logger.warning("Submission cancelled.")
         self._window.destroy()

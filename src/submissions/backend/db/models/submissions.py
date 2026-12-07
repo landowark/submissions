@@ -659,38 +659,37 @@ class ClientSubmission(BaseClass, LogMixin):
         :rtype: dict
         """
         return ["Add Run", "Edit", "Add Comment", "Show Details", "Delete"]
-        
 
-    # def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
-    #     """
-    #     Creates and saves a run from this submission's enabled samples, without any UI.
+    def create_run(self, samples: list, rsl_plate_number: str, run=None) -> Run:
+        """
+        Creates and saves a run from this submission's enabled samples, without any UI.
 
-    #     :param samples: Pydantic sample associations; disabled ones are skipped.
-    #     :type samples: list
-    #     :param rsl_plate_number: Plate number for the new run.
-    #     :type rsl_plate_number: str
-    #     :param run: Dummy PydRun to fill in. Defaults to a new one from Run.construct_dummy_run.
-    #     :type run: PydRun | None
-    #     :return: The saved run.
-    #     :rtype: Run
-    #     """
-    #     from backend.validators.pydant import SourcedField
-    #     if run is None:
-    #         run = Run.construct_dummy_run(clientsubmission=self)
-    #     run.rsl_plate_number = SourcedField(value=rsl_plate_number)
-    #     # NOTE: Rank the selected pydantic samples, then convert them back to SQL Sample
-    #     selected_samples = []
-    #     for iii, sample in enumerate(samples, start=1):
-    #         if not sample.enabled:
-    #             logger.info(f"Skipping disabled sample {sample.sample_id} at rank {iii}")
-    #             continue
-    #         selected_samples.append(self.rank_sample(sample, iii))
-    #     run.sample = selected_samples
-    #     run = run.to_sql()
-    #     if isinstance(run, tuple):
-    #         run = run[0]
-    #     run.save()
-    #     return run
+        :param samples: Pydantic sample associations; disabled ones are skipped.
+        :type samples: list
+        :param rsl_plate_number: Plate number for the new run.
+        :type rsl_plate_number: str
+        :param run: Dummy PydRun to fill in. Defaults to a new one from Run.construct_dummy_run.
+        :type run: PydRun | None
+        :return: The saved run.
+        :rtype: Run
+        """
+        from backend.validators.pydant import SourcedField
+        if run is None:
+            run = self.construct_dummy_run()
+        run.rsl_plate_number = SourcedField(value=rsl_plate_number)
+        # NOTE: Rank the selected pydantic samples, then convert them back to SQL Sample
+        selected_samples = []
+        for iii, sample in enumerate(samples, start=1):
+            if not sample.enabled:
+                logger.info(f"Skipping disabled sample {sample.sample_id} at rank {iii}")
+                continue
+            selected_samples.append(self.rank_sample(sample, iii))
+        run.sample = selected_samples
+        run = run.to_sql()
+        if isinstance(run, tuple):
+            run = run[0]
+        run.save()
+        return run
 
     def to_pydantic(self, filepath: Path | str | None = None, **kwargs) -> PydClientSubmission:
         """
@@ -838,6 +837,9 @@ class ClientSubmission(BaseClass, LogMixin):
     def sample_order(self) -> List[str]:
         return self.parent_type.sample_order
 
+    def sampleassoc_to_runsampleassoc(self):
+        pass
+
     def construct_dummy_run(self) -> PydRun:
         """
         Constructs a dummy run with samples from the given client submission.
@@ -853,6 +855,7 @@ class ClientSubmission(BaseClass, LogMixin):
         for sample in self.clientsubmissionsampleassociation:
             dummy_run.sample.append(sample.to_pydantic())
         return dummy_run
+
 
 class Run(BaseClass, LogMixin):
     """
@@ -2615,6 +2618,34 @@ class ClientSubmissionSampleAssociation(BaseClass):
         output.rank = self.submission_rank
         return output
 
+    def to_PydProcedureSampleAssociation(self, procedure):
+        """
+        Converts this sample to a PydProcedureSampleAssociation model for a given procedure.
+
+        :param procedure: The procedure to associate with this sample.
+        :type procedure: Procedure
+        :returns: PydProcedureSampleAssociation model
+        :rtype: PydProcedureSampleAssociation
+        """
+        from backend.validators import PydProcedureSampleAssociation
+        from backend.excel import ClientSubmissionSampleParser as Parser
+        sample = self.to_pydantic()
+        output = PydProcedureSampleAssociation(
+                        sample=self.sample.sample_id,
+                        procedure=procedure.name,
+                        procedure_rank = self.run_rank,
+                        row = getattr(sample, "row", 0),
+                        column = getattr(sample, "column", 0),
+                        is_control=getattr(sample, "is_control", Parser.check_sample_id(sample_id=sample.sample_id)),
+                        run=self.run.rsl_plate_number
+                    )
+        # output.sample_id = self.sample.sample_id
+        try:
+            output.submission_rank = self.misc_info.get('submission_rank', None)
+        except KeyError:
+            logger.error(output)
+        return output
+    
 
 class RunSampleAssociation(BaseClass):
     """

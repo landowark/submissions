@@ -3,14 +3,17 @@ Sample checker window for the web UI. Replaces frontend.widgets.sample_checker.S
 """
 from __future__ import annotations
 from logging import getLogger
+
+from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
-from typing import Callable, TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING, List
 import webview, htpy as h, json
 from tools import handle_results
 from .api import db_call
 from .components import *
+from .p_scripts.sample_checker_js import SAMPLE_CHECKER_JS
 if TYPE_CHECKING:
-    from backend.validators.pydant import PydRun, PydClientSubmission
+    from backend.validators.pydant import PydRun, PydClientSubmission, PydClientSubmissionSampleAssociation
 
 BUTTONS = """
     <div id="checker-buttons" style="padding: 10px 0; display: flex; gap: 8px; justify-content: flex-end;">
@@ -26,11 +29,12 @@ def format_sample_list(samples: list) -> list[dict]:
     """
     seen = set()
     output = []
-    for sample in samples:
-        # s = sample.improved_dict
-        sample.color = "red" if sample.sample_id in seen else "black"
+    for index, sample in enumerate(samples, start=1):
+        s = sample.improved_dict
+        s['color'] = "red" if sample.sample_id in seen else "black"
+        s['rank'] = getattr(sample, "submission_rank", None) or getattr(sample, "rank", None) or index
         seen.add(sample.sample_id)
-        output.append(sample)
+        output.append(s)
     return output
 
 
@@ -42,20 +46,21 @@ class SampleCheckerApi(object):
     because ORM objects loaded during earlier calls are detached by then.
     """
 
-    def __init__(self, ctx, 
-                # submission_id: int | None, rsl_plate_number: str | None,
-                obj: PydRun | None,
-                on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, obj: PydRun, create: bool = True, on_done: Callable[[], None] | None = None):
+        """
+        :param obj: The run being checked: a new (dummy) one for Add Run, an existing one for Edit Run.
+        :param create: True (Add Run) creates the run on OK; False (Edit Run) just closes, as Run.edit did in the Qt app.
+        """
         from backend.validators.pydant import PydRun
+        if not isinstance(obj, PydRun):
+            raise ValueError(f"Unaligned value type {type(obj)} for SampleChecker")
         self._ctx = ctx
         self._window = None
-        # NOTE: None for Edit (run), which saves nothing on OK, same as Run.edit in the Qt app.
-        match obj:
-            case PydRun():
-                self._submission_id = obj.clientsubmission.sql_instance.id
-                self._rsl_plate_number = handle_results(obj.rsl_plate_number)
-            case _:
-                raise ValueError(f"Unaligned value type {type(obj)} for SampleChecker")
+        # NOTE: Everything is kept as plain values, with a leading underscore. pywebview exposes every public attribute
+        # of a js_api object and walks into it, so a public PydRun (self.obj) made it crawl the whole ORM graph.
+        self._submission_id = obj.clientsubmission.sql_instance.id if create else None
+        self._rsl_plate_number = handle_results(obj.rsl_plate_number) if create else None
+        self.create = self._rsl_plate_number is not None
         self.obj = obj
         self._on_done = on_done
         self._edits = {}
@@ -96,43 +101,63 @@ class SampleCheckerApi(object):
                 setattr(sample, key, value)
         submission.create_run(samples=samples, rsl_plate_number=self._rsl_plate_number)
 
-    def _page(self, is_child: bool = False):
-        element = h.div if is_child else h.body
-        # disabled = bool(getattr(self, "_rsl_plate_number", None))
-        page = element[
-            h.h2[h.u["Sample Checker"]], h.br,
-            [
-                h.label(for_="rsl_plate_number")["RSL Plate Number"], h.br,
-                h.input(type="text", id="rsl_plate_number", name="sample_id", value=self._rsl_plate_number, size=40)
-            ] if self._rsl_plate_number else "", h.br,
-            h.p["Take a moment to verify sample names"], h.br,
-            h.form[
-                _tab(9), "Submitter ID", h.br,
-                (
-                    [h.input(type="checkbox", id=f"{sample.rank}_enabled", name="sample", checked=sample.enabled) if self._rsl_plate_number else "",
-                     str(sample.rank).zfill(3), _tab(2),
-                     h.input(type="text", id=f"{ sample.rank }_id", name="sample_id", value=sample.sample_id, size="40", style=f"color:{ sample.color };"), h.br,
-                     ] for sample in format_sample_list(self.obj.sample)
-                )
+    @classmethod
+    def _page_body_div(cls, samples: List[PydClientSubmissionSampleAssociation], 
+                       rsl_plate_number: str | None = None
+                       ):
+        from backend.validators.pydant import PydClientSubmissionSampleAssociation
+        assert all([isinstance(item, PydClientSubmissionSampleAssociation) for item in samples]), pformat(samples)
+        create = bool(rsl_plate_number)
+        element = h.body if create else h.div
+        body = element[
+            h.section(id="samples")[
+                h.h2[h.u["Sample Checker"]],
+                [
+                    h.label(for_="rsl_plate_number")["RSL Plate Number"], h.br,
+                    h.input(type="text", id="rsl_plate_number", value=rsl_plate_number, size=40), h.br,
+                ] if create else None,
+                h.p["Take a moment to verify sample names"],
+                h.form(onsubmit="return false")[
+                    _tab(9), "Submitter ID", h.br,
+                    ([
+                        h.input(type="checkbox", class_="sample-enabled", id=f"{row['rank']}_enabled",
+                                data_rank=row['rank'], checked=row['enabled']) if create else None,
+                        str(row['rank']).zfill(3), _tab(2),
+                        h.input(type="text", class_="sample-id", id=f"{row['rank']}_id", name="sample_id",
+                                data_rank=row['rank'], value=row['sample_id'], size="40", style=f"color:{row['color']};", disable=create),
+                        h.br,
+                    ] for row in format_sample_list(samples=samples)),
+                ],
+                h.div(id="checker-buttons", style="padding: 10px 0; display: flex; gap: 8px; justify-content: flex-end;")[
+                    h.button(type="button", id="checker-cancel")["Cancel"],
+                    h.button(type="button", id="checker-ok")["OK"],
+                ] if create else "",
+                h.script[Markup(SAMPLE_CHECKER_JS)],
             ]
         ]
+        return body
+
+    def _page(self, title: str = "Sample Checker") -> str:
+        """
+        The sample checker page. Port of templates/sample_checker.html; browser code in p_scripts/sample_checker_js.py.
+        NOTE: Inputs carry the sample's submission rank (data-rank), which _create_run uses to apply the edits.
+        """
+        
+        page = h.html[
+            default_head(title),
+            self._page_body_div(self.obj.sample, rsl_plate_number=self._rsl_plate_number)
+        ]
+        # NOTE: A plain str: pywebview's WebView2 backend (pythonnet) rejects str subclasses such as Markup.
         return _plain(page)
 
-def open_sample_checker(ctx, 
-                        title: str, 
-                        # samples: list, 
-                        # rsl_plate_number: str | None,
-                        # submission_id: int | None = None, 
-                        obj: PydRun | None = None,
-                        on_done: Callable[[], None] | None = None) -> None:
-    """
-    Opens a sample checker window.
+def open_sample_checker(ctx, title: str, obj: PydRun, create: bool = True,
+                          on_done: Callable[[], None] | None = None) -> None:
+      """
+      Opens a sample checker window.
 
-    :param submission_id: Submission to create a run from on OK. None just closes on OK (Edit run).
-    :param on_done: Called after OK succeeds, e.g. to refresh the submissions list.
-    """
-    api = SampleCheckerApi(ctx, obj=obj, on_done=on_done)
-    # html = render_details_template(template="sample_checker", samples=format_sample_list(samples),
-    #                                 rsl_plate_number=rsl_plate_number)
-    # html = html.replace("</form>", "</form>" + BUTTONS, 1)
-    api._window = webview.create_window(title, html=api._page(is_child=False), js_api=api, width=950, height=650)
+      :param obj: The run: ClientSubmission.construct_dummy_run() for Add Run, run.to_pydantic() for Edit Run.
+      :param create: True creates the run on OK (Add Run); False just closes on OK (Edit Run).
+      :param on_done: Called after OK succeeds, e.g. to refresh the submissions list.
+      """
+      api = SampleCheckerApi(ctx, obj=obj, create=create, on_done=on_done)
+      api._window = webview.create_window(title, html=api._page(title), js_api=api, width=950, height=650)
