@@ -392,32 +392,6 @@ def jinja_template_loading() -> Environment:
     return env
 
 
-def render_details_template(template: str | Template, css_in: List[str] | str = [], js_in: List[str] | str = [],
-                            **kwargs) -> str:
-    if isinstance(css_in, str):
-        css_in = [css_in]
-    env = jinja_template_loading()
-    html_folder = Path(env.loader.__getattribute__("searchpath")[0])
-    css_in = ["styles"] + css_in
-    css_in = [html_folder.joinpath("css", f"{c}.css") for c in css_in]
-    if isinstance(js_in, str):
-        js_in = [js_in]
-    js_in = ["bridge", "details"] + js_in
-    js_in = [html_folder.joinpath("js", f"{j}.js") for j in js_in]
-    if isinstance(template, str):
-        template = f"{template}.html"
-    template = env.get_template(template)
-    css_out = []
-    for css in css_in:
-        with open(css, "r") as f:
-            css_out.append(f.read())
-    js_out = []
-    for js in js_in:
-        with open(js, "r") as f:
-            js_out.append(f.read())
-    return template.render(css=css_out, js=js_out, **kwargs)
-
-
 def convert_well_to_row_column(input_str: str) -> Tuple[int | None, int | None]:
     """
     Converts alphanumeric coordinates to 1-based row and column integers.
