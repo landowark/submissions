@@ -25,7 +25,6 @@ a = Analysis(
     datas=[
         ("src\\config.yml", "files"),
         ("src\\submissions\\templates", "files\\templates"),
-        ("src\\submissions\\resources", "files\\resources"),
         ("src\\submissions\\webui\\static", "files\\webui\\static"),
         ("src\\scripts\\*.py", "files\\scripts"),
         *([("docs\\build", "files\\docs")] if Path("docs", "build").exists() else []),

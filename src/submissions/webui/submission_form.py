@@ -5,15 +5,30 @@ ClientSubmissionFormWidget in frontend.widgets.submission_widget.
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import html as html_lib
 from datetime import date
 from pathlib import Path
 from typing import Callable
-import webview
+import webview, htpy as h
+from markupsafe import Markup
 from .charts import _names
+from .components import _plain
 from .modal import ModalApi, add_buttons, exec_window
 from .sample_checker import format_sample_list
 from .window_thread import WindowThread, on_window_thread
+from .p_scripts.submission_form_js import SUBMISSION_FORM_JS, CHOICE_JS
+
+# NOTE: Page-only styles. The sample list is SampleCheckerApi._page_body_div (input.sample-id inside #samples).
+FORM_CSS = """
+body { font: 14px "Segoe UI", sans-serif; margin: 16px; }
+.columns { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+#submission-form { flex: 1 1 380px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-weight: 600; margin-bottom: 2px; }
+.field input, .field select { width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }
+#samples { flex: 1 1 320px; max-height: 75vh; overflow: auto; }
+#samples h3 { margin-top: 0; }
+#samples input.duplicate { color: red !important; border: 1px solid red; }
+"""
 
 FORM_SCRIPT = """
   <script>
@@ -125,25 +140,28 @@ def form_fields(pyd, disable: list) -> list[dict]:
         fields.append(field)
     return fields
 
-def _field_html(field: dict) -> str:
-    key = html_lib.escape(field["key"])
-    attrs = f'id="f-{key}" data-key="{key}" onchange="markUpdated(this)"'
+def _field(field: dict):
+    """
+    One form field: its label ("Parsed"/"MISSING" + title) and control. The control's data-key is what save() gets.
+    """
+    attrs = dict(id=f"f-{field['key']}", data_key=field["key"])
     if field["disabled"]:
-        attrs += ' disabled title="Widget disabled to protect database integrity."'
+        attrs.update(disabled=True, title="Widget disabled to protect database integrity.")
     match field["kind"]:
         case "select":
-            options = "".join(f"<option>{html_lib.escape(str(option))}</option>" for option in field["options"])
-            control = f"<select {attrs}>{options}</select>"
+            control = h.select(**attrs)[(h.option[str(option)] for option in field["options"])]
         case "date":
-            control = f'<input type="date" {attrs} value="{field["value"]}">'
+            control = h.input(type="date", value=field["value"], **attrs)
         case "int":
             # NOTE: Read-only because the Qt form never saved number fields either (InfoItem.parse_form skips QSpinBox).
-            control = f'<input type="number" {attrs} value="{field["value"]}" readonly>'
+            control = h.input(type="number", value=str(field["value"]), readonly=True, **attrs)
         case _:
-            control = f'<input type="text" {attrs} value="{html_lib.escape(field["value"])}">'
-    title = html_lib.escape(field["title"])
-    return (f'<div class="field"><label for="f-{key}" data-title="{title}">{html_lib.escape(field["status"])} {title}</label>'
-            f'{control}</div>')
+            control = h.input(type="text", value=field["value"], **attrs)
+    return h.div(class_="field")[
+        h.label(for_=f"f-{field['key']}", data_title=field["title"])[f"{field['status']} {field['title']}"],
+        control,
+    ]
+
 
 def _samples_html(samples: list[dict]) -> str:
     """
@@ -156,37 +174,28 @@ def _samples_html(samples: list[dict]) -> str:
           for sample in samples)
     return (f'<section id="samples"><h3>Samples</h3><p>Take a moment to verify sample names.</p>{rows}</section>')
 
-def _form_page(title: str, fields: list[dict], samples: list[dict] | None = None) -> str:
+def _form_page(title: str, fields: list[dict], samples: list | None = None) -> str:
+    """
+    The import / edit page: the submission's fields, and (import only) the sample list. Browser code is in
+    p_scripts/submission_form_js.py.
+    """
     from .sample_checker import SampleCheckerApi
-    from webui.components import _plain
-    rows = "".join(_field_html(field) for field in fields)
-#   samples_section = _samples_html(samples) if samples else ""
-    samples_section = _plain(SampleCheckerApi._page_body_div(samples)) if samples else ""
-    return f"""<!doctype html><html><head><meta charset="utf-8"><title>{html_lib.escape(title)}</title>
-    <style>
-        body {{ font: 14px "Segoe UI", sans-serif; margin: 16px; }}
-        .columns {{ display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }}
-        #submission-form {{ flex: 1 1 380px; }}
-        .field {{ margin-bottom: 10px; }}
-        .field label {{ display: block; font-weight: 600; margin-bottom: 2px; }}
-        .field input, .field select {{ width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }}
-        #samples {{ flex: 1 1 320px; max-height: 75vh; overflow: auto; }}
-        #samples h3 {{ margin-top: 0; }}
-        .sample {{ display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }}
-        .sample span {{ width: 2em; text-align: right; color: #666; }}
-        .sample input {{ flex: 1; padding: 3px; }}
-        .sample input.duplicate {{ color: red; border: 1px solid red; }}
-    </style></head><body>
-    <h2>{html_lib.escape(title)}</h2>
-    <div class="columns">
-        <form id="submission-form" onsubmit="return false">{rows}</form>
-        {samples_section}
-    </div>
-    <div style="display: flex; gap: 8px; margin-top: 12px;">
-        <button type="button" onclick="pywebview.api.cancel()">Cancel</button>
-        <button type="button" onclick="saveForm(this)">Save</button>
-    </div>
-    {FORM_SCRIPT}</body></html>"""
+    page = h.html[
+        h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(FORM_CSS)]],
+        h.body[
+            h.h2[title],
+            h.div(class_="columns")[
+                h.form(id="submission-form", onsubmit="return false")[(_field(field) for field in fields)],
+                SampleCheckerApi._page_body_div(samples) if samples else None,
+            ],
+            h.div(style="display: flex; gap: 8px; margin-top: 12px;")[
+                h.button(type="button", id="form-cancel")["Cancel"],
+                h.button(type="button", id="form-save")["Save"],
+            ],
+            h.script[Markup(SUBMISSION_FORM_JS)],
+        ],
+    ]
+    return _plain(page)
 
 
 
@@ -206,8 +215,14 @@ def choose_submissiontype(message: str):
     from backend.db.models import SubmissionType
     names = _names(SubmissionType.query())
     options = "".join(f"<option>{html_lib.escape(name)}</option>" for name in names)
-    page = (f'<html><body style="font: 14px \'Segoe UI\', sans-serif;"><p>{html_lib.escape(message)}</p>'
-            f'<select onchange="pywebview.api.choose(this.value)">{options}</select></body></html>')
+    page = _plain(h.html[
+          h.body(style="font: 14px 'Segoe UI', sans-serif;")[
+              h.p[message],
+              h.select(id="choice")[(h.option[name] for name in names)],
+              h.script[Markup(CHOICE_JS)],
+          ]
+      ])
+
     api = ChoiceApi(names[0] if names else None)
     if not exec_window("Couldn't parse submission type.", add_buttons(page), api, width=420, height=260):
         return None

@@ -5,20 +5,23 @@ Turnaround Times and Cost Report.
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import base64
+import base64, webview, htpy as h
+from .components import *
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
-import webview
 
 TITLES = {"irida":"Irida Controls", "pcr": "PCR Controls", "concentrations": "Concentrations", "turnaround": "Turnaround Times", "cost": "Cost Report"}
 # NOTE: Results type behind each control-chart tab (InfoPane.results_type in the Qt app).
 RESULTS_TYPES = {"pcr": "Diomni PCR", "concentrations": "Qubit"}
 
-PRINT_BAR = """
-<div id="print-bar" style="padding: 6px 0 10px;"><button type="button" onclick="window.print()">Save PDF / Print</button></div>
-<style>@media print { #print-bar { display: none; } }</style>
-"""
+PRINT_BAR = _plain(h.fragment[
+    h.div(id="print-bar", style="padding: 6px 0 10px;")[
+            h.button(type="button", onclick="window.print()")["Save PDF / Print"]
+        ],
+        h.style["@media print { #print-bar { display: none;"]
+    ])
+
 
 class ChartMaker(object):
 
@@ -26,10 +29,7 @@ class ChartMaker(object):
     # NOTE: Results type behind each control-chart tab (InfoPane.results_type in the Qt app).
     RESULTS_TYPES = {"pcr": "Diomni PCR", "concentrations": "Qubit"}
 
-    PRINT_BAR = """
-    <div id="print-bar" style="padding: 6px 0 10px;"><button type="button" onclick="window.print()">Save PDF / Print</button></div>
-    <style>@media print { #print-bar { display: none; } }</style>
-    """
+    PRINT_BAR = PRINT_BAR
 
 
 def _dates(filters: dict) -> tuple[datetime, datetime]:

@@ -2,17 +2,14 @@
 Blocking windows for the web UI: the pywebview stand-in for QDialog.exec().
 """
 from __future__ import annotations
-import threading
-import webview
+import threading, webview, htpy as h
 from .components import *
 
 # NOTE: Calls pywebview.api directly so pages without bridge.js can use it too.
-MODAL_BUTTONS = """
-    <div style="padding: 10px 0; display: flex; gap: 8px; justify-content: flex-end;">
-    <button type="button" onclick="pywebview.api.cancel()">Cancel</button>
-    <button type="button" id="modal-ok" onclick="this.disabled = true; pywebview.api.accept()">OK</button>
-    </div>
-"""
+MODAL_BUTTONS = _plain(h.div(style="padding: 10px 0; display: flex; gap: 8px; justify-content: flex-end;")[
+                    h.button(type="button", onclick="pywebview.api.cancel()")["Cancel"],
+                    h.button(type="button", id="modal-ok", onclick="this.disabled = true; pywebview.api.accept()")["OK"]
+                ])
 
 
 class ModalApi(object):

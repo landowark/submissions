@@ -213,8 +213,6 @@ class WebResultsUI(object):
             return []
         return [workbook[name] for name in workbook.sheetnames if name in api._selected]
 
-    
-
     def match_samples(self, procedure, results: list, results_var_name: str, results_type: str) -> list:
         from backend.db.models import Results
         api = MatcherApi()

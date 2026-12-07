@@ -27,7 +27,7 @@ def manager_page_script():
     def api():
         return window.pywebview.api
 
-        def as_array(items):
+    def as_array(items):
         # NOTE: NodeLists / iterators aren't JS Arrays; PScript's `for` needs a real array.
         return window.Array["from"](items)
 
@@ -95,7 +95,7 @@ def manager_page_script():
                     api().remove_relationship(field, option.value)
             destination.appendChild(option)
 
-        async def show_association_form(select):
+    async def show_association_form(select):
         field = select.dataset.field
         html = await api().get_association_form(field, select.value)
         document.getElementById(field + "association_Form").innerHTML = html or ""

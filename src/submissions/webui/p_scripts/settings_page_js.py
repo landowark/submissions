@@ -61,7 +61,7 @@ def settings_page_script():
         await send()
         api().accept()
 
-        def on_click(event):
+    def on_click(event):
         target = event.target
         if target.classList.contains("add-btn"):
             add_row()

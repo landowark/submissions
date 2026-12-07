@@ -9,3 +9,4 @@ from .sample_checker_js import SAMPLE_CHECKER_JS
 from .results_match_js import RESULTS_MATCH_JS
 from .settings_page_js import SETTINGS_PAGE_JS
 from .manager_page_js import MANAGER_PAGE_JS
+from .submission_form_js import SUBMISSION_FORM_JS, CHOICE_JS
