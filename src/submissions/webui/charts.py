@@ -10,6 +10,7 @@ from .components import *
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
+from tools import list_names
 
 TITLES = {"irida":"Irida Controls", "pcr": "PCR Controls", "concentrations": "Concentrations", "turnaround": "Turnaround Times", "cost": "Cost Report"}
 # NOTE: Results type behind each control-chart tab (InfoPane.results_type in the Qt app).
@@ -43,15 +44,15 @@ def _months(start: datetime, end: datetime) -> int:
     return abs((start.year - end.year) * 12 + start.month - end.month)
 
 
-def _names(result) -> list[str]:
-    """
-    Names from a BaseClass.query() result, which is a single object (not a list) on exactly one match.
-    """
-    if result is None:
-        return []
-    if not isinstance(result, list):
-        result = [result]
-    return [item.name for item in result]
+# def _names(result) -> list[str]:
+#     """
+#     Names from a BaseClass.query() result, which is a single object (not a list) on exactly one match.
+#     """
+#     if result is None:
+#         return []
+#     if not isinstance(result, list):
+#         result = [result]
+#     return [item.name for item in result]
 
 
 def filter_options(name: str) -> dict:
@@ -66,9 +67,9 @@ def filter_options(name: str) -> dict:
         options["control_types"] = [dict(name="Positive", checked=True), dict(name="Negative", checked=True),
                                     dict(name="Samples", checked=False)]
     elif name == "turnaround":
-        options["turnaround_types"] = ["All"] + _names(SubmissionType.query())
+        options["turnaround_types"] = ["All"] + list_names(SubmissionType.query())
     elif name == "cost":
-        options["clientlabs"] = _names(ClientLab.query())
+        options["clientlabs"] = list_names(ClientLab.query())
     elif name == "irida":
         from backend.irida import load_projects
         try:
@@ -91,7 +92,7 @@ def _maker(name: str, filters: dict):
     if name in RESULTS_TYPES:
         submission_types = filters.get("submission_types")
         if submission_types is None:
-            submission_types = _names(SubmissionType.query())
+            submission_types = list_names(SubmissionType.query())
         settings = dict(start_date=start, end_date=end, include=filters.get("include", []),
                         submission_types=submission_types, months=_months(start, end))
         maker_class = PCRMaker if name == "pcr" else ConcentrationMaker

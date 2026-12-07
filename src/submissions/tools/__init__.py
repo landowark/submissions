@@ -945,6 +945,28 @@ def flatten_list(input_list: list) -> list:
     """
     return list(chain.from_iterable(input_list))
 
+def list_names(result) -> list[str]:
+    """
+    Names from a BaseClass.query() result, which is a single object (not a list) on exactly one match.
+    """
+    if result is None:
+        return []
+    if not isinstance(result, list):
+        result = [result]
+    return [item.name for item in result]
+
+def lookup_first(class_, value) -> list[str]:
+    """
+    All names of a model, with the one matching value first, as the Qt combo boxes order them.
+    """
+    names = list_names(class_.query())
+    try:
+        found = class_.query(name=value, limit=1)
+    except AttributeError:
+        found = None
+    if found:
+        names = [str(found.name)] + [name for name in names if name != str(found.name)]
+    return names
 
 def handle_keys(key:str) -> str:
     key = key.replace("type", " type").strip()
