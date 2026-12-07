@@ -4,7 +4,7 @@ Menu tools for the web UI: Submissions to Excel, About, Docs and GitHub (from fr
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import html as html_lib, sys, webbrowser, webview, htpy as h
+import sys, webbrowser, webview, htpy as h
 from datetime import date, timedelta
 from pathlib import Path
 from .charts import _names
@@ -50,7 +50,7 @@ DATE_TYPE_PAGE = h.html[
         ],
         h.div(style="display: flex; gap: 8px; justify-content: flex-end;")[
             h.button(type="button", onclick="pywebview.api.cancel()")["Cancel"],
-            h.button(type="button", onclick="this.disabled = true; pywebview.api.finish(values()")["OK"]
+            h.button(type="button", onclick="this.disabled = true; pywebview.api.finish(values())")["OK"]
         ],
         h.script["""
             function values() {
@@ -86,7 +86,7 @@ def export_submissions(window) -> dict:
     """
     from pandas import ExcelWriter
     from backend.db.models import Run, SubmissionType
-    types = "".join(f'<label><input type="checkbox" value="{html_lib.escape(name)}" checked> {html_lib.escape(name)}</label>'
+    types = "".join(f'<label><input type="checkbox" value="{name}" checked> {name}</label>'
                     for name in _names(SubmissionType.query()))
     page = (_plain(DATE_TYPE_PAGE).replace("__TYPES__", types))
     api = DateTypeApi()

@@ -9,7 +9,7 @@ from datetime import datetime
 from getpass import getuser
 import htpy as h
 import webview
-from .api import db_call
+from . import db_call
 
 
 class DetailsApi(object):
@@ -17,12 +17,14 @@ class DetailsApi(object):
     js_api for one details window. Method names match the Qt slots the templates call through `backend`.
     """
 
-    def __init__(self, ctx):
+    def __init__(self, ctx, obj):
         self._ctx = ctx
         self._window = None
         # NOTE: (model class, id) pairs; ORM objects can't be kept because every call runs on a new thread.
-        self._current = None
+        self._current = (type(obj), obj.id)
         self._history = []
+        title, html = self._page(obj)
+        self._window = webview.create_window(title, html=html, js_api=self, width=1000, height=750)
 
     def _toolbar(self):
         """
@@ -59,7 +61,6 @@ class DetailsApi(object):
 
     def _reload(self, push: bool = False) -> None:
         model, id = self._current
-        # self._show(self._ctx.database.session().get(model, id), push=push)
         return self._show(self._ctx.database.session().get(model, id), push=push)
 
     @db_call

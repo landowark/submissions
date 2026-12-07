@@ -9,11 +9,11 @@ logger = getLogger(f"submissions.{__name__}")
 from typing import Callable, TYPE_CHECKING, List
 import webview, htpy as h, json
 from tools import handle_results
-from .api import db_call
+from . import db_call
 from .components import *
 from .p_scripts.sample_checker_js import SAMPLE_CHECKER_JS
 if TYPE_CHECKING:
-    from backend.validators.pydant import PydRun, PydClientSubmission, PydClientSubmissionSampleAssociation
+    from backend.validators.pydant import PydRun, PydClientSubmissionSampleAssociation
 
 
 def format_sample_list(samples: list) -> list[dict]:
@@ -58,6 +58,8 @@ class SampleCheckerApi(object):
         self._samples = list(obj.sample)
         self._on_done = on_done
         self._edits = {}
+        title = "Create Run"
+        self._window = webview.create_window(title, html=self._page(title), js_api=self, width=950, height=650)
 
     def text_changed(self, submission_rank: str, key: str, new_value: str) -> None:
           self._edits.setdefault(int(submission_rank), {})[key] = new_value

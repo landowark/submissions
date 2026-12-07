@@ -8,13 +8,13 @@ from re import search as rsearch
 from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.workbook import Workbook
-from tools import jinja_env
-from jinja2 import Template
+from jinja2 import Environment
 from dateutil.parser import parse
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from backend.db.models import SubmissionType
+    from jinja2 import Template
 
 
 class DefaultNamer(object):
@@ -216,7 +216,7 @@ class RSLNamer(object):
             if v is not None:
                 output[k] = v
             else: continue
-        template = jinja_env.from_string(source=template)
+        template = Environment().from_string(source=template)
         return template.render(**output)
 
 

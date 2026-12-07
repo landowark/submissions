@@ -15,7 +15,7 @@ from pydantic.fields import FieldInfo
 from datetime import date, datetime
 from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, jinja_env
+from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass

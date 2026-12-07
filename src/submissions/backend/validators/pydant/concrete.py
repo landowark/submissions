@@ -21,7 +21,7 @@ from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
     Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, jinja_env, get_dict_value_lineage, handle_keys
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, get_dict_value_lineage, handle_keys
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run

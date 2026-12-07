@@ -6,15 +6,12 @@ compiled to JavaScript with PScript, so there's no template or hand-written JS f
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import json
+import json, webview, htpy as h
 from threading import Timer
 from typing import Callable
-import htpy as h
 from markupsafe import Markup
 from .p_scripts.search_page_js import SEARCH_PAGE_JS
-import webview
-from .api import db_call
-from . import css
+from . import css, db_call
 
 
 class SearchApi(object):

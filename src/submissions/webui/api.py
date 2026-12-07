@@ -4,7 +4,6 @@ Python functions exposed to the web UI as window.pywebview.api.<name>.
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-from functools import wraps
 import webview, json, htpy as h
 from math import ceil
 from datetime import date, datetime
@@ -13,32 +12,15 @@ from tools import is_power_user
 from typing import TYPE_CHECKING, List
 from markupsafe import Markup
 from .components import *
-from . import css
+from . import db_call, css
 from .p_scripts.main_page_js import MAIN_PAGE_JS
 if TYPE_CHECKING:
     from tools import Settings
     from backend.validators.pydant import PydBaseClass
 
 
-def db_call(func):
-    """
-    Releases the thread's database session after an API call.
-
-    pywebview runs every API call on a new thread, and ctx.database.session is thread-local,
-    so each call gets its own session. Return only plain data (dicts/str), never ORM objects.
-    """
-    @wraps(func)
-    def wrapper(self, *args, **kwargs):
-        try:
-            return func(self, *args, **kwargs)
-        finally:
-            self._ctx.database.session.remove()
-    return wrapper
-
-
 class Api(object):
 
-    # NOTE: Right-click actions the web UI can run so far. The rest still need their Qt dialogs ported.
     WEB_ACTIONS = {
         "submission": {"Delete", "Add Comment", "Show Details", "Add Run", "Edit"},
         "run": {"Delete", "Add Comment", "Show Details", "Export", "Edit", "Add Procedure"},
@@ -48,11 +30,9 @@ class Api(object):
     def __init__(self, ctx: Settings):
         # NOTE: Underscore names are not exposed to JS by pywebview.
         self._ctx = ctx
-        # self._window = None
         self._window = webview.create_window(
             f"Submissions App TNG (v{ctx.package.__version__}) - {ctx.database.path}/{ctx.database.name}",
             url=self._app(), js_api=self, width=1300, height=1000)
-            # html=self._app(), js_api=self, width=1300, height=1000)
         self._window.events.loaded += self._bind_drop
         self._window.events.closed += lambda: self.close_other_windows()
         self._install_alerts()
@@ -357,21 +337,18 @@ class Api(object):
                     workbook.save(filename=path)
                     return dict(ok=True, message=f"Saved {path}", refresh=False)
                 case "Show Details":
-                      from .details import open_details_window
-                      open_details_window(self._ctx, obj)
-                      return dict(ok=True, message="", refresh=False)
+                    from .details import DetailsApi
+                    DetailsApi(self._ctx, obj)
+                    return dict(ok=True, message="", refresh=False)
                 case "Add Run":
-                      from .sample_checker import open_sample_checker
-                      dummy = obj.construct_dummy_run()
-                      open_sample_checker(self._ctx, "Create Run",
-                                        #   samples=[assoc.to_pydantic() for assoc in obj.clientsubmissionsampleassociation],
-                                        #   rsl_plate_number=dummy.rsl_plate_number.value, submission_id=obj.id,
-                                          obj=dummy,
-                                          on_done=lambda: self._window.evaluate_js("reload_submissions()"))
-                      return dict(ok=True, message="", refresh=False)
+                    from .sample_checker import SampleCheckerApi
+                    dummy = obj.construct_dummy_run()
+                    SampleCheckerApi(self._ctx, obj=dummy,
+                                        on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "submission":
-                    from .submission_form import open_edit_window
-                    open_edit_window(self._ctx, submission_id=obj.id,
+                    from .submission_form import SubmissionFormApi
+                    SubmissionFormApi(self._ctx, input_obj=obj.id,
                                     on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "procedure":
@@ -441,15 +418,10 @@ class Api(object):
         :param name: Name of the pydantic class to manage.
         :type name: str
         """
-        # from .manager import open_manager
         from .manager_page import ManagerForm
         object_type = next(cls for cls in self._managables() if cls.__name__ == f"Pyd{name}")
         api = ManagerForm(self._ctx, object_type=object_type)
-        # html = api._thread.run(api._page)
-        # api._window = webview.create_window(f"Manage {api._sql_type.__name__}", html=html, js_api=api, width=1100, height=800)
-        # api._window.events.closed += api._thread.close
-        # self.open_manager(self._ctx, object_type)
-
+        
     @db_call
     def chart_options(self, name: str) -> dict:
         from .charts import filter_options
@@ -488,21 +460,21 @@ class Api(object):
         return self._import_path(Path(result if isinstance(result, str) else result[0]))
 
     def _import_path(self, path) -> dict:
-        from .submission_form import open_import_window
+        from .submission_form import SubmissionFormApi
         try:
-            open_import_window(self._ctx, path, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+            SubmissionFormApi(self._ctx, input_obj=path, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
         except Exception as e:
             logger.exception(f"Couldn't import {path}: {e}")
             return dict(ok=False, message=f"Couldn't import {path.name}: {e}")
         return dict(ok=True, message="")
 
     def _bind_drop(self, window) -> None:
-          """
-          Lets an .xlsx be dropped onto the main window to import it, as the Qt submission form allowed.
-          pywebview only gives the dropped file's real path to drop handlers registered from Python.
-          """
-          from webview.dom import DOMEventHandler
-          window.dom.document.events.drop += DOMEventHandler(self._on_drop, prevent_default=True, stop_propagation=True)
+        """
+        Lets an .xlsx be dropped onto the main window to import it, as the Qt submission form allowed.
+        pywebview only gives the dropped file's real path to drop handlers registered from Python.
+        """
+        from webview.dom import DOMEventHandler
+        window.dom.document.events.drop += DOMEventHandler(self._on_drop, prevent_default=True, stop_propagation=True)
 
     def _on_drop(self, event: dict) -> None:
         from pathlib import Path
@@ -527,7 +499,6 @@ class Api(object):
         from backend.db.models import Sample, ReagentLot
         from .search import SearchApi
         api = SearchApi(self._ctx, object_type={"Sample": Sample, "Reagent Lot": ReagentLot}[name])
-        # open_search_window(self._ctx, {"Sample": Sample, "Reagent Lot": ReagentLot}[name])
 
     @db_call
     def export_submissions(self) -> dict:
@@ -548,13 +519,3 @@ class Api(object):
             case "GitHub":
                 open_github(self._ctx)
         return dict(ok=True, message="")
-
-    # def open_manager(self, object_type: type) -> None:
-    #     """
-    #     Opens a manager window for a Pydantic class, as PydBaseClass.manage does.
-    #     """
-    #     from .manager import ManagerApi
-    #     api = ManagerApi(self._ctx, object_type)
-    #     html = api._thread.run(api._page)
-    #     api._window = webview.create_window(f"Manage {api._sql_type.__name__}", html=html, js_api=api, width=1100, height=800)
-    #     api._window.events.closed += api._thread.close

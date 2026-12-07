@@ -16,48 +16,49 @@ from .modal import ModalApi, add_buttons, exec_window
 from .sample_checker import format_sample_list
 from .window_thread import WindowThread, on_window_thread
 from .p_scripts.submission_form_js import SUBMISSION_FORM_JS, CHOICE_JS
+from . import css
 
-# NOTE: Page-only styles. The sample list is SampleCheckerApi._page_body_div (input.sample-id inside #samples).
-FORM_CSS = """
-body { font: 14px "Segoe UI", sans-serif; margin: 16px; }
-.columns { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
-#submission-form { flex: 1 1 380px; }
-.field { margin-bottom: 10px; }
-.field label { display: block; font-weight: 600; margin-bottom: 2px; }
-.field input, .field select { width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }
-#samples { flex: 1 1 320px; max-height: 75vh; overflow: auto; }
-#samples h3 { margin-top: 0; }
-#samples input.duplicate { color: red !important; border: 1px solid red; }
-"""
+# # NOTE: Page-only styles. The sample list is SampleCheckerApi._page_body_div (input.sample-id inside #samples).
+# FORM_CSS = """
+# body { font: 14px "Segoe UI", sans-serif; margin: 16px; }
+# .columns { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+# #submission-form { flex: 1 1 380px; }
+# .field { margin-bottom: 10px; }
+# .field label { display: block; font-weight: 600; margin-bottom: 2px; }
+# .field input, .field select { width: 100%; max-width: 420px; padding: 3px; box-sizing: border-box; }
+# #samples { flex: 1 1 320px; max-height: 75vh; overflow: auto; }
+# #samples h3 { margin-top: 0; }
+# #samples input.duplicate { color: red !important; border: 1px solid red; }
+# """
 
-FORM_SCRIPT = """
-  <script>
-    function markUpdated(input) {
-      const label = document.querySelector(`label[for="${input.id}"]`);
-      if (label) label.textContent = 'UPDATED ' + label.dataset.title;
-    }
-    function markDuplicates() {
-      const inputs = [...document.querySelectorAll('#samples input')];
-      const counts = {};
-      for (const input of inputs) counts[input.value] = (counts[input.value] || 0) + 1;
-      for (const input of inputs) input.classList.toggle('duplicate', counts[input.value] > 1);
-      return inputs.some((input) => counts[input.value] > 1);
-    }
-    async function saveForm(button) {
-      if (markDuplicates() && !confirm('Some sample ids are repeated (shown in red). Save anyway?')) return;
-      button.disabled = true;
-      const values = {};
-      for (const input of document.querySelectorAll('#submission-form [data-key]')) {
-        if (!input.disabled && !input.readOnly) values[input.dataset.key] = input.value;
-      }
-      const samples = {};
-      for (const input of document.querySelectorAll('#samples input')) samples[input.dataset.index] = input.value;
-      const result = await pywebview.api.save(values, samples);
-      if (result && !result.ok) { alert(result.message); button.disabled = false; }
-    }
-    markDuplicates();
-  </script>
-  """
+# FORM_SCRIPT = """
+#   <script>
+#     function markUpdated(input) {
+#       const label = document.querySelector(`label[for="${input.id}"]`);
+#       if (label) label.textContent = 'UPDATED ' + label.dataset.title;
+#     }
+#     function markDuplicates() {
+#       const inputs = [...document.querySelectorAll('#samples input')];
+#       const counts = {};
+#       for (const input of inputs) counts[input.value] = (counts[input.value] || 0) + 1;
+#       for (const input of inputs) input.classList.toggle('duplicate', counts[input.value] > 1);
+#       return inputs.some((input) => counts[input.value] > 1);
+#     }
+#     async function saveForm(button) {
+#       if (markDuplicates() && !confirm('Some sample ids are repeated (shown in red). Save anyway?')) return;
+#       button.disabled = true;
+#       const values = {};
+#       for (const input of document.querySelectorAll('#submission-form [data-key]')) {
+#         if (!input.disabled && !input.readOnly) values[input.dataset.key] = input.value;
+#       }
+#       const samples = {};
+#       for (const input of document.querySelectorAll('#samples input')) samples[input.dataset.index] = input.value;
+#       const result = await pywebview.api.save(values, samples);
+#       if (result && !result.ok) { alert(result.message); button.disabled = false; }
+#     }
+#     markDuplicates();
+#   </script>
+#   """
 
 
 def _display_value(value):
@@ -163,16 +164,7 @@ def _field(field: dict):
     ]
 
 
-def _samples_html(samples: list[dict]) -> str:
-    """
-    The sample id list from the old Sample Checker page, as editable inputs.
-    """
-    rows = "".join(
-          f'<div class="sample"><span>{sample["rank"]:02d}</span>'
-          f'<input type="text" data-index="{sample["index"]}" '
-          f'value="{html_lib.escape(sample["sample_id"])}" oninput="markDuplicates()"></div>'
-          for sample in samples)
-    return (f'<section id="samples"><h3>Samples</h3><p>Take a moment to verify sample names.</p>{rows}</section>')
+
 
 def _form_page(title: str, fields: list[dict], samples: list | None = None) -> str:
     """
@@ -181,7 +173,7 @@ def _form_page(title: str, fields: list[dict], samples: list | None = None) -> s
     """
     from .sample_checker import SampleCheckerApi
     page = h.html[
-        h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(FORM_CSS)]],
+        h.head[h.meta(charset="utf-8"), h.title[title], h.style[Markup(css)]],
         h.body[
             h.h2[title],
             h.div(class_="columns")[
@@ -208,25 +200,7 @@ class ChoiceApi(ModalApi):
     def choose(self, value: str) -> None:
         self._choice = value
 
-def choose_submissiontype(message: str):
-    """
-    Web stand-in for the Qt ObjectSelector (see backend.validators.set_submissiontype_chooser).
-    """
-    from backend.db.models import SubmissionType
-    names = _names(SubmissionType.query())
-    options = "".join(f"<option>{html_lib.escape(name)}</option>" for name in names)
-    page = _plain(h.html[
-          h.body(style="font: 14px 'Segoe UI', sans-serif;")[
-              h.p[message],
-              h.select(id="choice")[(h.option[name] for name in names)],
-              h.script[Markup(CHOICE_JS)],
-          ]
-      ])
 
-    api = ChoiceApi(names[0] if names else None)
-    if not exec_window("Couldn't parse submission type.", add_buttons(page), api, width=420, height=260):
-        return None
-    return SubmissionType.query(name=api._choice) if api._choice else None
 
 
 
@@ -236,31 +210,53 @@ class SubmissionFormApi(object):
     Every @on_window_thread method runs on this window's thread; they must not call each other.
     """
 
-    def __init__(self, ctx, edit: bool, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, input_obj: int | Path, on_done: Callable[[], None] | None = None, *args):
         self._ctx = ctx
         self._window = None
         self._thread = WindowThread(ctx)
-        self._edit = edit
+        self._edit = isinstance(input_obj, int)
+        self._input_object = input_obj
         self._on_done = on_done
         self._pyd = None
         self._disable = []
         self._fields = []
         self._sample_ids = {}
+        title, html = self._thread.run(self._load_edit if self._edit else self._load_import, *args)
+        self._window = webview.create_window(title, html=html, js_api=self, width=1250, height=850)
+        self._window.events.closed += self._thread.close
 
-    def _load_import(self, path: Path) -> tuple[str, str]:
+    def choose_submissiontype(self, message: str):
+        """
+        Web stand-in for the Qt ObjectSelector (see backend.validators.set_submissiontype_chooser).
+        """
+        from backend.db.models import SubmissionType
+        names = _names(SubmissionType.query())
+        page = _plain(h.html[
+            h.body(style="font: 14px 'Segoe UI', sans-serif;")[
+                h.p[message],
+                h.select(id="choice")[(h.option[name] for name in names)],
+                h.script[Markup(CHOICE_JS)],
+            ]
+        ])
+        api = ChoiceApi(names[0] if names else None)
+        if not exec_window("Couldn't parse submission type.", add_buttons(page), api, width=420, height=260):
+            return None
+        return SubmissionType.query(name=api._choice) if api._choice else None
+
+    def _load_import(self) -> tuple[str, str]:
         from backend.managers import DefaultClientSubmissionManager
         from backend.validators import set_submissiontype_chooser
         from backend.validators.pydant import PydClientSubmission
-        set_submissiontype_chooser(choose_submissiontype)
-        self._pyd = DefaultClientSubmissionManager(parent=None, input_object=path).to_pydantic()
+        set_submissiontype_chooser(self.choose_submissiontype)
+        self._pyd = DefaultClientSubmissionManager(parent=None, input_object=self._input_object).to_pydantic()
         if not isinstance(self._pyd, PydClientSubmission):
             raise TypeError(f"Got wrong type for {self._pyd}: {type(self._pyd)}")
         return self._form(with_samples=True)
 
-    def _load_edit(self, submission_id: int) -> tuple[str, str]:
+    def _load_edit(self) -> tuple[str, str]:
         from backend.db.models import ClientSubmission
         from backend.managers import DefaultClientSubmissionManager
-        submission = self._ctx.database.session().get(ClientSubmission, submission_id)
+        submission = self._ctx.database.session().get(ClientSubmission, self._input_object)
         self._pyd = DefaultClientSubmissionManager(parent=None, input_object=submission).to_pydantic()
         self._disable = ['submitter_plate_id']
         return self._form()
@@ -329,19 +325,19 @@ class SubmissionFormApi(object):
         return dict(ok=True)
 
 
-def _open(api: SubmissionFormApi, loader, *args) -> None:
-    try:
-        title, html = api._thread.run(loader, *args)
-    except Exception:
-        api._thread.close()
-        raise
-    api._window = webview.create_window(title, html=html, js_api=api, width=1250, height=850)
-    api._window.events.closed += api._thread.close
+# def _open(api: SubmissionFormApi, loader, *args) -> None:
+#     try:
+#         title, html = api._thread.run(loader, *args)
+#     except Exception:
+#         api._thread.close()
+#         raise
+#     api._window = webview.create_window(title, html=html, js_api=api, width=1250, height=850)
+#     api._window.events.closed += api._thread.close
 
-def open_import_window(ctx, path: Path, on_done: Callable[[], None] | None = None) -> None:
-    api = SubmissionFormApi(ctx, edit=False, on_done=on_done)
-    _open(api, api._load_import, path)
+# def open_import_window(ctx, path: Path, on_done: Callable[[], None] | None = None) -> None:
+#     api = SubmissionFormApi(ctx, edit=False, on_done=on_done)
+#     _open(api, api._load_import, path)
 
-def open_edit_window(ctx, submission_id: int, on_done: Callable[[], None] | None = None) -> None:
-    api = SubmissionFormApi(ctx, edit=True, on_done=on_done)
-    _open(api, api._load_edit, submission_id)
+# def open_edit_window(ctx, submission_id: int, on_done: Callable[[], None] | None = None) -> None:
+#     api = SubmissionFormApi(ctx, edit=True, on_done=on_done)
+#     _open(api, api._load_edit, submission_id)

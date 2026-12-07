@@ -39,7 +39,6 @@ from functools import wraps
 from collections.abc import Iterable
 from enum import Enum
 import builtins, sys, re
-from ._css import css
 
 builtins.pformat = pformat
 
@@ -364,32 +363,32 @@ class GlobalLoggerProxy:
         return getattr(actual_logger, item)
 
 
-def jinja_template_loading() -> Environment:
-    """
-    Returns jinja2 template environment.
+# def jinja_template_loading() -> Environment:
+#     """
+#     Returns jinja2 template environment.
 
-    Returns:
-        Environment: jinja2 environment object
-    """
-    # NOTE: allows retrieval of an object's Python type directly within a template
-    # Usage: The type of this variable is: {{ my_variable | get_type }}
-    def get_type(obj_):
-        return type(obj_).__name__
-    def get_value(obj_):
-        return obj_.get('value') if isinstance(obj_, dict) else obj_
-    # NOTE: determine if pyinstaller launcher is being used
-    if check_if_app():
-        loader_path = Path(sys._MEIPASS).joinpath("files", "templates")
-    else:
-        loader_path = Path(__file__).parents[1].joinpath('templates').absolute()
-    # NOTE: jinja template loading
-    loader = FileSystemLoader(loader_path)
-    env = Environment(loader=loader)
-    env.globals['STATIC_PREFIX'] = loader_path.joinpath("static", "css")
-    env.filters['get_type'] = get_type
-    env.filters['handle_key'] = handle_keys
-    env.filters['handle_results'] = handle_results
-    return env
+#     Returns:
+#         Environment: jinja2 environment object
+#     """
+#     # NOTE: allows retrieval of an object's Python type directly within a template
+#     # Usage: The type of this variable is: {{ my_variable | get_type }}
+#     def get_type(obj_):
+#         return type(obj_).__name__
+#     def get_value(obj_):
+#         return obj_.get('value') if isinstance(obj_, dict) else obj_
+#     # NOTE: determine if pyinstaller launcher is being used
+#     if check_if_app():
+#         loader_path = Path(sys._MEIPASS).joinpath("files", "templates")
+#     else:
+#         loader_path = Path(__file__).parents[1].joinpath('templates').absolute()
+#     # NOTE: jinja template loading
+#     loader = FileSystemLoader(loader_path)
+#     env = Environment(loader=loader)
+#     env.globals['STATIC_PREFIX'] = loader_path.joinpath("static", "css")
+#     env.filters['get_type'] = get_type
+#     env.filters['handle_key'] = handle_keys
+#     env.filters['handle_results'] = handle_results
+#     return env
 
 
 def convert_well_to_row_column(input_str: str) -> Tuple[int | None, int | None]:
@@ -1300,6 +1299,10 @@ class Settings(BaseSettings, extra="allow"):
     def logdir(cls):
         return cls.main_aux_dir.joinpath("logs")
 
+    @classproperty
+    def jinja_env(cls):
+        return Environment()
+
     def __new__(cls, *args, **kwargs):
         settings_path = kwargs.get("settings_path", None)
         if isinstance(settings_path, str):
@@ -1379,16 +1382,16 @@ class Settings(BaseSettings, extra="allow"):
             case "sqlite":
                 value = f"/{database.path}"
                 db_name = f"{database.name}.db"
-                template = jinja_template_loading().from_string(
+                template = cls.jinja_env.from_string(
                     "{{ database.schema }}://{{ value }}/{{ db_name }}")
             case "mssql+pyodbc":
                 value = database.path
                 db_name = database.name
-                template = jinja_template_loading().from_string(
+                template = cls.jinja_env.from_string(
                     "{{ database.schema }}://{{ value }}/{{ db_name }}?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&Trusted_Connection=yes"
                 )
             case _:
-                tmp = jinja_template_loading().from_string(
+                tmp = cls.jinja_env.from_string(
                     "{% if database.user %}{{ database.user }}{% if database.password %}:{{ database.password }}{% endif %}{% endif %}@{{ database.path }}")
                 value = tmp.render(values=values.data)
                 db_name = database.name
@@ -1645,4 +1648,3 @@ class Settings(BaseSettings, extra="allow"):
                 ydump(dicto, f)
 
 ctx = Settings()
-jinja_env = jinja_template_loading()

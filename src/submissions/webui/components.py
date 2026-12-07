@@ -86,7 +86,7 @@ def _association_list(field: str, item: dict):
         ],
         h.div(class_="available-list list-panel")[
             h.h4["Available Options"],
-            h.select(id=f"{field}_availableOptions", multiple=True, size="10", _class="association-available",
+            h.select(id=f"{field}_availableOptions", multiple=True, size="10", class_="association-available",
                      data_field=field)[
                 _options(item["excluded"])
             ],

@@ -618,3 +618,45 @@ textarea {
     gap: 8px; 
     justify-content: flex-end; 
 }
+
+.columns { 
+    display: flex; 
+    gap: 32px; 
+    align-items: flex-start; 
+    flex-wrap: wrap; 
+}
+
+#submission-form { 
+    flex: 1 1 380px; 
+}
+
+.field { 
+    margin-bottom: 10px; 
+}
+
+.field label { 
+    display: block; 
+    font-weight: 600; 
+    margin-bottom: 2px; 
+}
+
+.field input, .field select { 
+    width: 100%; max-width: 
+    420px; padding: 3px; 
+    box-sizing: border-box; 
+}
+
+#samples { 
+    flex: 1 1 320px; 
+    max-height: 75vh; 
+    overflow: auto; 
+}
+
+#samples h3 { 
+    margin-top: 0; 
+}
+
+#samples input.duplicate { 
+    color: red !important; 
+    border: 1px solid red; 
+}

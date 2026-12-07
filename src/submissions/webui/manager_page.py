@@ -6,12 +6,10 @@ Browser code is in p_scripts/manager_page_js.py
 """
 from __future__ import annotations
 from operator import itemgetter
-import htpy as h
 from markupsafe import Markup
-import json
+import json, webview, htpy as h
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-import webview
 from .window_thread import WindowThread, on_window_thread
 from .components import *
 from . import css
@@ -76,7 +74,6 @@ class ManagerForm(object):
                 return ""
             self._pydant = sql_instance.to_pydantic()
             self._pydant.new = False
-        # return self._pydant.html_form
         return self._pydant.create_manager_form()
 
     @on_window_thread
@@ -121,4 +118,3 @@ class ManagerForm(object):
     def save_html(self) -> None:
         # NOTE: OmniManager.write_html is an empty stub, so this does nothing in the Qt app either.
         pass
-

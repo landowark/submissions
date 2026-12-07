@@ -19,7 +19,7 @@ PRINT_BAR = _plain(h.fragment[
     h.div(id="print-bar", style="padding: 6px 0 10px;")[
             h.button(type="button", onclick="window.print()")["Save PDF / Print"]
         ],
-        h.style["@media print { #print-bar { display: none;"]
+        h.style["@media print { #print-bar { display: none; } }"]
     ])
 
 

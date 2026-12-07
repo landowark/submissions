@@ -3,6 +3,23 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 import cssutils
 from tools import ctx
+from functools import wraps
+
+
+def db_call(func):
+    """
+    Releases the thread's database session after an API call.
+
+    pywebview runs every API call on a new thread, and ctx.database.session is thread-local,
+    so each call gets its own session. Return only plain data (dicts/str), never ORM objects.
+    """
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return func(self, *args, **kwargs)
+        finally:
+            self._ctx.database.session.remove()
+    return wrapper
 
 def css_to_dict(file_path):
     sheet = cssutils.parseFile(file_path)
