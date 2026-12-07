@@ -1074,8 +1074,9 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             value = booleanize(value, mode)
         logger.debug(f"Attempting to set {key} to {value}")
         self.__setattr__(key, value)
-        assert getattr(self, key) == value, f"Failed to set {key} to '{value}' for {self}"
-        logger.debug(pformat(self.__dict__))
+        # NOTE: No equality check here: pydantic coerces what it stores (the page sends '99.5', the field holds 99.5),
+        # so `getattr(self, key) == value` failed for every number field. Invalid values already raise in __setattr__.
+        logger.debug(f"{key} is now {getattr(self, key)!r}")
 
     def revalidate(self):
         """
@@ -1190,7 +1191,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         if order_columns:
             nodes[order_slot:order_slot] = [h.div(class_="order-row")[order_columns], h.br]
         if not association:
-            nodes.append(h.button(type="button", onclick="submit_form()")["Submit"])
+            nodes.append(h.button(type="button", id="manager-submit")["Submit"])
         return _plain(h.fragment[nodes])
     
     @classmethod

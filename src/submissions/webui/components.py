@@ -13,8 +13,6 @@ from pandas import DataFrame
 from tools import handle_results, handle_keys
 from . import css
 
-CHANGE = "instumentedattribute_change(this.id, this.value)"
-
 nbsp = Markup("&nbsp;")
 
 def _plain(node) -> str:
@@ -33,13 +31,13 @@ def default_head(title: str):
 def _option(value):
     return h.option(value=value)[value]
 
-def _asset(kind: str, name: str) -> Markup:
-    """
-    The contents of templates/<kind>/<name>.<kind> (css or js), inlined as render_details_template does.
-    """
-    from tools import jinja_env
-    folder = Path(jinja_env.loader.searchpath[0])
-    return Markup(folder.joinpath(kind, f"{name}.{kind}").read_text(encoding="utf-8"))
+# def _asset(kind: str, name: str) -> Markup:
+#     """
+#     The contents of templates/<kind>/<name>.<kind> (css or js), inlined as render_details_template does.
+#     """
+#     from tools import jinja_env
+#     folder = Path(jinja_env.loader.searchpath[0])
+#     return Markup(folder.joinpath(kind, f"{name}.{kind}").read_text(encoding="utf-8"))
 
 def _text(value) -> str | None:
     # NOTE: htpy attribute values must be text; None leaves the attribute out.
@@ -88,8 +86,8 @@ def _association_list(field: str, item: dict):
         ],
         h.div(class_="available-list list-panel")[
             h.h4["Available Options"],
-            h.select(id=f"{field}_availableOptions", multiple=True, size="10",
-                     onchange="createAssociationForm(this.id.replace('_availableOptions', ''), this.value)")[
+            h.select(id=f"{field}_availableOptions", multiple=True, size="10", _class="association-available"
+                     data_field=field)[
                 _options(item["excluded"])
             ],
         ],
@@ -130,22 +128,22 @@ def _control(item: dict):
     match item["type"]:
         case "STR":
             kind = field if field in ("phone", "email") else "text"
-            return h.input(type=kind, id=field, name=field, value=_text(value), onchange=CHANGE)
+            return h.input(type=kind, id=field, name=field, value=_text(value), data_field=field)
         case "INT":
-            return h.input(type="number", id=field, name=field, value=_text(value), onchange=CHANGE)
+            return h.input(type="number", id=field, name=field, value=_text(value), data_field=field)
         case "FLOAT":
-            return h.input(type="number", step="0.1", id=field, name=field, value=_text(value), onchange=CHANGE)
+            return h.input(type="number", step="0.1", id=field, name=field, value=_text(value), data_field=field)
         case "BOOL":
             return h.input(type="checkbox", id=field, name=field, checked=bool(value),
-                           onchange="instumentedattribute_change(this.id, this.checked)")
+                           data_field=field)
         case "DATETIME":
             if isinstance(value, datetime):
                 value = value.date().isoformat()
             elif isinstance(value, date):
                 value = value.isoformat()
-            return h.input(type="date", id=field, name=field, value=_text(value), onchange=CHANGE)
+            return h.input(type="date", id=field, name=field, value=_text(value), data_field=field)
         case "RELATIONSHIPSCALAR":
-            return h.select(id=field, name=field, onchange=CHANGE)[
+            return h.select(id=field, name=field, data_field=field)[
                 h.option(value=_text(value), selected=True)["" if value == "NA" else _text(value)],
                 _options(item["excluded"]),
             ]
@@ -177,6 +175,6 @@ def _render_dataframe(df: DataFrame, index: bool = False):
     ]
 
 
-__all__ = ["_plain", "_asset", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
+__all__ = ["_plain", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
            "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe", "default_head",
            "_option"]

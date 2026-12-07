@@ -2,8 +2,7 @@
 htpy versions of the manager pages: templates/managers/default_manager.html (the object picker) and
 templates/managers/manager_form.html (an object's form, PydBaseClass.html_form).
 
-Element ids and classes match the templates exactly, so templates/js/manager.js works unchanged.
-The templates stay as they are for the Qt OmniManager.
+Browser code is in p_scripts/manager_page_js.py
 """
 from __future__ import annotations
 from operator import itemgetter
@@ -17,6 +16,7 @@ from .window_thread import WindowThread, on_window_thread
 from .components import *
 from . import css
 from .p_scripts.ordered_list_js import ORDER_LIST_JS
+from .p_scripts.manager_page_js import MANAGER_PAGE_JS
 
 
 class ManagerForm(object):
@@ -39,12 +39,12 @@ class ManagerForm(object):
         The object picker page (default_manager.html). The chosen object's form is loaded into #object_form.
         """
         page = h.html[
-            
-            h.body[
-                h.select(id="initial_object", onchange="update_selection(this.value)")[Markup(self._picker_options())],
+            # NOTE: data-object tells the page script which class is managed (e.g. to protect Default SubmissionType).
+            h.body(data_object=self._sql_type.__name__)[
+                h.select(id="initial_object")[Markup(self._picker_options())],
                 h.div(id="object_form"),
-                (h.script[_asset("js", name)] for name in ("bridge", "details", "manager")),
-                h.script[Markup(ORDER_LIST_JS)],
+                h.script[Markup(MANAGER_PAGE_JS)],
+                h.script[Markup(ORDER_LIST_JS)]
             ],
         ]
         return _plain(page)
@@ -88,8 +88,8 @@ class ManagerForm(object):
         # NOTE: manager.js passes the selected value too; the Qt slot ignored it.
         if self._pydant is None:
             raise AttributeError("No object selected. Unable to get association form.")
-        # return self._pydant.get_association_class(field)().html_form
-        return manager_form(self._pydant.get_association_class(field)())
+        # NOTE: Was manager_form(...), which doesn't exist (NameError). Association forms have no Submit button.
+        return self._pydant.get_association_class(field)().create_manager_form()
 
     @on_window_thread
     def add_relationship(self, field: str, value: str, data: dict | None = None) -> None:

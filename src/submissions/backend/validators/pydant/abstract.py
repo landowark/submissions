@@ -474,6 +474,9 @@ class PydProcedureType(PydAbstract):
         from backend.db.models import Procedure
         start_ = date.today() - timedelta(days=30)
         procedures = Procedure.query(start_date=start_, proceduretype=self.name)
+        # NOTE: query returns None when nothing matches (always, for a new procedure type), or one object.
+        if not isinstance(procedures, list):
+            procedures = [procedures] if procedures else []
         for d in super().form_dictionary:
             match d['field']:
                 case "info_exclude_order":

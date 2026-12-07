@@ -45,7 +45,7 @@ def settings_page_script():
             data.append(item)
         return data
 
-        def send():
+    def send():
         return api().update_settings(collect())
 
     def add_row():
