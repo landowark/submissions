@@ -6,7 +6,7 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 import json
 from datetime import datetime
-from typing import Callable, List
+from typing import Any, Callable, List
 import webview
 from .modal import add_buttons
 from .window_thread import WindowThread, on_window_thread
@@ -20,23 +20,23 @@ class ProcedureApi(object):
     (the thread would wait on itself), so shared logic lives in plain _methods.
     """
 
-    def __init__(self, ctx, procedure, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, procedure = None, run = None, proceduretype_name: str | None = None, on_done: Callable[[], None] | None = None):
         self._ctx = ctx
         self._window = None
         self._thread = WindowThread(ctx)
         self._edit = procedure.id is not None
         self._on_done = on_done
-        self._procedure = None
-        self._run = None
+        self._procedure = procedure
+        self._run = run
         # self._proceduretype_dict = None
         # self._platemap = None
-        # try:
-        #     title, html = self._thread.run(self._load, run_id, proceduretype_name, procedure_id)
-        # except Exception:
-        #     api._thread.close()
-        #     raise
-        # api._window = webview.create_window(title, html=html, js_api=api, width=1300, height=900)
-        # api._window.events.closed += api._thread.close
+        try:
+            title, html = self._thread.run(self._load, run, proceduretype_name, procedure)
+        except Exception:
+            self._thread.close()
+            raise
+        self._window = webview.create_window(title, html=html, js_api=self, width=1300, height=900)
+        self._window.events.closed += self._thread.close
 
     @staticmethod
     def plate_name(run) -> str:
@@ -79,7 +79,7 @@ class ProcedureApi(object):
                 row, column, is_control = getattr(sample, "row", 0), getattr(sample, "column", 0), getattr(sample, "is_control", 0)
             yield dict(sample_id=sample_id, index=iii, row=row, column=column, is_control=is_control)
 
-    def _load(self, run_id: int | None, proceduretype_name: str | None, procedure_id: int | None) -> tuple[str, str]:
+    def _load(self, run: Any | None, proceduretype_name: str | None, procedure: Any | None) -> tuple[str, str]:
         """
         Builds the PydProcedure (on the window thread) and renders the first page.
 
@@ -87,15 +87,15 @@ class ProcedureApi(object):
         """
         from backend.db.models import Run, Procedure
         from backend.validators.pydant import PydProcedureType
-        session = self._ctx.database.session()
-        if procedure_id is None:
-            run = session.get(Run, run_id)
+        # session = self._ctx.database.session()
+        if procedure is None:
+            # run = session.get(Run, run_id)
             procedure_type = next(pt for pt in run.allowed_procedures if pt.name == proceduretype_name)
             procedure = procedure_type.construct_dummy_procedure(run=run)
             if not procedure.sample or procedure.run is None:
                 raise ValueError(f"Couldn't build a {proceduretype_name} procedure for {run.rsl_plate_number}.")
         else:
-            procedure = session.get(Procedure, procedure_id).construct_pyd_procedure_for_creation()
+            procedure = procedure.construct_pyd_procedure_for_creation()
         if not isinstance(procedure.proceduretype, PydProcedureType):
             raise TypeError(f"Unexpected procedure type: {procedure.proceduretype}")
         self._procedure = procedure
