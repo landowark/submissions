@@ -343,8 +343,7 @@ class Api(object):
                 case "Add Run":
                     from .sample_checker import SampleCheckerApi
                     dummy = obj.construct_dummy_run()
-                    SampleCheckerApi(self._ctx, obj=dummy,
-                                        on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    SampleCheckerApi(self._ctx, obj=dummy, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "submission":
                     from .submission_form import SubmissionFormApi
@@ -352,18 +351,19 @@ class Api(object):
                                     on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "procedure":
-                    from .procedure import open_procedure_window, ProcedureApi
-                    # open_procedure_window(self._ctx, procedure_id=obj.id, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    from .procedure import ProcedureApi
                     ProcedureApi(self._ctx, procedure=obj, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Add Procedure":
-                    from .procedure import open_procedure_window, ProcedureApi
-                    # open_procedure_window(self._ctx, run_id=obj.id, proceduretype_name=option, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    from .procedure import ProcedureApi
                     ProcedureApi(self._ctx, run=obj, proceduretype_name=option, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit":
-                    from .sample_checker import open_sample_checker
-                    open_sample_checker(self._ctx, "Edit Run", obj=obj.to_pydantic(), create=False)
+                    from .sample_checker import SampleCheckerApi
+                    clisub = obj.clientsubmission.to_pydantic()
+                    obj = obj.to_pydantic()
+                    obj.clientsubmission = clisub
+                    SampleCheckerApi(self._ctx, obj=obj)
                     return dict(ok=True, message="", refresh=False)
                 case "Add Results":
                     from .results import WebResultsUI, WEB_RESULTS_TYPES
@@ -420,7 +420,7 @@ class Api(object):
         """
         from .manager_page import ManagerForm
         object_type = next(cls for cls in self._managables() if cls.__name__ == f"Pyd{name}")
-        api = ManagerForm(self._ctx, object_type=object_type)
+        ManagerForm(self._ctx, object_type=object_type)
         
     @db_call
     def chart_options(self, name: str) -> dict:

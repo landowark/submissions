@@ -20,18 +20,17 @@ class ProcedureApi(object):
     (the thread would wait on itself), so shared logic lives in plain _methods.
     """
 
-    def __init__(self, ctx, procedure = None, run = None, proceduretype_name: str | None = None, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, procedure_id: int | None = None, run_id: int | None = None, proceduretype_name: str | None = None, on_done: Callable[[], None] | None = None):
+        # NOTE: Requied to be ids rather than objects because seperate threads are used.
         self._ctx = ctx
         self._window = None
         self._thread = WindowThread(ctx)
-        self._edit = procedure.id is not None
+        self._edit = procedure_id is not None
         self._on_done = on_done
-        self._procedure = procedure
-        self._run = run
-        # self._proceduretype_dict = None
-        # self._platemap = None
+        self._procedure = None
+        self._run = None
         try:
-            title, html = self._thread.run(self._load, run, proceduretype_name, procedure)
+            title, html = self._thread.run(self._load, run_id, proceduretype_name, procedure_id)
         except Exception:
             self._thread.close()
             raise
@@ -39,7 +38,7 @@ class ProcedureApi(object):
         self._window.events.closed += self._thread.close
 
     @staticmethod
-    def plate_name(run) -> str:
+    def _plate_name(run) -> str:
         """
         The run's plate number for the window title, as ProcedureCreation.__init__ works it out.
         """
@@ -79,7 +78,7 @@ class ProcedureApi(object):
                 row, column, is_control = getattr(sample, "row", 0), getattr(sample, "column", 0), getattr(sample, "is_control", 0)
             yield dict(sample_id=sample_id, index=iii, row=row, column=column, is_control=is_control)
 
-    def _load(self, run: Any | None, proceduretype_name: str | None, procedure: Any | None) -> tuple[str, str]:
+    def _load(self, run_id: int | None, proceduretype_name: str | None, procedure: int | None) -> tuple[str, str]:
         """
         Builds the PydProcedure (on the window thread) and renders the first page.
 
@@ -87,15 +86,15 @@ class ProcedureApi(object):
         """
         from backend.db.models import Run, Procedure
         from backend.validators.pydant import PydProcedureType
-        # session = self._ctx.database.session()
-        if procedure is None:
-            # run = session.get(Run, run_id)
+        session = self._ctx.database.session()
+        if procedure_id is None:
+            run = session.get(Run, run_id)
             procedure_type = next(pt for pt in run.allowed_procedures if pt.name == proceduretype_name)
             procedure = procedure_type.construct_dummy_procedure(run=run)
             if not procedure.sample or procedure.run is None:
                 raise ValueError(f"Couldn't build a {proceduretype_name} procedure for {run.rsl_plate_number}.")
         else:
-            procedure = procedure.construct_pyd_procedure_for_creation()
+            procedure = session.get(Procedure, procedure_id).construct_pyd_procedure_for_creation()
         if not isinstance(procedure.proceduretype, PydProcedureType):
             raise TypeError(f"Unexpected procedure type: {procedure.proceduretype}")
         self._procedure = procedure
@@ -106,7 +105,7 @@ class ProcedureApi(object):
         if not all(item.procedure_rank > 0 for item in procedure.sample):
             logger.error("Got some messed up samples here.")
         verb = "Edit" if self._edit else "New"
-        return f"{verb} {procedure.proceduretype.name} for {self.plate_name(self._run)}", self._page()
+        return f"{verb} {procedure.proceduretype.name} for {self._plate_name(self._run)}", self._page()
 
     def _page(self) -> str:
         html = self._procedure.procedure_creation_form(edit=self._edit)

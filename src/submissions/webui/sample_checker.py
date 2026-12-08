@@ -40,7 +40,7 @@ class SampleCheckerApi(object):
     because ORM objects loaded during earlier calls are detached by then.
     """
 
-    def __init__(self, ctx, obj: PydRun, create: bool = True, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, obj: PydRun, on_done: Callable[[], None] | None = None):
         """
         :param obj: The run being checked: a new (dummy) one for Add Run, an existing one for Edit Run.
         :param create: True (Add Run) creates the run on OK; False (Edit Run) just closes, as Run.edit did in the Qt app.
@@ -52,14 +52,13 @@ class SampleCheckerApi(object):
         self._window = None
         # NOTE: Everything is kept as plain values, with a leading underscore. pywebview exposes every public attribute
         # of a js_api object and walks into it, so a public PydRun (self.obj) made it crawl the whole ORM graph.
-        self._submission_id = obj.clientsubmission.sql_instance.id if create else None
-        self._rsl_plate_number = handle_results(obj.rsl_plate_number) if create else None
-        self._create = self._rsl_plate_number is not None
+        self._submission_id = obj.clientsubmission.sql_instance.id
+        self._rsl_plate_number = handle_results(obj.rsl_plate_number)
         self._samples = list(obj.sample)
         self._on_done = on_done
         self._edits = {}
         title = "Create Run"
-        self._window = webview.create_window(title, html=self._page(title), js_api=self, width=950, height=650)
+        self._window = webview.create_window(title, html=self._page(title, rsl_plate_number=self._rsl_plate_number), js_api=self, width=950, height=650)
 
     def text_changed(self, submission_rank: str, key: str, new_value: str) -> None:
           self._edits.setdefault(int(submission_rank), {})[key] = new_value
@@ -120,7 +119,7 @@ class SampleCheckerApi(object):
                                 data_rank=row['rank'], checked=row['enabled']) if create else None,
                         str(row['rank']).zfill(3), _tab(2),
                         h.input(type="text", class_="sample-id", id=f"{row['rank']}_id", name="sample_id",
-                                data_rank=row['rank'], data_index=row['index'], value=row['sample_id'], size="40", style=f"color:{row['color']};", disable=create),
+                                data_rank=row['rank'], data_index=row['index'], value=row['sample_id'], size="40", style=f"color:{row['color']};", disabled=create),
                         h.br,
                     ] for row in format_sample_list(samples=samples)),
                 ],
@@ -133,7 +132,7 @@ class SampleCheckerApi(object):
         ]
         return body
 
-    def _page(self, title: str = "Sample Checker") -> str:
+    def _page(self, title: str = "Sample Checker", rsl_plate_number: str | None = None) -> str:
         """
         The sample checker page. Port of templates/sample_checker.html; browser code in p_scripts/sample_checker_js.py.
         NOTE: Inputs carry the sample's submission rank (data-rank), which _create_run uses to apply the edits.
@@ -141,19 +140,19 @@ class SampleCheckerApi(object):
         
         page = h.html[
             default_head(title),
-            self._page_body_div(self._samples, rsl_plate_number=self._rsl_plate_number)
+            self._page_body_div(self._samples, rsl_plate_number=rsl_plate_number)
         ]
         # NOTE: A plain str: pywebview's WebView2 backend (pythonnet) rejects str subclasses such as Markup.
         return _plain(page)
 
-def open_sample_checker(ctx, title: str, obj: PydRun, create: bool = True,
-                          on_done: Callable[[], None] | None = None) -> None:
-      """
-      Opens a sample checker window.
+# def open_sample_checker(ctx, title: str, obj: PydRun, create: bool = True,
+#                           on_done: Callable[[], None] | None = None) -> None:
+#       """
+#       Opens a sample checker window.
 
-      :param obj: The run: ClientSubmission.construct_dummy_run() for Add Run, run.to_pydantic() for Edit Run.
-      :param create: True creates the run on OK (Add Run); False just closes on OK (Edit Run).
-      :param on_done: Called after OK succeeds, e.g. to refresh the submissions list.
-      """
-      api = SampleCheckerApi(ctx, obj=obj, create=create, on_done=on_done)
-      api._window = webview.create_window(title, html=api._page(title), js_api=api, width=950, height=650)
+#       :param obj: The run: ClientSubmission.construct_dummy_run() for Add Run, run.to_pydantic() for Edit Run.
+#       :param create: True creates the run on OK (Add Run); False just closes on OK (Edit Run).
+#       :param on_done: Called after OK succeeds, e.g. to refresh the submissions list.
+#       """
+#       api = SampleCheckerApi(ctx, obj=obj, create=create, on_done=on_done)
+#       api._window = webview.create_window(title, html=api._page(title), js_api=api, width=950, height=650)

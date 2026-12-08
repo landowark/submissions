@@ -352,7 +352,7 @@ class ClientSubmission(BaseClass, LogMixin):
         :param value: List of input objects.
         :type value: List[str | dict | PydSample | Sample | ClientSubmissionSampleAssociation]
         """
-        from backend.validators.pydant.concrete import PydSample
+        from backend.validators.pydant.concrete import PydSample, PydClientSubmissionSampleAssociation
         if not isinstance(value, list) and not isinstance(value, _AssociationList):
             value = [value]
         samples = []
@@ -374,6 +374,9 @@ class ClientSubmission(BaseClass, LogMixin):
                     output = ClientSubmissionSampleAssociation(sample=item, clientsubmission=self, **{k: v for k, v in item._misc_info.items() if k != 'name'})
                 case ClientSubmissionSampleAssociation():
                     output = item
+                case PydClientSubmissionSampleAssociation():
+                    output = item.to_sql()
+                    output._clientsubmission = self
                 case _:
                     logger.error(f"Unmatched value {item} of type {type(item)} for sample")
                     continue
