@@ -1073,7 +1073,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             h.input(type="datetime-local", id="completed_date", class_="form_text", value=handle_results(self.completed_date, keep_iso=True), disabled=not edit), h.br,
                             h.h1[h.u["Reagents"]], h.br,
                             (h.div(class_="reagentrole_container", id=f"{assoc.reagentrole}_container", data_role=assoc.reagentrole)[
-                                h.input(type="checkbox", class_="procedure_checkbox", id=f"{assoc.reagentrole}_check"), h.label(for_=assoc.reagentrole)[assoc.reagentrole],
+                                h.input(type="checkbox", class_="procedure_checkbox", id=f"{assoc.reagentrole}_check", checked=assoc.always_used), h.label(for_=assoc.reagentrole)[assoc.reagentrole],
                                 h.select(class_="reagentrole dropdown", id=assoc.reagentrole, name=assoc.reagentrole, multiple=assoc.multiselect),
                                 h.div(class_="new_reagent", id=f"new_{assoc.reagentrole}"), h.br
                             ] for assoc in self.proceduretype.proceduretypereagentroleassociation)

@@ -5,14 +5,13 @@ templates/managers/manager_form.html (an object's form, PydBaseClass.html_form).
 Browser code is in p_scripts/manager_page_js.py
 """
 from __future__ import annotations
+from logging import getLogger
+logger = getLogger(f"submissions.{__name__}")
 from operator import itemgetter
 from markupsafe import Markup
 import json, webview, htpy as h
-from logging import getLogger
-logger = getLogger(f"submissions.{__name__}")
 from .window_thread import WindowThread, on_window_thread
 from .components import *
-from . import css
 from .p_scripts.ordered_list_js import ORDER_LIST_JS
 from .p_scripts.manager_page_js import MANAGER_PAGE_JS
 
@@ -30,13 +29,13 @@ class ManagerForm(object):
         html = self._thread.run(self._page)
         self._window = webview.create_window(f"Manage {self._sql_type.__name__}", html=html, js_api=self, width=1100, height=800)
         self._window.events.closed += self._thread.close
-
     
     def _page(self):
         """
         The object picker page (default_manager.html). The chosen object's form is loaded into #object_form.
         """
         page = h.html[
+            default_head(title=f"Manage {self._sql_type.__name__}"),
             # NOTE: data-object tells the page script which class is managed (e.g. to protect Default SubmissionType).
             h.body(data_object=self._sql_type.__name__)[
                 h.select(id="initial_object")[Markup(self._picker_options())],

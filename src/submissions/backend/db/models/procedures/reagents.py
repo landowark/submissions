@@ -1169,7 +1169,7 @@ class ProcedureTypeReagentRoleAssociation(BaseClass):
         :return: bool(self._always_used or 1)
         :rtype: bool
         """
-        au = self._always_used or 1
+        au = self._always_used if self._always_used is not None else 1
         return bool(au)
 
     @always_used.setter

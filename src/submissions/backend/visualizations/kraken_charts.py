@@ -54,14 +54,8 @@ class KrakenFigure(CustomFigure):
             hovers.append(hover_str)
         return data, hovers
 
-
-
     def make_pyqt_buttons(self, **kwargs):
-
-        # species_list = self.df['name'].unique().tolist()
-        
         # 1. Prepare lists for each species trace
-        
         count_data, count_hovers = self.construct_datasets_and_hovers(mode="count")
         percent_data, percent_hovers = self.construct_datasets_and_hovers(mode="percent")
         return [
@@ -83,8 +77,6 @@ class KrakenFigure(CustomFigure):
             )
         ]
 
-
-
     def construct_chart(self, df: DataFrame, start_date, end_date, **kwargs):
         """
         Creates a plotly chart for control from a pandas dataframe
@@ -98,7 +90,7 @@ class KrakenFigure(CustomFigure):
         Returns:
             Figure: output stacked bar chart.
         """
-        df['display_name'] = df['meta.id'].astype(str) + " | " + df["submitted_date"].astype(str)
+        df['display_name'] = df['meta.id'].astype(str).str[:10] + " | " + df["submitted_date"].astype(str)
         _, hover_templates = self.construct_datasets_and_hovers(mode="count")
         # This prevents stacking and ensures bars have a visible "category" width
         # Build the chart using 'adjusted_date'
@@ -113,7 +105,6 @@ class KrakenFigure(CustomFigure):
             # Custom data allows the range selector to see the actual dates
         )
         self.add_traces(bar.data)
-
         # 3. Apply the custom hover templates to each trace
         # Plotly maps one template per trace (species). 
         # Since self.add_traces adds them in order, we loop through and assign.
