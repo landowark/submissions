@@ -233,9 +233,13 @@ def plate_map_script():
                 current[position].remove()
                 return
 
-    def insert_control(target, prefix, classes, counted_class):
-        number = len(plate.getElementsByClassName(counted_class)) + 1
-        place(target, new_well(prefix + str(number) + "-" + plate_number(), classes))
+    def insert_control(target, prefix, classes):
+        number = len(count_controls(prefix)) + 1
+        output = prefix + str(number) + "-"
+        while len(count_controls(prefix=output)) > 0:
+            number += 1
+            output = prefix + str(number) + "-"
+        place(target, new_well(output + plate_number(), classes))
 
     def insert_sample(sample_id):
         """
@@ -280,12 +284,13 @@ def plate_map_script():
         if target is None:
             return
         action = link.dataset.action
+        print(target)
         if action == "InsertEN":
-            insert_control(target, "EN", "negativecontrol EN", "EN")
+            insert_control(target, "EN", "EN negativecontrol")
         elif action == "InsertPositive":
-            insert_control(target, "PC", "positivecontrol", "positivecontrol")
+            insert_control(target, "PC", "positivecontrol")
         elif action == "InsertNegative":
-            insert_control(target, "NC", "negativecontrol", "negativecontrol")
+            insert_control(target, "NC", "negativecontrol")
         elif action == "RemoveSample":
               remove_sample(target)
         elif action == "InsertSample":
@@ -297,6 +302,10 @@ def plate_map_script():
             window.console.warn("Plate action not available: " + action)
             return
         send_layout()
+
+    def count_controls(prefix):
+        # NOTE: Find divs that begin with the first 2 letters of the target string.
+        return document.querySelectorAll(f'div[data-sample^="{prefix}"]')
 
     def on_keyup(event):
         if event.key == "Escape":

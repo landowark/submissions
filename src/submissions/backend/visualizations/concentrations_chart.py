@@ -44,11 +44,11 @@ class ConcentrationsChart(ResultsFigure):
             self.update_layout(hovermode='closest')
         self.update_yaxes(title_text="Original Sample Concentration (ng/uL)")
         # Map the numeric ticks back to readable dates
-        unique_days = self.df[['x_pos', 'procedure']].drop_duplicates()
+        unique_days = self.df[['x_pos', 'procedure', 'truncated_procedure']].drop_duplicates()
         self.update_xaxes(
             type='linear',
             tickmode='array',
             tickvals=unique_days['x_pos'].tolist(),
-            ticktext=unique_days['procedure'].tolist(),
+            ticktext=unique_days['truncated_procedure'].tolist(),
         )
         self.update_traces(marker={'size': 15})

@@ -166,9 +166,9 @@ class ResultsFigure(CustomFigure):
             object.__setattr__(self, 'df', df)
         try:
             self.df = self.df[self.df["sample_id"].notnull()]
-            self.df = self.df.sort_values(['submitted_date', 'procedure'], ascending=[True, True]).reset_index(
-                drop=True)
+            self.df = self.df.sort_values(['submitted_date', 'procedure'], ascending=[True, True]).reset_index(drop=True)
             self.df = self.df.reset_index().rename(columns={"index": "idx"})
+            self.df['truncated_procedure'] = self.df['procedure'].str[:18]
             return True
         except (ValueError, AttributeError, KeyError) as e:
             logger.exception(f"Error creating scatter plot: {e}")

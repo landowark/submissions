@@ -10,10 +10,8 @@ from pathlib import Path
 from typing import Callable, List
 import webview, htpy as h
 from markupsafe import Markup
-
 from .components import _plain
 from .modal import ModalApi, add_buttons, exec_window
-from .sample_checker import format_sample_list
 from .window_thread import WindowThread, on_window_thread
 from .p_scripts.submission_form_js import SUBMISSION_FORM_JS, CHOICE_JS
 from . import css
@@ -149,14 +147,14 @@ class SubmissionFormApi(object):
             fields.append(field)
         return fields
 
-    @classmethod
-    def _status(cls, value) -> str:
+    @staticmethod
+    def _status(value) -> str:
         # NOTE: Same wording as ParsedQLabel.
         check = value.get('missing', True) if isinstance(value, dict) else True
         return "Parsed" if check else "MISSING"
 
-    @classmethod
-    def _field(cls, field: dict):
+    @staticmethod
+    def _field(field: dict):
         """
         One form field: its label ("Parsed"/"MISSING" + title) and control. The control's data-key is what save() gets.
         """
