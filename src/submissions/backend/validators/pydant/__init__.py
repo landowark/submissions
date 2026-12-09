@@ -340,7 +340,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         validate_assignment=True,
         json_schema_extra= {
             "key_value_order": [],
-            "excluded": ["excluded", "sql_instance", "_sql_instance" "new"],
+            "excluded": ["excluded", "sql_instance", "_sql_instance", "new"],
             "renderclass": "details"
         }
     )
@@ -649,6 +649,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             excluded = self.model_config['json_schema_extra']['excluded'] + getattr(self, 'info_exclude', [])
         except KeyError:
             excluded = getattr(self, 'info_exclude', [])
+        excluded = list(excluded) + ["sql_instance", "new"]
         return {handle_keys(k): handle_results(v) for k, v in self.improved_dict.items() if k not in  excluded}
 
     @property

@@ -1000,21 +1000,21 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             element = h.body
         body = element[
             h.h2[h.u[f"Procedure Details for { handle_results(dict_['name']) }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
-            h.div(id=f"{dict_['name']}_comments")[
-                h.h4[_tab(4), h.b["Comments:"]],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
+            h.details(open=True, id=f"{dict_['name']}_comments")[
+                h.summary[h.button(type="button")[h.h3[h.u["Comments:"]]]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
             ]  if dict_.get("comments") else "",
-            h.div(id=f"{dict_['name']}_reagents")[
-                h.button(type="button")[h.h3[h.u["Reagents:"]]], h.br,
+            h.details(open=True, id=f"{dict_['name']}_reagents")[
+                h.summary[h.button(type="button")[h.h3[h.u["Reagents:"]]]],
                 _render_dataframe(self.reagentlot_table), h.br
             ] if dict_.get("reagentlot") else "",
-            h.div(id=f"{dict_['name']}_equipment")[
-                h.button(type="button")[h.h3[h.u["Equipment:"]]], h.br,
+            h.details(open=True, id=f"{dict_['name']}_equipment")[
+                h.summary[h.button(type="button")[h.h3[h.u["Equipment:"]]]],
                 _render_dataframe(self.equipment_table), h.br
             ] if dict_.get("equipment") else "",
-            h.div(class_="info_results")[
-                h.button(type="button")[h.h3[h.u["Results:"]]],
+            h.details(open=True, class_="info_results")[
+                h.summary[h.button(type="button")[h.h3[h.u["Results:"]]],
                 (
                     [
                         h.u[h.h4[f"{handle_keys(key)}:"]],
@@ -1032,10 +1032,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                     for key, value in dict_['results'].items()
                 ),
-            ] if dict_.get("results") else "",
+            ]] if dict_.get("results") else "",
             h.div(id=f"{dict_['name']}_samples")[
-                h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
-                self.make_procedure_platemap(creation=False)
+                h.summary[h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
+                self.make_procedure_platemap(creation=False)]
             ] if dict_.get('sample') else ""
         ]
         return body
@@ -1403,14 +1403,14 @@ class PydClientSubmission(PydConcrete):
         return df
 
     def _body_html(self, is_child: bool = False):
-        dict_ = self.info_dict
+        dict_ = self.improved_dict
         if is_child:
             element = h.div
         else:
             element = h.body
         body = element[
             h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1605,7 +1605,7 @@ class PydRun(PydConcrete):
             hidden = True
         body = element[
             h.h2[h.u[f"Run Details for { dict_['name'] }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
             h.div(id=f"{dict_['name']}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))

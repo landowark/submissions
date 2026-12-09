@@ -121,7 +121,7 @@ def _kraken_figure(filters: dict):
     """
     from tools import ctx
     from backend.irida import connection, load_projects, grab_data, kraken_dataframe
-    from backend.visualizations import KrakenFigure
+    from submissions.webui.visualizations import KrakenFigure
     metadata_only = bool(filters.get("metadata_only", True))
     key = (filters["project"], filters["start_date"], filters["end_date"], metadata_only)
     start, end = _dates(filters)
@@ -154,7 +154,7 @@ def chart(name: str, filters: dict) -> dict:
         if fig is None:
             return dict(message="No data available for the selected project and dates.")
         return dict(figure=fig.to_json())
-    from backend.visualizations import PCRFigure, ConcentrationsChart, TurnaroundChart
+    from submissions.webui.visualizations import PCRFigure, ConcentrationsChart, TurnaroundChart
     from backend.db.models import SubmissionType
     try:
         maker, settings = _maker(name, filters)

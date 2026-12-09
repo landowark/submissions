@@ -12,7 +12,7 @@ from functools import cached_property
 from openpyxl.worksheet.worksheet import Worksheet
 from tools import convert_well_to_row_column
 if TYPE_CHECKING:
-    from submissions.backend.db.models.procedures import Procedure
+    from backend.db.models.procedures import Procedure
 
 
 class DiomniPCRInfoParser(DefaultResultsInfoParser):

@@ -31,7 +31,7 @@ from datetime import datetime, date
 from typing import Any, Dict, Generator, List, TYPE_CHECKING, Literal, Set
 from pathlib import Path
 if TYPE_CHECKING:
-    from submissions.backend.db.models.procedures import ProcedureType, Procedure, Results
+    from backend.db.models.procedures import ProcedureType, Procedure, Results
     from backend.validators.pydant import (
         PydSample, PydProcedure, PydSubmissionType, SourcedField, PydContact, PydRun, PydClientLab,
         PydClientSubmissionSampleAssociation, PydResults, PydClientSubmission
@@ -1669,7 +1669,7 @@ class Run(BaseClass, LogMixin):
         :return: The workbook and its default file name.
         :rtype: tuple[Workbook, str]
         """
-        from backend import managers
+        from backend.excel import managers
         Manager = getattr(managers, f"Default{self.__class__.__name__}Manager")
         manager = Manager(parent=None, input_object=self.to_pydantic())
         workbook = manager.write()

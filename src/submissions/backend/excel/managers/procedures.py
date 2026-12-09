@@ -6,7 +6,7 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
-from backend.managers import DefaultManager
+from backend.excel.managers import DefaultManager
 from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 from backend.excel.parsers import procedure_parsers, DefaultParser

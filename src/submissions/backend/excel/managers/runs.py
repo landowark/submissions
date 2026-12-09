@@ -5,20 +5,19 @@ from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from openpyxl.workbook.workbook import Workbook
-from backend.managers import DefaultManager
+from backend.excel.managers import DefaultManager
 
 
 class DefaultRunManager(DefaultManager):
 
     def write(self, workbook: Workbook | None = None) -> Workbook:
-        from backend.managers import DefaultClientSubmissionManager, DefaultProcedureManager
+        from backend.excel.managers import DefaultClientSubmissionManager, DefaultProcedureManager
         logger.info(f"Initializing write")
         clientsubmission = self.pyd.sql_instance.clientsubmission
         # Question: what the hell is this even for?
         # Answer: It's to write all the client submission info apparently
         self.clientsubmission = DefaultClientSubmissionManager(parent=self.parent, 
-                                                               input_object=clientsubmission, 
-                                                               submissiontype=clientsubmission.submissiontype.name)
+                                                               input_object=clientsubmission)
         if not workbook:
             workbook = Workbook()
         self.clientsubmission.pyd.add_run_comments(run=self.pyd)

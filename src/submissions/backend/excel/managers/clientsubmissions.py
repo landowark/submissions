@@ -3,14 +3,13 @@ Module for manager of ClientSubmission object
 """
 from __future__ import annotations
 from logging import getLogger
-
 from openpyxl import load_workbook
 logger = getLogger(f"submissions.{__name__}")
 from typing import TYPE_CHECKING, Generator
 from pathlib import Path
 from openpyxl.workbook import Workbook
 from backend.validators import ClientSubmissionNamer
-from backend.managers import DefaultManager
+from backend.excel.managers import DefaultManager
 from backend.excel.parsers import clientsubmission_parser
 from backend.excel.writers import clientsubmission_writer 
 if TYPE_CHECKING:
@@ -20,7 +19,7 @@ if TYPE_CHECKING:
 
 class DefaultClientSubmissionManager(DefaultManager):
    
-    def __init__(self, parent, submissiontype: SubmissionType | str | None = None,
+    def __init__(self, parent, #submissiontype: SubmissionType | str | None = None,
                  input_object: Path | str | ClientSubmission | PydProcedure | None = None, **kwargs):
         from backend.db.models import SubmissionType, ClientSubmission
         from backend.validators.pydant import PydClientSubmission
@@ -38,12 +37,14 @@ class DefaultClientSubmissionManager(DefaultManager):
             case Workbook():
                 self.namer = ClientSubmissionNamer(filepath=input_object)
             case _ if isinstance(input_object, ClientSubmission):
-                self.namer = input_object
+                self.namer = input_object.to_pydantic()
             case _ if isinstance(input_object, PydClientSubmission):
                 self.namer = input_object
             case _:
                 logger.warning(f"Skipping submission type")
-        if submissiontype is None:
+        try:
+            submissiontype = input_object.submissiontype
+        except AttributeError:
             try:
                 submissiontype = self.namer.submissiontype
             except Exception as e:
@@ -94,7 +95,7 @@ class DefaultClientSubmissionManager(DefaultManager):
     @property
     def scraped_procedures(self) -> Generator[PydProcedure, None, None]:
         from backend.db.models import ProcedureType
-        from backend.managers.procedures import DefaultProcedureManager
+        from backend.excel.managers.procedures import DefaultProcedureManager
         for procedure in self.found_procedures:
             proceduretype = procedure.strip(" Quality")
             proceduretype = ProcedureType.query(name=proceduretype)
@@ -120,7 +121,7 @@ class DefaultClientSubmissionManager(DefaultManager):
                         yield sheet
                 
     def parse(self):
-        from backend.validators.pydant import PydSample, PydClientSubmissionSampleAssociation
+        from backend.validators.pydant import PydClientSubmissionSampleAssociation
         try:
             info_parser = getattr(clientsubmission_parser, f"{self.submissiontype.name}InfoParser")
         except AttributeError:

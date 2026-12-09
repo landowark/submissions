@@ -68,7 +68,7 @@ class SubmissionFormApi(object):
         return SubmissionType.query(name=api._choice) if api._choice else None
 
     def _load_import(self) -> tuple[str, str]:
-        from backend.managers import DefaultClientSubmissionManager
+        from backend.excel.managers import DefaultClientSubmissionManager
         from backend.validators import set_submissiontype_chooser
         from backend.validators.pydant import PydClientSubmission
         set_submissiontype_chooser(self.choose_submissiontype)
@@ -79,7 +79,7 @@ class SubmissionFormApi(object):
 
     def _load_edit(self) -> tuple[str, str]:
         from backend.db.models import ClientSubmission
-        from backend.managers import DefaultClientSubmissionManager
+        from backend.excel.managers import DefaultClientSubmissionManager
         submission = self._ctx.database.session().get(ClientSubmission, self._input_object)
         self._pyd = DefaultClientSubmissionManager(parent=None, input_object=submission).to_pydantic()
         self._disable = ['submitter_plate_id']

@@ -36,7 +36,7 @@ if TYPE_CHECKING:
         PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
     )
     from backend.validators import SourcedField
-    from backend.managers.results import DefaultResultsManager
+    from backend.excel.managers.results import DefaultResultsManager
 
 
 submissiontype_proceduretype = Table(
@@ -2353,7 +2353,7 @@ class Procedure(BaseClass):
         """
         resultstype = resultstype_name.replace(" ", "")
         logger.info(f"Add Results! {resultstype_name}")
-        from backend.managers import results
+        from backend.excel.managers import results
         from backend.validators.pydant import PydResults
         results_manager = getattr(results, f"{resultstype}Manager")
         # e.g. DiomniPCRManager
@@ -3352,7 +3352,7 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         :return: {self.resultstype.name}Manager
         :rtype: DefaultResultsManager
         """
-        from backend.managers import results
+        from backend.excel.managers import results
         name = self.resultstype.name
         return getattr(results, f"{name.replace(' ', '')}Manager")
 

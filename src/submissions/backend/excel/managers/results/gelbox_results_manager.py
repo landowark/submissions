@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image
 from backend.validators.pydant import PydProcedure, PydResults
-from backend.managers.results import DefaultImageManager
+from backend.excel.managers.results import DefaultImageManager
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from backend.db.models import ResultsType
