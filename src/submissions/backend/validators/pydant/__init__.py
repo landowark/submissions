@@ -15,7 +15,7 @@ from pydantic.fields import FieldInfo
 from datetime import date, datetime
 from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys
+from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys, handle_results
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass
@@ -340,7 +340,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         validate_assignment=True,
         json_schema_extra= {
             "key_value_order": [],
-            "excluded": ["excluded"],
+            "excluded": ["excluded", "sql_instance", "_sql_instance" "new"],
             "renderclass": "details"
         }
     )
@@ -618,7 +618,11 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             dict: This instance as a dictionary
         """
         fields = list(self.__class__.model_fields.keys()) + list(self.model_extra.keys())
-        output = {k: self.filter_field(k) for k in fields if k not in ["sql_instance", "new"]}
+        # try:
+        #     excluded = self.model_config['json_schema_extra']['excluded'] + getattr(self, 'info_exclude', [])
+        # except KeyError:
+        #     excluded = getattr(self, 'info_exclude', [])
+        output = {k: self.filter_field(k) for k in fields}
         
         if "misc_info" in output.keys():
             iterator = output['misc_info'] or {}
@@ -635,9 +639,17 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 output['name'] = self.sql_instance.name
             except AttributeError:
                 logger.error(f"Cannot set name for {self.__class__.__name__}")
-        output['excluded'] = self.class_config.excluded
+        # output['excluded'] = excluded
         
         return sort_dict_by_list(output, self.class_config.key_value_order)
+
+    @property
+    def info_dict(self):
+        try:
+            excluded = self.model_config['json_schema_extra']['excluded'] + getattr(self, 'info_exclude', [])
+        except KeyError:
+            excluded = getattr(self, 'info_exclude', [])
+        return {handle_keys(k): handle_results(v) for k, v in self.improved_dict.items() if k not in  excluded}
 
     @property
     def _sql_lookup_kwargs(self) -> dict:
@@ -993,23 +1005,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         if subclass is None:
             logger.error(f"Could not find association class for merged alias: {merged}")
         return subclass
-
-    # @property
-    # def html_form(self) -> str:
-    #     """
-    #     Renders instance data through a jinja2 template to an html str.
-
-    #     Returns:
-    #         str: Rendered HTML string.
-    #     """
-    #     if "association" in self.__class__.__name__.lower():
-    #         association = True
-    #     else:
-    #         association = False
-    #     template = jinja_env.get_template("managers/manager_form.html")
-    #     html = template.render(object=self.form_dictionary, association=association, class_name=self.__class__.__name__)
-    #     return html
-            
+        
     @classproperty
     def subclasses(cls) -> Generator[type[PydBaseClass], None, None]:
         def _walk(class_):
@@ -1091,58 +1087,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         except ValidationError as e:
             raise e
         
-    # @classproperty
-    # def details_template(cls) -> Template:
-    #     """
-    #     Get the details jinja template for the correct class
-
-    #     Args:
-    #         base_dict (dict): incoming dictionary of Submission fields
-
-    #     Returns:
-    #         Template: Template to be rendered
-    #     """
-    #     temp_name = f"{cls._sql_name.lower()}_details.html"
-    #     try:
-    #         template = jinja_env.get_template(temp_name)
-    #     except TemplateNotFound as e:
-    #         logger.exception(f"Template {temp_name} not found.")
-    #         try:
-    #             template = jinja_env.get_template(f"{cls.class_config.renderclass}_details.html")
-    #         except TemplateNotFound:
-    #             logger.exception(f"Failback template {cls.class_config.renderclass}_details.html")
-    #             template = jinja_env.get_template("details.html")
-    #     return template
-        
-    # def to_html(self, css_in: List[str| Path] | str = [], js_in: List[str | Path] | str = [],
-    #                         **kwargs) -> str:
-    #     details_name = self.details_template.name.lower().replace("_details.html", "")
-    #     details = {details_name: self.clean_details_for_render(self.improved_dict | kwargs)}
-    #     if isinstance(css_in, str | Path):
-    #         css_in = [css_in]
-    #     html_folder = Path(jinja_env.loader.__getattribute__("searchpath")[0])
-    #     css_in = ["styles", self._sql_name.lower()] + css_in
-    #     css_in = [html_folder.joinpath("css", f"{c}.css") for c in css_in]
-    #     if isinstance(js_in, str | Path):
-    #         js_in = [js_in]
-    #     js_in = ["bridge", "details", self._sql_name.lower()] + js_in
-    #     js_in = [html_folder.joinpath("js", f"{j}.js") for j in js_in]
-    #     css_out = []
-    #     for css in css_in:
-    #         if not css.exists():
-    #             logger.warning(f"CSS file {css} does not exist; skipping.")
-    #             continue
-    #         with open(css, "r") as f:
-    #             css_out.append(f.read())
-    #     js_out = []
-    #     for js in js_in:
-    #         if not js.exists():
-    #             logger.warning(f"JS file {js} does not exist; skipping.")
-    #             continue
-    #         with open(js, "r") as f:
-    #             js_out.append(f.read())
-    #     return self.details_template.render(css=css_out, js=js_out, **details)
-
     def to_html(self, *args, **kwargs):
         from webui import css
         page = h.html[
@@ -1329,9 +1273,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         return output
 
     
-
-
-
 class PydAbstract(PydBaseClass):
 
     @classmethod

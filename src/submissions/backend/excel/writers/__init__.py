@@ -11,7 +11,7 @@ from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from pandas import DataFrame
 from openpyxl.utils.dataframe import dataframe_to_rows
-from tools import flatten_list, sort_dict_by_list, handle_keys, handle_results
+from tools import sort_dict_by_list, handle_keys, handle_results
 
 
 class DefaultWriter(object):
@@ -234,8 +234,7 @@ class NewDefaultTABLEWriter(DefaultWriter):
         return start_row + len(self.pydant_obj) + 2
         
     def write_to_workbook(self, workbook: Workbook, sheet: str | None = None,
-                            start_row: int = 1, 
-                            records: List[dict] | None = None, *args, **kwargs) -> Workbook:
+                            start_row: int = 1, *args, **kwargs) -> Workbook:
         """
         Write to a named sheet of a provided workbook. Will create new sheet if named one doesn't exist.
 
@@ -251,7 +250,7 @@ class NewDefaultTABLEWriter(DefaultWriter):
         :rtype: Workbook
         """
         workbook = super().write_to_workbook(workbook=workbook, sheet=sheet, start_row=start_row, *args, **kwargs)
-        rows = dataframe_to_rows(df, index=False, header=True)
+        rows = dataframe_to_rows(self.df, index=False, header=True)
         for r_idx, row in enumerate(rows, self.start_row):
             for c_idx, value in enumerate(row, 1):
                 value = handle_results(value, html=False)

@@ -23,7 +23,7 @@ class DefaultClientSubmissionManager(DefaultManager):
     def __init__(self, parent, submissiontype: SubmissionType | str | None = None,
                  input_object: Path | str | ClientSubmission | PydProcedure | None = None, **kwargs):
         from backend.db.models import SubmissionType, ClientSubmission
-        from backend.validators.pydant import PydProcedure
+        from backend.validators.pydant import PydClientSubmission
         # NOTE: So the submissiontype schtick is mostly for a future incident in which I have to scrape 
         # specialized excel sheets.
         f = None
@@ -39,7 +39,7 @@ class DefaultClientSubmissionManager(DefaultManager):
                 self.namer = ClientSubmissionNamer(filepath=input_object)
             case _ if isinstance(input_object, ClientSubmission):
                 self.namer = input_object
-            case _ if isinstance(input_object, PydProcedure):
+            case _ if isinstance(input_object, PydClientSubmission):
                 self.namer = input_object
             case _:
                 logger.warning(f"Skipping submission type")

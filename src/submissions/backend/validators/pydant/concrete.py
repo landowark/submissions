@@ -1335,7 +1335,7 @@ class PydClientSubmission(PydConcrete):
 
     @property
     def improved_dict(self) -> dict:
-        output = super().improved_dict
+        output = {k: v for k, v in super().improved_dict.items()}
         output['run'] = [item.to_pydantic().improved_dict for item in self.sql_instance.run]
         try:
             output['contact_email'] = output['contact']['email']
@@ -1403,14 +1403,14 @@ class PydClientSubmission(PydConcrete):
         return df
 
     def _body_html(self, is_child: bool = False):
-        dict_ = self.improved_dict
+        dict_ = self.info_dict
         if is_child:
             element = h.div
         else:
             element = h.body
         body = element[
-            h.h2[h.u[f"Submission Details for { dict_['name'] }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items() if key not in dict_['excluded'])],
+            h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in dict_.items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1599,7 +1599,7 @@ class PydRun(PydConcrete):
             element = h.div
         else:
             element = h.body
-        if dict_['permission'] and not dict_['signed_by']:
+        if self.model_extra.get("permission", False) and not self.model_extra.get('approved', False):
             hidden = False
         else:
             hidden = True
