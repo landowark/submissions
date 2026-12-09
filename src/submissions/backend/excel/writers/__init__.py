@@ -9,6 +9,7 @@ from typing import List
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.cell import MergedCell
 from pandas import DataFrame
 from openpyxl.utils.dataframe import dataframe_to_rows
 from tools import sort_dict_by_list, handle_keys, handle_results
@@ -146,6 +147,22 @@ class DefaultWriter(object):
             worksheet.column_dimensions[column].width = set_col_width
         return worksheet
 
+    @staticmethod
+    def format_worksheet_row(worksheet: Worksheet, row: int, font: dict | None = None, fill: dict | None = None,
+                                align: dict | None = None) -> Worksheet:
+        """
+        Styles one row: by default the table header look (white bold text, blue fill, centred).
+        Check openpyxl.styles.Font / PatternFill / Alignment for the allowed keys.
+        """
+        font_ = Font(**(font or dict(color="ffffffff", bold=True)))
+        fill_ = PatternFill(**(fill or dict(start_color='376589', end_color='376589', fill_type="solid")))
+        align_ = Alignment(**(align or dict(horizontal="center")))
+        for cell in worksheet[row]:
+            cell.font = font_
+            cell.fill = fill_
+            cell.alignment = align_
+        return worksheet
+
 
 class DefaultKEYVALUEWriter(DefaultWriter):
     """
@@ -214,101 +231,6 @@ class DefaultKEYVALUEWriter(DefaultWriter):
         :type worksheet: Worksheet
         """
         worksheet = self.columns_best_fit(worksheet=worksheet)
-        return worksheet
-
-
-class NewDefaultTABLEWriter(DefaultWriter):
-
-    def __init__(self, df: DataFrame):
-        self.df = df
-
-    def delineate_end_row(self, start_row: int = 1) -> int:
-        """
-        Calculates the ending row of a contiguous series of rows.
-
-        :param start_row: The row to start looking at. Defaults to 1
-        :type start_row: int
-        :returns: start_row + len(self.pydant_obj) + 2
-        :rtype: int 
-        """
-        return start_row + len(self.pydant_obj) + 2
-        
-    def write_to_workbook(self, workbook: Workbook, sheet: str | None = None,
-                            start_row: int = 1, *args, **kwargs) -> Workbook:
-        """
-        Write to a named sheet of a provided workbook. Will create new sheet if named one doesn't exist.
-
-        :param workbook: The workbook object to be written to.
-        :type workbook: Workbook
-        :param sheet: The name of the sheet to which to write. Defaults to None. If None will attempt to get from cvar Writer.sheet
-        :type type: str | None
-        :param start_row: Row in which to start writing. Defaults to None. 
-        :type start row: int | None
-        :param records: List of objects to write to rows. One record per row.
-        :type records: List[dict]
-        :returns: Workbook with values written.
-        :rtype: Workbook
-        """
-        workbook = super().write_to_workbook(workbook=workbook, sheet=sheet, start_row=start_row, *args, **kwargs)
-        rows = dataframe_to_rows(self.df, index=False, header=True)
-        for r_idx, row in enumerate(rows, self.start_row):
-            for c_idx, value in enumerate(row, 1):
-                value = handle_results(value, html=False)
-                if value is None:
-                    continue
-                self.worksheet.cell(row=r_idx, column=c_idx, value=value)
-        self.worksheet = self.postwrite(self.worksheet)
-        return workbook
-
-    def postwrite(self, worksheet: Worksheet) -> Worksheet:
-        """
-        Steps taken to properly format a worksheet after it contains values.
-
-        :param worksheet: The worksheet which to format.
-        :type worksheet: Worksheet
-        :returns: Formatted worksheet.
-        :rtype: Worksheet
-        """
-        worksheet = self.columns_best_fit(worksheet=worksheet)
-        worksheet = self.format_worksheet_row(worksheet=worksheet, row=self.start_row)
-        return worksheet
-
-    @staticmethod
-    def format_worksheet_row(worksheet: Worksheet, 
-                            row: int,
-                            font: dict | None = None,
-                            fill: dict | None = None,
-                            align: dict | None = None
-                            ) -> Worksheet:
-        """
-        Post-write step to format header row in Excel.
-
-        :param worksheet: The worksheet with the row to be formatted.
-        :type worksheet: Worksheet
-        :param row: The index of the row to be formatted.
-        :type row: int
-        :param font: Dictionary of cell font values. Check openpyxl.styles.Font for allowed keys/values. Defaults to None, fallback values in code.
-        :type font: dict
-        :param fill: Dictionary of cell fill values. Check openpyxl.styles.PatternFill for allowed keys/values. Defaults to None, fallback values in code.
-        :type font: dict
-        :param align: Dictionary of cell alignment values. Check openpyxl.styles.Alignment for allowed keys/values. Defaults to None, fallback values in code.
-        :type align: dict
-        :returns: Worksheet with properly formatted row.
-        :rtype: Worksheet
-        """
-        if not font:
-            font = dict(color="ffffffff", bold=True)
-        if not fill:
-            fill = dict(start_color='376589', end_color='376589', fill_type="solid")
-        if not align:
-            align = dict(horizontal="center")
-        font_ = Font(**font)
-        fill_ = PatternFill(**fill)
-        align_ = Alignment(**align)
-        for cell in worksheet[row]:
-            cell.font = font_
-            cell.fill = fill_
-            cell.alignment = align_
         return worksheet
 
 
@@ -546,10 +468,112 @@ class DefaultTABLEWriter(DefaultWriter):
         return worksheet
 
 
+class DefaultInfoWriter(DefaultWriter):
+    """
+    Writes a dict as Key | Value rows, e.g. PydProcedure.export_info. Keys get display names (handle_keys), values
+    plain text (handle_results with html=False). Replaces DefaultKEYVALUEWriter: the dict is built by the model.
+    """
+
+    def __init__(self, data: dict, sheet: str, title: str | None = None):
+        """
+        :param data: The rows, in order: {field name: value}.
+        :param sheet: The worksheet to write to (created if missing).
+        :param title: Optional banner row above the rows, e.g. "Submitter Info" (was ClientSubmissionInfoWriter.prewrite).
+        """
+        self.data = dict(data or {})
+        self.write_sheet = sheet
+        self.title = title
+
+    def prewrite(self, worksheet: Worksheet, start_row: int = 1, **kwargs) -> Worksheet:
+        if self.title:
+            banner = PatternFill(start_color='376589', end_color='376589', fill_type="solid")
+            worksheet.cell(row=start_row, column=1, value=self.title)
+            worksheet.cell(row=start_row, column=1).alignment = Alignment(horizontal="center")
+            worksheet.cell(row=start_row, column=1).font = Font(bold=True, color="FFFFFF")
+            worksheet.cell(row=start_row, column=1).fill = banner
+            worksheet.cell(row=start_row, column=2).fill = banner
+        return worksheet
+
+    def delineate_end_row(self, start_row: int = 1) -> int:
+        """
+        The row after the last one written. NOTE: DefaultWriter.write_to_workbook passes the row it started at, which
+        is the banner's row when there's a title, so the rows start one further down.
+        """
+        return start_row + len(self.data) + (1 if self.title else 0)
+    
+    def write_to_workbook(self, workbook: Workbook, start_row: int | None = None, *args, **kwargs) -> Workbook:
+        """
+        Writes the rows to self.write_sheet, from start_row (or the first blank row after it).
+
+        :returns: The workbook. self.start_row / self.end_row are the first row written and the row after the last.
+        """
+        workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
+        for ii, (key, value) in enumerate(self.data.items(), start=self.start_row):
+            self.worksheet.cell(column=1, row=ii, value=handle_keys(key))
+            value = handle_results(value, html=False)
+            if value is None:
+                continue
+            self.worksheet.cell(column=2, row=ii, value=value)
+        self.worksheet = self.columns_best_fit(worksheet=self.worksheet)
+        return workbook
+
+class DefaultTableWriter(DefaultWriter):
+    """
+    Writes a DataFrame as a table (styled header row, then one row per record), e.g. PydProcedure.reagentlot_table.
+    Values are written as plain text (handle_results with html=False). Replaces DefaultTABLEWriter and
+    NewDefaultTABLEWriter: the columns, their order, padding and linked fields are all decided by the model.
+    """
+
+    def __init__(self, df: DataFrame, sheet: str, blank_zeros: bool = False):
+        """
+        :param df: The table; its column names are written as the header row.
+        :param sheet: The worksheet to write to (created if missing).
+        :param blank_zeros: Blank out 0 / "None" cells and centre the table (was ClientSubmissionSampleWriter.postwrite).
+        """
+        self.df = df
+        self.write_sheet = sheet
+        self.blank_zeros = blank_zeros
+
+    def delineate_end_row(self, start_row: int = 1) -> int:
+        """
+        Header row + one row per record, and a blank row after.
+        """
+        return start_row + len(self.df) + 2
+
+    def write_to_workbook(self, workbook: Workbook, start_row: int | None = None, *args, **kwargs) -> Workbook:
+        """
+        Writes the table to self.write_sheet, from start_row (or the first blank row after it).
+
+        :returns: The workbook. self.start_row is the header row; self.end_row the row to start the next block at.
+        """
+        workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
+        for r_idx, row in enumerate(dataframe_to_rows(self.df, index=False, header=True), self.start_row):
+            for c_idx, value in enumerate(row, 1):
+                value = handle_results(value, html=False)
+                if value is None:
+                    continue
+                self.worksheet.cell(row=r_idx, column=c_idx, value=value)
+        self.worksheet = self.postwrite(self.worksheet)
+        return workbook
+
+    def postwrite(self, worksheet: Worksheet) -> Worksheet:
+        worksheet = self.columns_best_fit(worksheet=worksheet)
+        worksheet = self.format_worksheet_row(worksheet=worksheet, row=self.start_row)
+        if self.blank_zeros:
+            for row in worksheet.iter_rows(min_row=self.start_row, max_row=self.end_row):
+                for cell in row:
+                    if isinstance(cell, MergedCell):
+                        continue
+                    if cell.value in [0, "0", "None"]:
+                        cell.value = ""
+                    cell.alignment = Alignment(horizontal="center")
+        return worksheet
+
+
 from .procedure_writers import *
 from .results_writers import *
 from .clientsubmission_writer import *
 
 __all__ = ["DefaultKEYVALUEWriter", "DefaultTABLEWriter", "ProcedureInfoWriter", "ProcedureReagentWriter", "ProcedureEquipmentWriter", 
            "ProcedureSampleWriter", "DefaultResultsInfoWriter", "DefaultResultsSampleWriter", "DiomniPCRInfoWriter", "DiomniPCRSampleWriter", 
-           "QubitInfoWriter", "QubitSampleWriter", "ClientSubmissionInfoWriter", "ClientSubmissionSampleWriter"]
+           "QubitInfoWriter", "QubitSampleWriter", "ClientSubmissionInfoWriter", "ClientSubmissionSampleWriter", "DefaultInfoWriter", "DefaultTableWriter"]

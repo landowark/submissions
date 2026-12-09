@@ -662,6 +662,30 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         output = {key: value for key, value in self.improved_dict.items() if key not in excluded}
         return dict(sort_dict_by_list(output, stored('info_order')))
 
+    @staticmethod
+    def comment_text(comments) -> str:
+        """
+        Comments as plain lines, "user (time): text", for the export (the details page lays them out itself).
+        """
+        if isinstance(comments, SourcedField):
+            comments = comments.value
+        lines = []
+        for comment in comments or []:
+            if isinstance(comment, dict):
+                time = comment.get("time")
+                if isinstance(time, str):
+                    # NOTE: Stored as an ISO string with microseconds; parsed so it's shown to the minute.
+                    try:
+                        time = datetime.fromisoformat(time)
+                    except ValueError:
+                        pass
+                # NOTE: Not handle_results: with html=False it drops the time of day.
+                time = time.strftime("%Y-%m-%d %H:%M") if isinstance(time, datetime) else str(time or "")
+                lines.append(f"{comment.get('user', '')} ({time}): {comment.get('text', '')}")
+            else:
+                lines.append(str(comment))
+        return "\n".join(lines)
+
     @property
     def _sql_lookup_kwargs(self) -> dict:
         """
@@ -1320,27 +1344,6 @@ class PydConcrete(PydBaseClass):
                 continue
             if len(class_.described_fields) > 0:
                 yield class_
-
-    export_link: ClassVar[tuple[str,str] | None] = None
-
-    @staticmethod
-    def format_dataframe(df):
-        df.replace("", npnan, inplace=True)
-        # Serialize list-valued columns so relationship fields like tipslot are preserved
-        for column in df.columns:
-            if df[column].apply(lambda value: isinstance(value, list)).any():
-                df[column] = df[column].apply(
-                    lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
-                )
-        # Identify columns where ALL values are zero
-        is_all_zero = (df == 0).all()
-        # Drop columns where the data is empty
-        df = df.loc[:, ~is_all_zero]
-        df.dropna(axis=1, how='all', inplace=True)
-        df.fillna("", inplace=True)
-        df.columns = df.columns.str.replace("_", " ")
-        df = df.rename(columns=handle_keys)
-        return df
 
     # NOTE: For association rows: (field, SQL class name) of the object the row links to, e.g. ("reagentlot",
     #  "ReagentLot"). export_record adds that object's own fields (model fields and misc_info) that the row doesn't

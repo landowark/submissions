@@ -972,6 +972,16 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return self.sql_instance.equipment_order
 
     @property
+    def info_dict(self) -> dict:
+        """
+        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+        fields, but the export has always listed it last).
+        """
+        output = super().info_dict
+        output['comment'] = self.comment_text(self.comment)
+        return output
+
+    @property
     def reagentlot_table(self) -> DataFrame:
         return self._table(self.reagentlot, exclude=self.reagent_exclude, order=self.reagent_order)
 
@@ -1442,14 +1452,53 @@ class PydClientSubmission(PydConcrete):
         return self.sql_instance.sample_order
 
     @property
+    def info_dict(self) -> dict:
+        """
+        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+        fields, but the export has always listed it last).
+        """
+        output = super().info_dict
+        output['comment'] = self.comment_text(self.comment)
+        return output
+
+    @property
     def sample_table(self) -> DataFrame:
         samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
-        records = [{key: value for key, value in sample.improved_dict.items() if key not in sample.model_config['json_schema_extra']['excluded']} for sample in samples]
-        df = DataFrame.from_records(records)[[key for key in samples[0].model_config['json_schema_extra']['key_value_order']]]
-        df.columns = df.columns.str.replace("_", " ")
-        df = df.rename(columns=str.title).reset_index(drop=True)
-        return df
+        return self._table(samples, exclude=self.sample_exclude, order=self.sample_order)
+   
+    @property
+    def export_info(self) -> dict:
+        """
+        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+        fields, but the export has always listed it last).
+        """
+        output = self.info_dict
+        output['comment'] = self.comment_text(self.comment)
+        return output
 
+    @property
+    def padded_sample_table(self) -> DataFrame:
+        """
+        One row per rank from 1 to max_sample_rank, empty ones blank: the export's sample table.
+        """
+        return self._table(self.padded_samples, exclude=self.sample_exclude, order=self.sample_order)
+
+    @property
+    def padded_samples(self) -> List[PydClientSubmissionSampleAssociation]:
+        """
+        The submission's sample associations by rank, with blank ones for the empty ranks (submissions can leave rows
+        empty so they line up with the plate map). Port of ClientSubmissionSampleWriter.pad_submission_samples_to_length.
+        """
+        output_samples = []
+        stored = self.sql_instance.clientsubmissionsampleassociation
+        for iii in range(1, self.max_sample_rank + 1):
+            try:
+                sample = next(item.to_pydantic() for item in stored if item.submission_rank == iii)
+            except StopIteration:
+                sample = PydClientSubmissionSampleAssociation(sample="", clientsubmission=self.name, submission_rank=iii)
+            output_samples.append(sample)
+        return sorted(output_samples, key=lambda x: x.submission_rank)
+   
     def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
         if is_child:
