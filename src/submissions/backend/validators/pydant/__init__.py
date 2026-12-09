@@ -15,7 +15,7 @@ from pydantic.fields import FieldInfo
 from datetime import date, datetime
 from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list
+from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass
@@ -24,6 +24,8 @@ from sqlalchemy.orm import DeclarativeMeta
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.orm.collections import InstrumentedList
 from sqlalchemy.ext.associationproxy import _AssociationList
+from numpy import nan as npnan
+
 import htpy as h
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 
@@ -312,6 +314,7 @@ def _get_relationship_marker(field_info: FieldInfo) -> RelationshipField | None:
             logger.warning("RelationshipField used as a bare class; treating as RelationshipField(). Add the parentheses.")
             return RelationshipField()
     return None
+
 
 def _get_order_marker(field_info: FieldInfo) -> OrderInputField | None:
     """
@@ -1325,7 +1328,9 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                     return None
         return output
 
-        
+    
+
+
 
 class PydAbstract(PydBaseClass):
 
@@ -1363,7 +1368,25 @@ class PydConcrete(PydBaseClass):
                 continue
             if len(class_.described_fields) > 0:
                 yield class_
-        
+
+    @staticmethod
+    def format_dataframe(df):
+        df.replace("", npnan, inplace=True)
+        # Serialize list-valued columns so relationship fields like tipslot are preserved
+        for column in df.columns:
+            if df[column].apply(lambda value: isinstance(value, list)).any():
+                df[column] = df[column].apply(
+                    lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
+                )
+        # Identify columns where ALL values are zero
+        is_all_zero = (df == 0).all()
+        # Drop columns where the data is empty
+        df = df.loc[:, ~is_all_zero]
+        df.dropna(axis=1, how='all', inplace=True)
+        df.fillna("", inplace=True)
+        df.columns = df.columns.str.replace("_", " ")
+        df = df.rename(columns=handle_keys)
+        return df
 
 from .abstract import *
 from .concrete import *

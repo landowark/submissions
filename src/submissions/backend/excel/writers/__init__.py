@@ -217,6 +217,102 @@ class DefaultKEYVALUEWriter(DefaultWriter):
         return worksheet
 
 
+class NewDefaultTABLEWriter(DefaultWriter):
+
+    def __init__(self, df: DataFrame):
+        self.df = df
+
+    def delineate_end_row(self, start_row: int = 1) -> int:
+        """
+        Calculates the ending row of a contiguous series of rows.
+
+        :param start_row: The row to start looking at. Defaults to 1
+        :type start_row: int
+        :returns: start_row + len(self.pydant_obj) + 2
+        :rtype: int 
+        """
+        return start_row + len(self.pydant_obj) + 2
+        
+    def write_to_workbook(self, workbook: Workbook, sheet: str | None = None,
+                            start_row: int = 1, 
+                            records: List[dict] | None = None, *args, **kwargs) -> Workbook:
+        """
+        Write to a named sheet of a provided workbook. Will create new sheet if named one doesn't exist.
+
+        :param workbook: The workbook object to be written to.
+        :type workbook: Workbook
+        :param sheet: The name of the sheet to which to write. Defaults to None. If None will attempt to get from cvar Writer.sheet
+        :type type: str | None
+        :param start_row: Row in which to start writing. Defaults to None. 
+        :type start row: int | None
+        :param records: List of objects to write to rows. One record per row.
+        :type records: List[dict]
+        :returns: Workbook with values written.
+        :rtype: Workbook
+        """
+        workbook = super().write_to_workbook(workbook=workbook, sheet=sheet, start_row=start_row, *args, **kwargs)
+        rows = dataframe_to_rows(df, index=False, header=True)
+        for r_idx, row in enumerate(rows, self.start_row):
+            for c_idx, value in enumerate(row, 1):
+                value = handle_results(value, html=False)
+                if value is None:
+                    continue
+                self.worksheet.cell(row=r_idx, column=c_idx, value=value)
+        self.worksheet = self.postwrite(self.worksheet)
+        return workbook
+
+    def postwrite(self, worksheet: Worksheet) -> Worksheet:
+        """
+        Steps taken to properly format a worksheet after it contains values.
+
+        :param worksheet: The worksheet which to format.
+        :type worksheet: Worksheet
+        :returns: Formatted worksheet.
+        :rtype: Worksheet
+        """
+        worksheet = self.columns_best_fit(worksheet=worksheet)
+        worksheet = self.format_worksheet_row(worksheet=worksheet, row=self.start_row)
+        return worksheet
+
+    @staticmethod
+    def format_worksheet_row(worksheet: Worksheet, 
+                            row: int,
+                            font: dict | None = None,
+                            fill: dict | None = None,
+                            align: dict | None = None
+                            ) -> Worksheet:
+        """
+        Post-write step to format header row in Excel.
+
+        :param worksheet: The worksheet with the row to be formatted.
+        :type worksheet: Worksheet
+        :param row: The index of the row to be formatted.
+        :type row: int
+        :param font: Dictionary of cell font values. Check openpyxl.styles.Font for allowed keys/values. Defaults to None, fallback values in code.
+        :type font: dict
+        :param fill: Dictionary of cell fill values. Check openpyxl.styles.PatternFill for allowed keys/values. Defaults to None, fallback values in code.
+        :type font: dict
+        :param align: Dictionary of cell alignment values. Check openpyxl.styles.Alignment for allowed keys/values. Defaults to None, fallback values in code.
+        :type align: dict
+        :returns: Worksheet with properly formatted row.
+        :rtype: Worksheet
+        """
+        if not font:
+            font = dict(color="ffffffff", bold=True)
+        if not fill:
+            fill = dict(start_color='376589', end_color='376589', fill_type="solid")
+        if not align:
+            align = dict(horizontal="center")
+        font_ = Font(**font)
+        fill_ = PatternFill(**fill)
+        align_ = Alignment(**align)
+        for cell in worksheet[row]:
+            cell.font = font_
+            cell.fill = fill_
+            cell.alignment = align_
+        return worksheet
+
+
 class DefaultTABLEWriter(DefaultWriter):
     """
     Default object to handle writing of pydantic objects as to rows of Excel files. One object per row.

@@ -974,17 +974,20 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     @property
     def reagentlot_table(self) -> DataFrame:
         records = [{key: value for key, value in reagentlot.improved_dict.items() if key not in self.reagent_exclude} for reagentlot in self.reagentlot]
-        return DataFrame.from_records(records)[[key for key in self.reagent_order if key in records[0]]]
+        df = DataFrame.from_records(records)[[key for key in self.reagent_order if key in records[0]]]
+        return self.format_dataframe(df)
 
     @property
     def equipment_table(self) -> DataFrame:
         records = [{key: value for key, value in equipment.improved_dict.items() if key not in self.equipment_exclude} for equipment in self.equipment]
-        return DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
+        df = DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
+        return self.format_dataframe(df)
 
     @property
     def sample_table(self) -> DataFrame:
         records = [{key: value for key, value in sample.improved_dict.items() if key not in self.sample_exclude} for sample in self.sample]
-        return DataFrame.from_records(records)[[key for key in self.sample_order if key in records[0]]]
+        df = DataFrame.from_records(records)[[key for key in self.sample_order if key in records[0]]]
+        return self.format_dataframe(df)
 
     def _body_html(self, is_child: bool = False):
         """
@@ -1394,7 +1397,10 @@ class PydClientSubmission(PydConcrete):
     def sample_table(self) -> DataFrame:
         samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
         records = [{key: value for key, value in sample.improved_dict.items() if key not in sample.model_config['json_schema_extra']['excluded']} for sample in samples]
-        return DataFrame.from_records(records)
+        df = DataFrame.from_records(records)[[key for key in samples[0].model_config['json_schema_extra']['key_value_order']]]
+        df.columns = df.columns.str.replace("_", " ")
+        df = df.rename(columns=str.title).reset_index(drop=True)
+        return df
 
     def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
