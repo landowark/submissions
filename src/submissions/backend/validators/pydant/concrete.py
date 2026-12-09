@@ -972,12 +972,12 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return self.sql_instance.equipment_order
 
     @property
-    def info_dict(self) -> dict:
+    def export_info(self) -> dict:
         """
         The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
         fields, but the export has always listed it last).
         """
-        output = super().info_dict
+        output = self.info_dict
         output['comment'] = self.comment_text(self.comment)
         return output
 

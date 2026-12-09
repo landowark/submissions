@@ -6,17 +6,13 @@ from logging import getLogger
 from typing import List
 
 logger = getLogger(f"submissions.{__name__}")
-from copy import deepcopy
 from pathlib import Path
 from backend.validators import pydant
 from backend.db.models import BaseClass
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
-from openpyxl.utils.dataframe import dataframe_to_rows
-from pandas import DataFrame
 from PIL.ImageFile import ImageFile
 from csv import reader as csvreader
-from tools import handle_keys, handle_results
 
 
 class DefaultManager(object):
@@ -136,98 +132,7 @@ class DefaultManager(object):
         else:
             return worksheet.max_row + 2
 
-    def write_dataframe_to_worksheet(self, df: DataFrame, worksheet: Worksheet, start_row: int = 1, *args, **kwargs) -> Worksheet:
-        """
-        Write to a named sheet of a provided workbook. Will create new sheet if named one doesn't exist.
-
-        :param workbook: The workbook object to be written to.
-        :type workbook: Workbook
-        :param sheet: The name of the sheet to which to write. Defaults to None. If None will attempt to get from cvar Writer.sheet
-        :type type: str | None
-        :param start_row: Row in which to start writing. Defaults to None. 
-        :type start row: int | None
-        :param records: List of objects to write to rows. One record per row.
-        :type records: List[dict]
-        :returns: Workbook with values written.
-        :rtype: Workbook
-        """
-        rows = dataframe_to_rows(df, index=False, header=True)
-        for r_idx, row in enumerate(rows, start_row):
-            for c_idx, value in enumerate(row, 1):
-                value = handle_results(value, html=False)
-                if value is None:
-                    continue
-                worksheet.cell(row=r_idx, column=c_idx, value=value)
-        worksheet = self.postwrite(worksheet)
-        return worksheet
-
-    def write_dictionary_to_worksheet(self, dc: dict, worksheet: Worksheet, start_row: int = 1, *args, **kwargs) -> Worksheet:
-        """
-        Write to a named sheet of a provided workbook. Will create new sheet if named one doesn't exist.
-
-        :param workbook: The workbook object to be written to.
-        :type workbook: Workbook
-        :param sheet: The name of the sheet to which to write. Defaults to None. If None will attempt to get from cvar Writer.sheet
-        :type type: str | None
-        :param start_row: Row in which to start writing. Defaults to None. 
-        :type start row: int | None
-        :returns: Workbook with values written.
-        :rtype: Workbook
-        """
-        for ii, (k, v) in enumerate(dc.items(), start=start_row):
-            worksheet.cell(column=1, row=ii, value=handle_keys(k))
-            value = handle_results(v, html=False)
-            if value is None:
-                continue
-            worksheet.cell(column=2, row=ii, value=value)
-        worksheet = self.postwrite(worksheet)
-        return worksheet
-
-    def prewrite(self, worksheet: Worksheet, **kwargs) -> Worksheet:
-        """
-        Steps taken to make a worksheet ready to receive values.
-
-        To be defined in child classes.
-
-        :param worksheet: The worksheet which to prepare.
-        :type worksheet: Worksheet
-        :returns: In this case, the same worksheet.
-        """
-        return worksheet
-
-    def postwrite(self, worksheet: Worksheet, ** kwargs) -> Worksheet:
-        """
-        Steps taken to make a worksheet ready to receive values.
-
-        To be defined in child classes.
-
-        :param worksheet: The worksheet which to prepare.
-        :type worksheet: Worksheet
-        :returns: In this case, the same worksheet.
-        """
-        return worksheet
-
-    @classmethod
-    def columns_best_fit(cls, worksheet: Worksheet) -> Worksheet:
-        """
-        Make all columns' widths best fit.
-
-        :param worksheet: The worksheet on which to change column widths.
-        :type worksheet: 
-        """
-        for col in worksheet.columns:
-            setlen = 0
-            try:
-                column = col[0].column_letter  # Get the column name
-            except AttributeError:
-                continue
-            for cell in col:
-                if len(str(cell.value)) > setlen:
-                    setlen = len(str(cell.value))
-            set_col_width = setlen + 5
-            # Note: Setting the column width
-            worksheet.column_dimensions[column].width = set_col_width
-        return worksheet
+    
 
 
 from .clientsubmissions import *

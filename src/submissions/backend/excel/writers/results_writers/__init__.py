@@ -82,6 +82,7 @@ class DefaultResultsSampleWriter(DefaultTABLEWriter):
         :rtype: Workbook
         """
         records = [getattr(item, 'improved_dict', {}) for item in self.pydant_obj]
+        
         workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row, records=records)
         return workbook
 

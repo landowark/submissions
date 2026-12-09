@@ -11,7 +11,7 @@ from openpyxl.workbook import Workbook
 from backend.validators import ClientSubmissionNamer
 from backend.excel.managers import DefaultManager
 from backend.excel.parsers import clientsubmission_parser
-from backend.excel.writers import clientsubmission_writer 
+from backend.excel.writers import clientsubmission_writer, DefaultInfoWriter, DefaultTableWriter
 if TYPE_CHECKING:
     from backend.db.models import SubmissionType, ClientSubmission
     from backend.validators.pydant import PydProcedure, PydProcedure, PydRun
@@ -158,14 +158,11 @@ class DefaultClientSubmissionManager(DefaultManager):
         return self.clientsubmission
     
     def write(self, workbook: Workbook) -> Workbook:
-        self.info_writer = clientsubmission_writer.ClientSubmissionInfoWriter(
-                pydant_obj=self.pyd, exclude=self.info_exclude, order=self.info_order
-            )
+        sheet = self.pyd.class_config.write_sheet
+        self.info_writer = DefaultInfoWriter(self.pyd.info_dict, sheet=sheet, title="Submitter Info")
         workbook = self.info_writer.write_to_workbook(workbook)
-        self.sample_writer = clientsubmission_writer.ClientSubmissionSampleWriter(
-                pydant_obj=self.pyd, exclude=self.sample_exclude, order=self.sample_order
-            )
-        workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.info_writer.worksheet.max_row + 1)
+        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table, sheet=sheet, blank_zeros=True)
+        workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
         return workbook
 
 __all__ = ["DefaultClientSubmissionManager"]

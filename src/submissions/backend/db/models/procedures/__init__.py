@@ -2142,7 +2142,7 @@ class Procedure(BaseClass):
         :return: The results as a dictionary
         :rtype: Dict[str, dict]
         """
-        resultstypes = list(set([result.resultstype.name for result in self._results]))
+        resultstypes = list(dict.fromkeys([result.resultstype.name for result in self._results]))
         grouped_results: dict[str, Any] = {
             rt: [result.to_pydantic() for result in self._results
                  if (not result.is_sample) and (result.assoc_id is None) and (result.resultstype.name == rt)]

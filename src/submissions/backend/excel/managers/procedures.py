@@ -10,7 +10,7 @@ from backend.excel.managers import DefaultManager
 from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 from backend.excel.parsers import procedure_parsers, DefaultParser
-from backend.excel.writers import procedure_writers, results_writers
+from backend.excel.writers import procedure_writers, results_writers, DefaultTableWriter, DefaultInfoWriter
 if TYPE_CHECKING:
     from backend.db.models import ProcedureType
     from backend.validators.pydant import PydProcedureType
@@ -27,13 +27,13 @@ class DefaultProcedureManager(DefaultManager):
         "sample":    procedure_parsers.ProcedureSampleParser,
     }
 
-    _DEFAULT_WRITERS = {
-        "info":      procedure_writers.ProcedureInfoWriter,
-        "reagent":   procedure_writers.ProcedureReagentWriter,
-        "equipment": procedure_writers.ProcedureEquipmentWriter,
-        "sample":    procedure_writers.ProcedureSampleWriter,
-        "results":   results_writers.DefaultResultsInfoWriter
-    }
+    # _DEFAULT_WRITERS = {
+    #     "info":      procedure_writers.ProcedureInfoWriter,
+    #     "reagent":   procedure_writers.ProcedureReagentWriter,
+    #     "equipment": procedure_writers.ProcedureEquipmentWriter,
+    #     "sample":    procedure_writers.ProcedureSampleWriter,
+    #     "results":   results_writers.DefaultResultsInfoWriter
+    # }
 
     def __init__(self, parent, input_object: Path | str | PydBaseClass | BaseClass | Workbook | Worksheet | None = None,
                  proceduretype: str | ProcedureType | PydProcedureType | None = None, **kwargs):
@@ -131,8 +131,8 @@ class DefaultProcedureManager(DefaultManager):
             match operation:
                 case "parse":
                     cls = self._DEFAULT_PARSERS[role]
-                case "write":
-                    cls = self._DEFAULT_WRITERS[role]
+                # case "write":
+                #     cls = self._DEFAULT_WRITERS[role]
                 case _:
                     cls = DefaultParser
         return cls
@@ -150,13 +150,14 @@ class DefaultProcedureManager(DefaultManager):
 
     def write(self, workbook: Workbook) -> Workbook:
         from backend.db import Results
-        self.info_writer = self._resolve_operator("write", "info")(pydant_obj=self.pyd, exclude=self.info_exclude, order=self.info_order)
+        sheet = f"{self.proceduretype.name[:20]} Quality"
+        self.info_writer = DefaultInfoWriter(self.pyd.info_dict, sheet=sheet)
         workbook = self.info_writer.write_to_workbook(workbook)
-        self.reagent_writer = self._resolve_operator("write", "reagent")(pydant_obj=self.pyd, exclude=self.reagent_exclude, order=self.reagent_order)
+        self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table, sheet=sheet)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
-        self.equipment_writer = self._resolve_operator("write", "equipment")(pydant_obj=self.pyd, exclude=self.equipment_exclude, order=self.equipment_order)
+        self.equipment_writer = DefaultTableWriter(self.pyd.equipment_table, sheet=sheet)
         workbook = self.equipment_writer.write_to_workbook(workbook, start_row=self.reagent_writer.end_row)
-        self.sample_writer = self._resolve_operator("write", "sample")(pydant_obj=self.pyd, proceduretype=self.proceduretype, exclude=self.sample_exclude, order=self.sample_order)
+        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table, sheet=sheet)
         workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.equipment_writer.end_row)
         # # TODO: Find way to group results by result_type.
         self.result_writers = []
