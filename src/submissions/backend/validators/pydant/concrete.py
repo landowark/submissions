@@ -7,7 +7,7 @@ from re import compile as rcompile
 from csv import writer as csvwriter
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Dict, Generator, List, Tuple, TYPE_CHECKING, Union
+from typing import Annotated, Any, Dict, Generator, List, Tuple, TYPE_CHECKING, Union, ClassVar
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, computed_field, model_validator
 from backend.validators import RSLNamer
 from backend.validators.shared import coerce_none_to_na, parse_optional_datetime, booleanize, parse_expiry
@@ -972,22 +972,68 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return self.sql_instance.equipment_order
 
     @property
-    def reagentlot_table(self) -> DataFrame:
-        records = [{key: value for key, value in reagentlot.improved_dict.items() if key not in self.reagent_exclude} for reagentlot in self.reagentlot]
-        df = DataFrame.from_records(records)[[key for key in self.reagent_order if key in records[0]]]
-        return self.format_dataframe(df)
-
-    @property
     def equipment_table(self) -> DataFrame:
-        records = [{key: value for key, value in equipment.improved_dict.items() if key not in self.equipment_exclude} for equipment in self.equipment]
-        df = DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
-        return self.format_dataframe(df)
+        return self._table(self.equipment, exclude=self.equipment_exclude, order=self.equipment_order)
 
     @property
     def sample_table(self) -> DataFrame:
-        records = [{key: value for key, value in sample.improved_dict.items() if key not in self.sample_exclude} for sample in self.sample]
-        df = DataFrame.from_records(records)[[key for key in self.sample_order if key in records[0]]]
-        return self.format_dataframe(df)
+        """
+        The procedure's samples only (the details page uses this when there's no plate map). See padded_sample_table.
+        """
+        return self._table(self.sample, exclude=self.sample_exclude, order=self.sample_order)
+
+    @property
+    def padded_sample_table(self) -> DataFrame:
+        """
+        One row per well of the plate (or per rank, for a procedure type without a plate), empty ones blank: the
+        export's sample table.
+        """
+        return self._table(self.padded_samples, exclude=self.sample_exclude, order=self.sample_order)
+
+    @property
+    def padded_samples(self) -> List[PydProcedureSampleAssociation]:
+        """
+        The procedure's sample associations, with blank ones filling the empty wells (or ranks).
+        Port of ProcedureSampleWriter.pad_procedure_samples_to_length.
+        """
+        def as_association(item, rank: int) -> PydProcedureSampleAssociation:
+            # NOTE: self.sample normally holds associations already; the writer wrapped them again as if they were
+            #  PydSamples, which fails validation.
+            if isinstance(item, PydProcedureSampleAssociation):
+                return item
+            return PydProcedureSampleAssociation(sample=item, procedure=self, procedure_rank=rank, row=item.row, column=item.column)
+        output_samples = []
+        rows = self.proceduretype.plate_rows
+        columns = self.proceduretype.plate_columns
+        stored = self.sql_instance.proceduresampleassociation
+        if rows == 0 or columns == 0:
+            for iii in range(1, self.max_sample_rank + 1):
+                try:
+                    sample = next(item.to_pydantic() for item in stored if item.procedure_rank == iii)
+                except StopIteration:
+                    try:
+                        # NOTE: The writer used procedure=self.procedure here, which doesn't exist (AttributeError).
+                        sample = as_association(next(item for item in self.sample
+                                                        if (getattr(item, "procedure_rank", None) or getattr(item, "rank", None)) == iii), iii)
+                    except StopIteration:
+                        sample = PydProcedureSampleAssociation(sample="", procedure=self, procedure_rank=iii, row=0, column=0)
+                output_samples.append(sample)
+            return sorted(output_samples, key=lambda x: x.procedure_rank)
+        iii = 1
+        for ccc in range(1, columns + 1):
+            for rrr in range(1, rows + 1):
+                try:
+                    sample = next(item.to_pydantic() for item in stored if item.column == ccc and item.row == rrr)
+                except StopIteration:
+                    try:
+                        sample = as_association(next(item for item in self.sample if item.column == ccc and item.row == rrr), iii)
+                    except StopIteration:
+                        sample = PydProcedureSampleAssociation(sample="", procedure=self, procedure_rank=iii, row=rrr, column=ccc)
+                output_samples.append(sample)
+                iii += 1
+        return sorted(output_samples, key=lambda x: (x.column, x.row))
+
+    
 
     def _body_html(self, is_child: bool = False):
         """
@@ -1664,6 +1710,8 @@ class PydTipsLot(PydConcrete):
 
 class PydProcedureSampleAssociation(PydConcrete):
 
+    export_link: ClassVar[tuple[str, str] | None] = ('sample', 'Sample')
+
     row: int = Field(default=0)
     column: int = Field(default=0)
     procedure_rank: int = Field(default=0)  #: Location in sample list
@@ -1777,6 +1825,8 @@ class PydProcedureSampleAssociation(PydConcrete):
         
 class PydProcedureEquipmentAssociation(PydConcrete):
 
+    export_link: ClassVar[tuple[str, str] | None] = ('equipment', 'Equipment')
+
     start_time: datetime = Field(default_factory=datetime.now, description="Start time of equipment use", validate_default=True)
     end_time: datetime = Field(default_factory=datetime.now, description="End time of equipment use", validate_default=True)
     procedure: Annotated[str | dict | PydProcedure, RelationshipField(uselist=False)] = Field(default="NA")
@@ -1852,6 +1902,8 @@ class PydProcedureEquipmentAssociation(PydConcrete):
 
 
 class PydProcedureReagentLotAssociation(PydConcrete):
+
+    export_link: ClassVar[tuple[str, str] | None] = ('reagentlot', 'ReagentLot')
 
     procedure: Annotated[str | dict | PydProcedure, RelationshipField(uselist=False)] = Field(default="NA")
     reagentlot: Annotated[str | dict |  PydReagentLot, RelationshipField(uselist=False)] = Field(default="NA")

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_va
 from pydantic_core import core_schema
 from pydantic.fields import FieldInfo
 from datetime import date, datetime
-from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin
+from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
 from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys, handle_results
 from backend.db import models
@@ -25,7 +25,7 @@ from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.orm.collections import InstrumentedList
 from sqlalchemy.ext.associationproxy import _AssociationList
 from numpy import nan as npnan
-
+from pandas import DataFrame
 import htpy as h
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 
@@ -1310,6 +1310,97 @@ class PydConcrete(PydBaseClass):
                 continue
             if len(class_.described_fields) > 0:
                 yield class_
+
+    export_link: ClassVar[tuple[str,str] | None] = None
+
+    @staticmethod
+    def format_dataframe(df):
+        df.replace("", npnan, inplace=True)
+        # Serialize list-valued columns so relationship fields like tipslot are preserved
+        for column in df.columns:
+            if df[column].apply(lambda value: isinstance(value, list)).any():
+                df[column] = df[column].apply(
+                    lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
+                )
+        # Identify columns where ALL values are zero
+        is_all_zero = (df == 0).all()
+        # Drop columns where the data is empty
+        df = df.loc[:, ~is_all_zero]
+        df.dropna(axis=1, how='all', inplace=True)
+        df.fillna("", inplace=True)
+        df.columns = df.columns.str.replace("_", " ")
+        df = df.rename(columns=handle_keys)
+        return df
+
+    # NOTE: For association rows: (field, SQL class name) of the object the row links to, e.g. ("reagentlot",
+    #  "ReagentLot"). export_record adds that object's own fields (model fields and misc_info) that the row doesn't
+    #  already have, so they can be chosen in the type's *_exclude_order lists. Port of DefaultTABLEWriter.linked.
+    export_link: ClassVar[tuple[str, str] | None] = None
+
+    def _linked_object(self, record: dict):
+        """
+        The SQL object this row links to (see export_link): the row's own sql_instance link if it has one, else a
+        lookup by the name in the row. None if there's no link or it can't be found.
+        Port of DefaultTABLEWriter.linked_object.
+        """
+        if self.export_link is None:
+            return None
+        key, class_name = self.export_link
+        sql_class = getattr(models, class_name)
+        found = getattr(getattr(self, "sql_instance", None), key, None)
+        if isinstance(found, sql_class):
+            return found
+        name = record.get(key)
+        if not name:
+            return None
+        try:
+            found = sql_class.query(name=name, limit=1)
+        except TypeError:
+            return None
+        return found if isinstance(found, sql_class) else None
+
+    @property
+    def export_record(self) -> dict:
+        """
+        One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
+        Port of DefaultTABLEWriter.build_records.
+        """
+        record = {key: value for key, value in self.improved_dict.items() if key not in ("sql_instance", "new")}
+        linked = self._linked_object(record)
+        if linked is not None:
+            missing = [key for key in linked.pydantic_model().model_fields
+                       if key not in record and key not in ("sql_instance", "new")]
+            if missing:
+                linked_pyd = linked.to_pydantic()
+                for key in missing:
+                    record[key] = linked_pyd.filter_field(key)
+            for key, value in (linked.misc_info or {}).items():
+                if key not in record and not key.startswith("_") and "sql_instance" not in key:
+                    record[key] = value
+        return record
+
+    @classmethod
+    def _table(cls, items: list, exclude: List[str] | None = None, order: List[str] | None = None) -> DataFrame:
+        """
+        A DataFrame with one row per item (its export_record). Columns: those in `order` first (falling back to the
+        items' key_value_order), then the rest A-Z; names in `exclude` are left out. Then format_dataframe drops empty
+        and all-zero columns and gives the headers display names.
+        Port of DefaultTABLEWriter.sorted_header_row + write_to_workbook's DataFrame steps.
+        """
+        items = list(items or [])
+        records = [item.export_record if isinstance(item, PydBaseClass) else dict(item) for item in items]
+        # NOTE: "excluded" is metadata (stale copies of it live in some misc_info), never a column.
+        excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
+        headers = []
+        for record in records:
+            headers += [key for key in record if key not in headers]
+        kept = [header for header in headers if header not in excluded]
+        order = list(order or [])
+        if not order and items:
+            order = getattr(getattr(items[0], "class_config", None), "key_value_order", []) or []
+        ordered = [header for header in order if header in kept]
+        columns = ordered + sorted(header for header in kept if header not in ordered)
+        return cls.format_dataframe(DataFrame(records, columns=columns))
 
     @staticmethod
     def format_dataframe(df):
