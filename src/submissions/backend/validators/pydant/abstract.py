@@ -372,7 +372,7 @@ class PydProcedureType(PydAbstract):
         """
         return self.sql_instance.load_resultstypeassoc_settings(resultstype=resultstype, mode=mode)
 
-    def construct_plate_map(self, sample_dicts: List[PydProcedureSampleAssociation], creation:bool=True, vw_modifier:float=1.0) -> h.Element:
+    def construct_plate_map(self, sample_dicts: List[PydProcedureSampleAssociation], creation:bool=True, vw_modifier:float=1.0) -> h.Element | h.VoidElement:
         """
         Constructs an html based plate map for procedure details.
 
@@ -385,7 +385,7 @@ class PydProcedureType(PydAbstract):
             str: html output string.
         """
         if self.plate_rows == 0 or self.plate_columns == 0:
-            return "<br/>"
+            return h.br
         draggable = creation
         aspect_ratio = self.plate_columns / self.plate_rows
         sample_dicts = [item for item in self.pad_sample_dicts(sample_dicts=sample_dicts)]

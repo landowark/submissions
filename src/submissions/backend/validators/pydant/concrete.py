@@ -875,7 +875,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         Make a platemap for this procedure.
 
-        :param creation: Whether this is being used in procedure_creation.
+        :param creation: If True this is being used in procedure_creation, else it's used for details.
         :type creation: bool
         :return: An html string of the plate map.
         :rtype: str
@@ -908,6 +908,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     logger.exception(f"Error occurred while constructing tooltip for sample {sample}: {e}")
         assert all([isinstance(s, PydProcedureSampleAssociation) for s in sample_dicts])
         html = self.proceduretype.construct_plate_map(sample_dicts=sample_dicts, creation=creation, vw_modifier=1.15)
+        if isinstance(html, h.VoidElement) and not creation:
+            html = _render_dataframe(self.sample_table)
         return html
 
     def load_resultstype_settings(self, resultstype: str | PydResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> dict:
@@ -933,21 +935,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return [item.name for item in run.procedure
                 if item.proceduretype.name == proceduretype and item.id != own_id and not repeat_regex.match(item.name)]
 
-    # def get_reagentlot_used_for_reagentrole(self, reagentrole: str):
-    #     return next((reagentlot for reagentlot in self.reagentlot if reagentlot.reagentrole == reagentrole), None)
-
-    # def get_possible_reagentlots(self, reagentrole: str):
-    #     from backend.db.models import ProcedureTypeReagentRoleAssociation
-    #     assoc: ProcedureTypeReagentRoleAssociation | None = next(
-    #             (rr for rr in self.proceduretype.sql_instance.proceduretypereagentroleassociation if rr.reagentrole.name == reagentrole and rr.proceduretype.name == self.proceduretype.name)
-    #             , None
-    #         )
-    #     if not assoc:
-    #         return
-    #     lots = assoc.active_reagentlots
-    #     lots = bubble_to_top_of_list(lots, self.get_reagentlot_used_for_reagentrole(reagentrole=reagentrole))
-    #     return lots
-            
     @property
     def used_reagentlots(self) -> List[str]:
         return [item.name for item in self.sql_instance.reagentlot]
@@ -994,6 +981,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         records = [{key: value for key, value in equipment.improved_dict.items() if key not in self.equipment_exclude} for equipment in self.equipment]
         return DataFrame.from_records(records)[[key for key in self.equipment_order if key in records[0]]]
 
+    @property
+    def sample_table(self) -> DataFrame:
+        records = [{key: value for key, value in sample.improved_dict.items() if key not in self.sample_exclude} for sample in self.sample]
+        return DataFrame.from_records(records)[[key for key in self.sample_order if key in records[0]]]
+
     def _body_html(self, is_child: bool = False):
         """
         Details html body
@@ -1013,7 +1005,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             h.div(id=f"{dict_['name']}_reagents")[
                 h.button(type="button")[h.h3[h.u["Reagents:"]]], h.br,
                 _render_dataframe(self.reagentlot_table), h.br
-            ] if dict_.get("reagent") else "",
+            ] if dict_.get("reagentlot") else "",
             h.div(id=f"{dict_['name']}_equipment")[
                 h.button(type="button")[h.h3[h.u["Equipment:"]]], h.br,
                 _render_dataframe(self.equipment_table), h.br
@@ -1236,14 +1228,6 @@ class PydClientSubmission(PydConcrete):
                     value.value = "NA"
         return value
 
-    # @field_validator("full_batch_size")
-    # @classmethod
-    # def dict_to_int(cls, value):
-    #     if isinstance(value, dict):
-    #         value = value['value']
-    #     value = int(value)
-    #     return value
-
     @model_validator(mode="before")
     @classmethod
     def coerce_sourced_fields(cls, data: dict) -> dict:
@@ -1406,6 +1390,12 @@ class PydClientSubmission(PydConcrete):
     def sample_order(self) -> List[str]:
         return self.sql_instance.sample_order
 
+    @property
+    def sample_table(self) -> DataFrame:
+        samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
+        records = [{key: value for key, value in sample.improved_dict.items() if key not in sample.model_config['json_schema_extra']['excluded']} for sample in samples]
+        return DataFrame.from_records(records)
+
     def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
         if is_child:
@@ -1419,8 +1409,8 @@ class PydClientSubmission(PydConcrete):
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
             ]  if dict_.get("comments") else "",
-            h.div(id="clientsubmission_samples")[
-                h.button(type="button")[h.h3[h.u["Client Submitted Samples:"]]],
+            h.details(id="clientsubmission_samples")[
+                h.summary[h.button(type="button")[h.h3[h.u["Client Submitted Samples:"]]]],
                 h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample)[sample], h.br] for sample in dict_.get("sample", []))]
             ] if dict_.get("sample") else "",
             [run.to_pydantic()._body_html(is_child=True) for run in self.sql_instance.run]
@@ -1614,8 +1604,8 @@ class PydRun(PydConcrete):
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
             ]  if dict_.get("comments") else "",
-            h.div(id=f"{dict_['name']}_samples")[
-                h.button(type="button")[h.h3[h.u["Run Samples:"]]],
+            h.details(id=f"{dict_['name']}_samples")[
+                h.summary[h.button(type="button")[h.h3[h.u["Run Samples:"]]]],
                 h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample.sample_id)[sample.sample_id], h.br] for sample in dict_.get("sample", []))]
             ] if dict_.get("sample") else "",
             [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],

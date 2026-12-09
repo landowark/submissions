@@ -1488,6 +1488,19 @@ class BaseClass(Base):
         except AttributeError:
             return True        
 
+    @staticmethod    
+    def validate_write_exclude(items: list[dict]) -> None:
+        for position, item in enumerate(items):
+            for key in ("name", "index", "active"):
+                if key not in item:
+                    raise KeyError(f"Item {position} is missing key '{key}'")
+            if not isinstance(item["name"], str):
+                raise TypeError(f"Item {position}: 'name' must be str")
+            if not isinstance(item["index"], int) or isinstance(item["index"], bool):
+                raise TypeError(f"Item {position}: 'index' must be int")
+            if not isinstance(item["active"], bool):
+                raise TypeError(f"Item {position}: 'active' must be bool")
+
 
 @event.listens_for(Session, "before_flush")
 def _sanitize_json_columns_before_flush(session, flush_context, instances):

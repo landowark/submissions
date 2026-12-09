@@ -23,7 +23,7 @@ from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.mutable import MutableList
 from datetime import date, datetime, timedelta
 from tools import TimeFill, check_authorization, iterable_enforcer, setup_lookup, flatten_list, timezone, ResultsMode
-from typing import Any, Dict, Generator, Iterator, List, TYPE_CHECKING, Literal, Optional, Tuple
+from typing import Any, Dict, Generator, List, TYPE_CHECKING, Optional, Tuple
 from .. import BaseClass, Base, ClientLab
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from backend.db.models.submissions import Run, ClientSubmission, Sample, ProcedureSampleAssociation
     from backend.validators.pydant import (
         PydProcedure, PydResults, PydResultsType, PydClientLab, PydProcedureType, PydProcedure,
-        PydEquipmentRole, PydReagentRole, PydProcedureTypeEquipmentRoleAssociation, PydProcedureReagentLotAssociation, 
+        PydEquipmentRole, PydProcedureReagentLotAssociation, 
         PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
     )
     from backend.validators import SourcedField
@@ -46,19 +46,6 @@ submissiontype_proceduretype = Table(
     Column("proceduretype_id", INTEGER, ForeignKey("_proceduretype.id")),
     extend_existing=True
 )
-
-
-def validate_write_exclude(items: list[dict]) -> None:
-    for position, item in enumerate(items):
-        for key in ("name", "index", "active"):
-            if key not in item:
-                raise KeyError(f"Item {position} is missing key '{key}'")
-        if not isinstance(item["name"], str):
-            raise TypeError(f"Item {position}: 'name' must be str")
-        if not isinstance(item["index"], int) or isinstance(item["index"], bool):
-            raise TypeError(f"Item {position}: 'index' must be int")
-        if not isinstance(item["active"], bool):
-            raise TypeError(f"Item {position}: 'active' must be bool")
 
 
 class Discount(BaseClass):
@@ -108,7 +95,6 @@ class Discount(BaseClass):
                 self.proceduretype = proceduretype
             except Exception:
                 logger.error(f"Couldn't set proceduretype to {proceduretype} for {self.__class__.__qualname__} with description {self.description}")
-                
         # Resolve reagentrole
         if clientlab is not None:
             try:
@@ -341,7 +327,7 @@ class SubmissionType(BaseClass):
     name = Column(String(128), nullable=False, unique=True)  #: name of procedure type
     defaults = Column(JSON)  #: Basic information about this procedure type
     _file_name_template = Column(String(256))  #: Jinja2 template for naming files of this submission type
-    regex = Column(String(1024)) #: Raw regex for finding filenames of this submission type
+    _regex = Column(String(1024)) #: Raw regex for finding filenames of this submission type
     _turnaround_time = Column((Interval()))
     _abbreviation = Column(String(4))
     _clientsubmission = relationship("ClientSubmission",
@@ -414,7 +400,7 @@ class SubmissionType(BaseClass):
         :type value: List[str | dict | ClientSubmission | PydClientSubmission]
         :raises ValueError: If the name value is not in the expected format.
         """
-        from backend.validators.pydant import PydProcedure
+        from backend.validators.pydant import PydClientSubmission
         from backend.db.models.submissions import ClientSubmission
         if value is None:
             return
@@ -427,7 +413,7 @@ class SubmissionType(BaseClass):
                     output = ClientSubmission.query(name=item, limit=1)
                 case dict():
                     output = ClientSubmission.query_or_create(**item)
-                case PydProcedure():
+                case PydClientSubmission():
                     output = item.to_sql(update=False)
                 case ClientSubmission():
                     output = item
@@ -513,7 +499,7 @@ class SubmissionType(BaseClass):
             case timedelta():
                 output = value
             case _:
-                logger.warning(f"Unmatched value {value} for {self.__class__.__qualname__}.turnaround_time")
+                logger.warning(f"Unmatched value {value} for {self.__class__.__qualname__}.turnaround_time. Defaulting to 5 days.")
                 output = timedelta(days=5)
         if isinstance(output, timedelta):
             self._turnaround_time = output
@@ -528,7 +514,7 @@ class SubmissionType(BaseClass):
         :return: Abbreviation string for this submission type.
         :rtype: str
         """
-        return self._abbreviation
+        return self._abbreviation or self.name[0:4]
     
     @abbreviation.setter
     def abbreviation(self, value: str):
@@ -541,6 +527,20 @@ class SubmissionType(BaseClass):
         if not isinstance(value, str):
             value = str(value)
         self._abbreviation = value[0:4]
+
+    @hybrid_property
+    def regex(self):
+        if self._regex:
+            return rf"{self._regex}"
+        else:
+            try:
+                return rf"^RSL-{self.abbreviation}-\d{{6}}-\d"
+            except AttributeError as e:
+                raise AttributeError(f"Error constructing regex for {self.name}: {e}")
+
+    @regex.setter
+    def regex(self, value):
+        self._regex = value
 
     @classmethod
     @setup_lookup
@@ -555,7 +555,7 @@ class SubmissionType(BaseClass):
 
         :param name: Name of submission type. Defaults to None.
         :type name: str | None
-        :param key: A key present in the info-map to lookup. Defaults to None.
+        :param abbreviation: The abbreviation this submission type is known by. Ex. RSL-{abbreviation}-YYYYMMDD-P.
         :type key: str | None
         :param limit: Maximum number of results to return (0 = all). Defaults to 0.
         :type limit: int
@@ -588,6 +588,7 @@ class SubmissionType(BaseClass):
     def regexes(cls) -> Pattern:
         """
         Construct a catchall regular expression for all submission type regexes.
+        Regexes are largely unused in the new version, but may be necessary at some point in the future.
 
         :return: compiled regular expression covering all submission types.
         :rtype: Pattern
@@ -601,7 +602,8 @@ class SubmissionType(BaseClass):
     def get_regex(cls, submission_type: SubmissionType | str | dict | None = None) -> Pattern | None:
         """
         Get a compiled regex for a submission type or submission type list.
-
+        Regexes are largely unused in the new version, but may be necessary at some point in the future.
+        
         :param submission_type: procedure type of interest. Defaults to None.
         :type submission_type: SubmissionType | str | dict | None
         :return: compiled regular expression for the submission type, or None.
@@ -722,7 +724,7 @@ class SubmissionType(BaseClass):
     def sample_exclude_order(self, value: List[dict]):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._sample_exclude_order = value
 
     @sample_exclude_order.expression
@@ -746,7 +748,7 @@ class SubmissionType(BaseClass):
     def info_exclude_order(self, value):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._info_exclude_order = value
 
     @info_exclude_order.expression
@@ -1244,13 +1246,6 @@ class ProcedureType(BaseClass):
                         else "sample"
                     )
                     sample_list.append(sample)
-
-        # expanded['reagentrole'] = merged_reagentroles
-        # if 'proceduretypereagentroleassociation' in expanded:
-        #     del expanded['proceduretypereagentroleassociation']
-
-        # # pyd_proc_type.model_extra.update(expanded)
-
         pyd = PydProcedure(
             proceduretype=self.to_pydantic(),
             run=pydrun,
@@ -1361,7 +1356,7 @@ class ProcedureType(BaseClass):
     def sample_exclude_order(self, value):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._sample_exclude_order = value
 
     @sample_exclude_order.expression
@@ -1385,7 +1380,7 @@ class ProcedureType(BaseClass):
     def info_exclude_order(self, value):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._info_exclude_order = value
 
     @info_exclude_order.expression
@@ -1409,7 +1404,7 @@ class ProcedureType(BaseClass):
     def reagent_exclude_order(self, value):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._reagent_exclude_order = value
 
     @reagent_exclude_order.expression
@@ -1433,7 +1428,7 @@ class ProcedureType(BaseClass):
     def equipment_exclude_order(self, value):
         if value is None:
             value = []
-        validate_write_exclude(value)
+        self.validate_write_exclude(value)
         self._equipment_exclude_order = value
 
     @equipment_exclude_order.expression
@@ -2414,28 +2409,6 @@ class Procedure(BaseClass):
         except (SQLIntegrityError, SQLOperationalError, AlcIntegrityError, AlcOperationalError) as e:
             self.__database_session__.rollback()
             raise e
-          
-        # if msg.exec():
-        #     # Ensure child associations are removed cleanly before deleting the Procedure.
-        #     procedure_equipment_assocs = list(self.procedureequipmentassociation)
-        #     for ass in procedure_equipment_assocs:
-        #         try:
-        #             ass.tipslot = []
-        #         except Exception:
-        #             logger.error(f"Unable to clear tipslot associations for {ass}")
-        #     self.procedureequipmentassociation = []
-        #     self.procedurereagentlotassociation = []
-        #     self.proceduresampleassociation = []
-        #     self.__database_session__.delete(self)
-        #     try:
-        #         self.__database_session__.commit()
-        #     except (SQLIntegrityError, SQLOperationalError, AlcIntegrityError, AlcOperationalError) as e:
-        #         self.__database_session__.rollback()
-        #         raise e
-        #     try:
-        #         obj.set_data()
-        #     except AttributeError:
-        #         logger.error("App will not refresh data at this time.")
         
     # TODO: Convert references to details_dict_expand_fields calls so I can trim this down.
     @property

@@ -78,7 +78,7 @@ class ProcedureApi(object):
                 row, column, is_control = getattr(sample, "row", 0), getattr(sample, "column", 0), getattr(sample, "is_control", 0)
             yield dict(sample_id=sample_id, index=iii, row=row, column=column, is_control=is_control)
 
-    def _load(self, run_id: int | None, proceduretype_name: str | None, procedure: int | None) -> tuple[str, str]:
+    def _load(self, run_id: int | None, proceduretype_name: str | None, procedure_id: int | None) -> tuple[str, str]:
         """
         Builds the PydProcedure (on the window thread) and renders the first page.
 

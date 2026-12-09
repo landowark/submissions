@@ -352,11 +352,11 @@ class Api(object):
                     return dict(ok=True, message="", refresh=False)
                 case "Edit" if alias == "procedure":
                     from .procedure import ProcedureApi
-                    ProcedureApi(self._ctx, procedure=obj, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    ProcedureApi(self._ctx, procedure_id=obj.id, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Add Procedure":
                     from .procedure import ProcedureApi
-                    ProcedureApi(self._ctx, run=obj, proceduretype_name=option, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    ProcedureApi(self._ctx, run_id=obj.id, proceduretype_name=option, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
                     return dict(ok=True, message="", refresh=False)
                 case "Edit":
                     from .sample_checker import SampleCheckerApi

@@ -74,7 +74,6 @@ class ClientSubmission(BaseClass, LogMixin):
     _clientlab = relationship("ClientLab", back_populates="_clientsubmission")  #: client org
     clientlab_id = Column(INTEGER, ForeignKey("_clientlab.id", ondelete="SET NULL", name="fk_BS_sublab_id"))  #: client lab id from _organizations
     submission_category = Column(String(64))  #: i.e. Surveillance
-    # full_batch_size = Column(INTEGER)  #: Number of wells in provided plate. 0 if no plate.
     _comment = Column(MutableList.as_mutable(JSON))
     _run = relationship("Run", back_populates="_clientsubmission")  #: many-to-one relationship
     _contact = relationship("Contact", back_populates="_clientsubmission")  #: contact representing submitting lab.
@@ -375,8 +374,17 @@ class ClientSubmission(BaseClass, LogMixin):
                 case ClientSubmissionSampleAssociation():
                     output = item
                 case PydClientSubmissionSampleAssociation():
-                    output = item.to_sql()
-                    output._clientsubmission = self
+                    extra = item.model_extra or {}
+                    sample = item.sample
+                    if sample in (None, "", "NA"):
+                        sample = PydSample(sample_id=extra.get("sample_id"), is_control=item.is_control)
+                    sample_id = sample.sample_id if isinstance(sample, (PydSample, Sample)) else sample
+                    rank = extra.get("rank") or item.submission_rank
+                    output = next((assoc for assoc in self.clientsubmissionsampleassociation
+                                    if assoc.sample is not None and assoc.sample.sample_id == sample_id
+                                    and assoc.submission_rank == rank), None)
+                    if output is None:
+                        output = ClientSubmissionSampleAssociation(sample=sample, clientsubmission=self, rank=rank)
                 case _:
                     logger.error(f"Unmatched value {item} of type {type(item)} for sample")
                     continue
