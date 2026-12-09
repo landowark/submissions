@@ -38,7 +38,7 @@ from pytz import timezone as tz
 from functools import wraps
 from collections.abc import Iterable
 from enum import Enum
-import builtins, sys, re
+import builtins, sys, re, htpy as h
 
 builtins.pformat = pformat
 
@@ -994,6 +994,8 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
     from backend.validators import SourcedField
     if isinstance(value, dict):
         value = value.get("value", value)
+    if isinstance(value, (h.Element, h.Fragment)): 
+        return value
     match value:
         case SourcedField():
             output = handle_results(value=value.value)
