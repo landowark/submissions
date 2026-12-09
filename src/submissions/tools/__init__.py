@@ -998,9 +998,11 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
         return value
     match value:
         case SourcedField():
-            output = handle_results(value=value.value)
+            output = handle_results(value=value.value, html=html, keep_iso=keep_iso)
         case list():
-            output = "<br>".join([handle_results(item) for item in value])
+            # NOTE: html and keep_iso must be passed on: without them, html=False (Excel) still got <br>, <pre> and
+            #  escaped text inside list and SourcedField values.
+            output = ("<br>" if html else "\n").join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
         case bool():
             output = str(value).title()
         case str() | int() | float():

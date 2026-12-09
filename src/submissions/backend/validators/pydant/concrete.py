@@ -428,7 +428,7 @@ class PydSample(PydConcrete):
         element = h.div if is_child else h.body
         kind = self.__class__.__name__.replace("Pyd", "")
         return element[
-            h.h2[h.u[f"{handle_keys(kind)} Details for {handle_results(dict_.get('name'))}"]],
+            h.h2[h.u[f"{handle_keys(kind)} Details for {Markup(handle_results(dict_.get('name')))}"]],
             h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(handle_results(value) or ""), h.br]
                 for key, value in dict_.items() if key not in excluded)],
             h.div(class_="info_results")[
@@ -972,6 +972,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return self.sql_instance.equipment_order
 
     @property
+    def reagentlot_table(self) -> DataFrame:
+        return self._table(self.reagentlot, exclude=self.reagent_exclude, order=self.reagent_order)
+
+    @property
     def equipment_table(self) -> DataFrame:
         return self._table(self.equipment, exclude=self.equipment_exclude, order=self.equipment_order)
 
@@ -1033,8 +1037,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 iii += 1
         return sorted(output_samples, key=lambda x: (x.column, x.row))
 
-    
-
     def _body_html(self, is_child: bool = False):
         """
         Details html body
@@ -1046,7 +1048,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             element = h.body
         body = element[
             h.h2[h.u[f"Procedure Details for { handle_results(dict_['name']) }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
             h.details(open=True, id=f"{dict_['name']}_comments")[
                 h.summary[h.button(type="button")[h.h3[h.u["Comments:"]]]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1456,7 +1458,7 @@ class PydClientSubmission(PydConcrete):
             element = h.body
         body = element[
             h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1651,7 +1653,7 @@ class PydRun(PydConcrete):
             hidden = True
         body = element[
             h.h2[h.u[f"Run Details for { dict_['name'] }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], handle_results(value), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
             h.div(id=f"{dict_['name']}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))

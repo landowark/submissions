@@ -644,13 +644,23 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         return sort_dict_by_list(output, self.class_config.key_value_order)
 
     @property
-    def info_dict(self):
-        try:
-            excluded = self.model_config['json_schema_extra']['excluded'] + getattr(self, 'info_exclude', [])
-        except KeyError:
-            excluded = getattr(self, 'info_exclude', [])
-        excluded = list(excluded) + ["sql_instance", "new"]
-        return {handle_keys(k): handle_results(v) for k, v in self.improved_dict.items() if k not in  excluded}
+    def info_dict(self) -> dict:
+        """
+        This object's own fields for an info block (details page, export): improved_dict without the model's excluded
+        fields or the type's info_exclude, in the type's info_order.
+        NOTE: Raw keys and values. Format them where they're shown: handle_keys for the key, and handle_results with
+        html=True (details page) or html=False (Excel).
+        """
+        def stored(name: str) -> list:
+            try:
+                return list(getattr(self, name) or [])
+            except AttributeError:
+                return []
+        excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', [])) | set(stored('info_exclude'))
+        # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
+        excluded |= {"sql_instance", "new", "excluded"}
+        output = {key: value for key, value in self.improved_dict.items() if key not in excluded}
+        return dict(sort_dict_by_list(output, stored('info_order')))
 
     @property
     def _sql_lookup_kwargs(self) -> dict:
