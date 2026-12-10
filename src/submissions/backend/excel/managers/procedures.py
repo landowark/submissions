@@ -10,7 +10,7 @@ from backend.excel.managers import DefaultManager
 from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 from backend.excel.parsers import procedure_parsers, DefaultParser
-from backend.excel.writers import procedure_writers, results_writers, DefaultTableWriter, DefaultInfoWriter
+from backend.excel.writers import results_writers, DefaultTableWriter, DefaultInfoWriter
 if TYPE_CHECKING:
     from backend.db.models import ProcedureType
     from backend.validators.pydant import PydProcedureType
@@ -151,7 +151,7 @@ class DefaultProcedureManager(DefaultManager):
     def write(self, workbook: Workbook) -> Workbook:
         from backend.db import Results
         sheet = f"{self.proceduretype.name[:20]} Quality"
-        self.info_writer = DefaultInfoWriter(self.pyd.info_dict, sheet=sheet)
+        self.info_writer = DefaultInfoWriter(self.pyd.export_info, sheet=sheet)
         workbook = self.info_writer.write_to_workbook(workbook)
         self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table, sheet=sheet)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)

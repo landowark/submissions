@@ -1451,15 +1451,15 @@ class PydClientSubmission(PydConcrete):
     def sample_order(self) -> List[str]:
         return self.sql_instance.sample_order
 
-    @property
-    def info_dict(self) -> dict:
-        """
-        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
-        fields, but the export has always listed it last).
-        """
-        output = super().info_dict
-        output['comment'] = self.comment_text(self.comment)
-        return output
+    # @property
+    # def info_dict(self) -> dict:
+    #     """
+    #     The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+    #     fields, but the export has always listed it last).
+    #     """
+    #     output = super().info_dict
+    #     output['comment'] = self.comment_text(self.comment)
+    #     return output
 
     @property
     def sample_table(self) -> DataFrame:

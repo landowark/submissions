@@ -2180,7 +2180,7 @@ class Procedure(BaseClass):
         procedure_groups = self.info_results
         sample_groups = self.sample_results
 
-        all_resultstypes = set(procedure_groups) | set(sample_groups)
+        all_resultstypes = list(dict.fromkeys([*procedure_groups, *sample_groups]))
         for resultstype in all_resultstypes:
             grouped[resultstype] = {
                 "info": procedure_groups.get(resultstype, None),
