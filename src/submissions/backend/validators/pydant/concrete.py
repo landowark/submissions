@@ -76,6 +76,67 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     def write_sheet_name(self) -> str:
         return self.sql_instance.write_sheet_name
 
+        # NOTE: The procedure manager writes one sheet per results type: export_info of the procedure-level result (if
+    #  any) as Key | Value rows, then each table from export_tables(sample-level results). Types with their own layout
+    #  register functions under their name with register_export (see Qubit and Diomni PCR below the class); the
+    #  rest use the defaults. Replaces the results writers (DefaultResultsInfoWriter / DefaultResultsSampleWriter...).
+    export_info_exclude: ClassVar[List[str]] = ["excluded", "sampleprocedureassocation", "img", "sample"]
+    export_sample_exclude: ClassVar[List[str]] = ["excluded", "name", "procedure", "sample", "sampleprocedureassociation",
+                                                "result", "image", "img", "plate_barcode", "resultstype", "reagent_lot#",
+                                                "is_sample", "id", "write_sheet_name"]
+    export_sample_order: ClassVar[List[str]] = ["sample_id"]
+    _export_info_by_type: ClassVar[dict] = {}
+    _export_tables_by_type: ClassVar[dict] = {}
+
+    @classmethod
+    def register_export(cls, resultstype: str, info=None, tables=None) -> None:
+        """
+        Gives a results type its own export layout.
+
+        :param resultstype: The results type's name, e.g. "Diomni PCR".
+        :param info: function(result: PydResults) -> dict | None, the Key | Value rows (None: no info block).
+        :param tables: function(results: List[PydResults]) -> List[tuple[str | None, DataFrame]], captioned tables.
+        """
+        if info is not None:
+            cls._export_info_by_type[resultstype] = info
+        if tables is not None:
+            cls._export_tables_by_type[resultstype] = tables
+
+    @property
+    def resultstype_name(self) -> str:
+        return self.resultstype.name if isinstance(self.resultstype, PydResultsType) else str(self.resultstype)
+
+    @property
+    def export_sample_id(self) -> str | None:
+        return self.sample.name if isinstance(self.sample, PydSample) else self.sample
+
+    @property
+    def export_info(self) -> dict | None:
+        """
+        The Key | Value rows for this (procedure-level) result: by default the result dict, less export_info_exclude.
+        None means no info block.
+        """
+        custom = self._export_info_by_type.get(self.resultstype_name)
+        if custom is not None:
+            return custom(self)
+        result = self.result if isinstance(self.result, dict) else {}
+        return {key: value for key, value in result.items() if key not in self.export_info_exclude}
+
+    @classmethod
+    def export_tables(cls, results: List[PydResults]) -> List[tuple[str | None, DataFrame]]:
+        """
+        The tables for a results type's sample-level results, as (caption, DataFrame) pairs: by default one table, a
+        row per result, sample_id first, less export_sample_exclude. (The writers' exclude lists were never applied,
+        so the old sheets also had Excluded / Name / Procedure / raw Result / Results Type... columns.)
+        """
+        results = list(results or [])
+        if not results:
+            return []
+        custom = cls._export_tables_by_type.get(results[0].resultstype_name)
+        if custom is not None:
+            return custom(results)
+        return [(None, cls._table(results, exclude=cls.export_sample_exclude, order=cls.export_sample_order))]
+
     def result_as_list(self, dict_level: dict | None = None) -> list:
         if not dict_level:
             dict_level = self.result
@@ -113,6 +174,37 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
                 logger.warning(f"Sample {self.sample} has no sampleprocedureassociation for procedure {self.procedure}")
         return sql, None
 
+def _qubit_export_info(result: PydResults) -> None:
+    """
+    Qubit results have no info block on their sheet (was QubitInfoWriter).
+    """
+    return None
+
+def _diomni_pcr_export_tables(results: List[PydResults]) -> List[tuple[str | None, DataFrame]]:
+    """
+    One table per sheet of the Diomni workbook (the keys of each result), captioned with the sheet's name: a row per
+    sample and target. Port of DiomniPCRSampleWriter.create_results_dataframes.
+    """
+    # NOTE: Sheets in the order the results have them (the writer used a set, so their order changed between runs).
+    sheets = list(dict.fromkeys(key for result in results if isinstance(result.result, dict) for key in result.result))
+    tables = []
+    for sheet in sheets:
+        rows = []
+        for result in results:
+            targets = result.result.get(sheet, {}) if isinstance(result.result, dict) else {}
+            if not isinstance(targets, dict):
+                continue
+            for target, data in targets.items():
+                rows.append({"Sample ID": result.export_sample_id, "Target": target,
+                                **(data if isinstance(data, dict) else {"value": data})})
+        if rows:
+            tables.append((sheet, PydResults.format_dataframe(DataFrame(rows))))
+    return tables
+    
+    
+PydResults.register_export("Qubit", info=_qubit_export_info)
+PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables)
+    
 
 class PydReagentLot(PydConcrete):
 

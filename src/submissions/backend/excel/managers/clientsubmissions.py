@@ -11,7 +11,7 @@ from openpyxl.workbook import Workbook
 from backend.validators import ClientSubmissionNamer
 from backend.excel.managers import DefaultManager
 from backend.excel.parsers import clientsubmission_parser
-from backend.excel.writers import clientsubmission_writer, DefaultInfoWriter, DefaultTableWriter
+from backend.excel.writers import DefaultInfoWriter, DefaultTableWriter
 if TYPE_CHECKING:
     from backend.db.models import SubmissionType, ClientSubmission
     from backend.validators.pydant import PydProcedure, PydProcedure, PydRun

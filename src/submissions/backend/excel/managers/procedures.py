@@ -10,7 +10,7 @@ from backend.excel.managers import DefaultManager
 from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 from backend.excel.parsers import procedure_parsers, DefaultParser
-from backend.excel.writers import results_writers, DefaultTableWriter, DefaultInfoWriter
+from backend.excel.writers import DefaultTableWriter, DefaultInfoWriter
 if TYPE_CHECKING:
     from backend.db.models import ProcedureType
     from backend.validators.pydant import PydProcedureType
@@ -26,14 +26,6 @@ class DefaultProcedureManager(DefaultManager):
         "equipment": procedure_parsers.ProcedureEquipmentParser,
         "sample":    procedure_parsers.ProcedureSampleParser,
     }
-
-    # _DEFAULT_WRITERS = {
-    #     "info":      procedure_writers.ProcedureInfoWriter,
-    #     "reagent":   procedure_writers.ProcedureReagentWriter,
-    #     "equipment": procedure_writers.ProcedureEquipmentWriter,
-    #     "sample":    procedure_writers.ProcedureSampleWriter,
-    #     "results":   results_writers.DefaultResultsInfoWriter
-    # }
 
     def __init__(self, parent, input_object: Path | str | PydBaseClass | BaseClass | Workbook | Worksheet | None = None,
                  proceduretype: str | ProcedureType | PydProcedureType | None = None, **kwargs):
@@ -151,7 +143,7 @@ class DefaultProcedureManager(DefaultManager):
     def write(self, workbook: Workbook) -> Workbook:
         from backend.db import Results
         sheet = f"{self.proceduretype.name[:20]} Quality"
-        self.info_writer = DefaultInfoWriter(self.pyd.export_info, sheet=sheet)
+        self.info_writer = DefaultInfoWriter(self.pyd.export, sheet=sheet)
         workbook = self.info_writer.write_to_workbook(workbook)
         self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table, sheet=sheet)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
@@ -162,44 +154,37 @@ class DefaultProcedureManager(DefaultManager):
         # # TODO: Find way to group results by result_type.
         self.result_writers = []
         for resulttype_name, parents in self.pyd.sql_instance.grouped_results.items():
+            # NOTE: One sheet per results type. The results build their own blocks (PydResults.export_info and
+            #  export_tables, with any per-type layout registered there); the writers only put them on the sheet.
             grouped_writer = {}
-            res_info_writer = None
             info_result = parents['info']
             if isinstance(info_result, list):
-                if len(info_result) > 0:
-                    info_result = info_result[-1]
-                else:
-                    info_result = None
+                info_result = info_result[-1] if info_result else None
             if isinstance(info_result, Results):
                 try:
                     info_result = info_result.to_pydantic()
                 except AttributeError as e:
-                    logger.exception(e)
-                    logger.error(pformat(info_result))
+                    logger.exception(f"Couldn't convert {info_result} for export: {e}")
                     info_result = None
-            if info_result is not None:
-                try:
-                    Writer = getattr(results_writers, f"{resulttype_name.replace(" ", "")}InfoWriter")
-                except AttributeError:
-                    logger.error(f"Couldn't get {resulttype_name.replace(" ", "")}InfoWriter, using DefaultResultsInfoWriter")
-                    Writer = results_writers.DefaultResultsInfoWriter
-                res_info_writer = Writer(pydant_obj=info_result, proceduretype=self.proceduretype)
-                workbook = res_info_writer.write_to_workbook(workbook=workbook)
-                grouped_writer['info'] = res_info_writer
-            # The sample writer should take as pydant_object, results as pydantic objects from each proceduresampleassociation in the procedure
             sample_results = [res.to_pydantic() if hasattr(res, "to_pydantic") else res for res in parents['sample']]
-            if len(sample_results) > 0:
-                try:
-                    Writer = getattr(results_writers, f"{resulttype_name.replace(" ", "")}SampleWriter")
-                except AttributeError:
-                    logger.error(f"Couldn't get {resulttype_name.replace(" ", "")}SampleWriter, using DefaultResultsSampleWriter")
-                    Writer = results_writers.DefaultResultsSampleWriter
-                res_sample_writer = Writer(pydant_obj=sample_results, resultstype=resulttype_name, proceduretype=self.proceduretype)
-                # NOTE: Not every info writer writes (QubitInfoWriter has no info section), so end_row may be missing.
-                new_start_row = getattr(res_info_writer, "end_row", None) or 1
-                workbook = res_sample_writer.write_to_workbook(workbook=workbook, start_row=new_start_row)
-                grouped_writer['sample'] = res_sample_writer
+            first = info_result if info_result is not None else next(iter(sample_results), None)
+            if first is None:
+                continue
+            sheet = first.write_sheet_name
+            start_row = 1
+            info = info_result.export_info if info_result is not None else None
+            if info is not None:
+                grouped_writer['info'] = DefaultInfoWriter(info, sheet=sheet)
+                workbook = grouped_writer['info'].write_to_workbook(workbook)
+                start_row = grouped_writer['info'].end_row
+            grouped_writer['sample'] = []
+            for caption, df in PydResults.export_tables(sample_results):
+                writer = DefaultTableWriter(df, sheet=sheet, caption=caption)
+                workbook = writer.write_to_workbook(workbook, start_row=start_row)
+                grouped_writer['sample'].append(writer)
+                start_row = writer.end_row
             self.result_writers.append(grouped_writer)
         return workbook
+    
 
 __all__ = ["DefaultProcedureManager"]
