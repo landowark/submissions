@@ -259,10 +259,10 @@ class PydProcedureTypeResultsTypeAssociation(PydAbstract):
     sheet_name: str = Field(default="Results", description="Sheet name used for this results set.")
     start_row: int = Field(default=1, description="Default row to begin writing parsing data.")
     always_used: bool = Field(default=True, description="Whether this results type is required for the procedure type.")
-    saved_settings: dict = Field(default_factory=dict, description="Static config passed to parsers and writers for this pairing.")
+    saved_settings: dict = Field(default_factory=dict)
     parse_kwargs: dict = Field(default_factory=dict, description="Extra keyword args passed when creating the parser.")
-    info_exclude_order: dict = Field(default_factory=dict, description="Order and exclude for results summary info.")
-    sample_exclude_order: dict = Field(default_factory=dict, description="Order and exclude for results samples.")
+    info_exclude_order: dict = Field(default_factory=dict)
+    sample_exclude_order: dict = Field(default_factory=dict)
     required_fields: List[str] = Field(default_factory=list, description="Fields required to validate or parse this results type.")
     sort_order: int = Field(default=0, description="Ordering hint for display or processing.")
 

@@ -173,13 +173,18 @@ class DefaultProcedureManager(DefaultManager):
                 continue
             sheet = first.write_sheet_name
             start_row = 1
-            info = info_result.export_info if info_result is not None else None
+            # NOTE: The procedure type's lists for this results type, for the export (caller "writer").
+            procedure = self.pyd.sql_instance
+            info = info_result.arranged_info(exclude=procedure.results_info_exclude(resulttype_name, "writer"),
+                                            order=procedure.results_info_order(resulttype_name, "writer")) if info_result is not None else None
             if info is not None:
                 grouped_writer['info'] = DefaultInfoWriter(info, sheet=sheet)
                 workbook = grouped_writer['info'].write_to_workbook(workbook)
                 start_row = grouped_writer['info'].end_row
             grouped_writer['sample'] = []
-            for caption, df in PydResults.export_tables(sample_results):
+            for caption, df in PydResults.export_tables(sample_results,
+                                                        exclude=procedure.results_sample_exclude(resulttype_name, "writer"),
+                                                        order=procedure.results_sample_order(resulttype_name, "writer")):
                 writer = DefaultTableWriter(df, sheet=sheet, caption=caption)
                 workbook = writer.write_to_workbook(workbook, start_row=start_row)
                 grouped_writer['sample'].append(writer)

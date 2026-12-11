@@ -234,7 +234,7 @@ def _qubit_export_info(result: PydResults) -> None:
     """
     return None
 
-def _diomni_pcr_export_tables(results: List[PydResults]) -> List[tuple[str | None, DataFrame]]:
+def _diomni_pcr_export_tables(results: List[PydResults], exclude=None, order=None) -> List[tuple[str | None, DataFrame]]:
     """
     One table per sheet of the Diomni workbook (the keys of each result), captioned with the sheet's name: a row per
     sample and target. Port of DiomniPCRSampleWriter.create_results_dataframes.
@@ -252,7 +252,8 @@ def _diomni_pcr_export_tables(results: List[PydResults]) -> List[tuple[str | Non
                 rows.append({"Sample ID": result.export_sample_id, "Target": target,
                                 **(data if isinstance(data, dict) else {"value": data})})
         if rows:
-            tables.append((sheet, PydResults.format_dataframe(DataFrame(rows))))
+            df = PydResults.arrange_columns(DataFrame(rows), exclude=exclude, order=order)
+            tables.append((sheet, PydResults.format_dataframe(df)))
     return tables
     
     
@@ -1135,7 +1136,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.sql_instance.equipment_order(caller = caller)
 
-    def export_info(self, , caller: Literal["details", "writer"] = "details") -> dict:
+    def export_info(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
         The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
         fields, but the export has always listed it last).
@@ -1144,16 +1145,16 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         output['comment'] = self.comment_text(self.comment)
         return output
 
-    def results_info_exclude(self, , caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+    def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.resultstype_info_exclude(caller=caller).get(resultstype_name, [])
 
     def results_info_order(self, resultstype_name: str) -> List[str]:
             return self.parent_type.resultstype_info_order.get(resultstype_name, [])
 
-    def results_sample_exclude(self, caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+    def results_sample_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
             return self.parent_type.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
     
-    def results_sample_order(self, caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+    def results_sample_order(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
             return self.parent_type.resultstype_sample_order(caller=caller).get(resultstype_name, [])
 
     def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
@@ -1641,7 +1642,6 @@ class PydClientSubmission(PydConcrete):
         output['comment'] = self.comment_text(self.comment)
         return output
 
-    @property
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         One row per rank from 1 to max_sample_rank, empty ones blank: the export's sample table.

@@ -3360,7 +3360,7 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         return self._sample_exclude_order or []
 
     # NOTE: How far back discover_fields looks for result keys (as the submission / procedure type lists do).
-    discovery_days = 30
+    discovery_days = 90
 
     def discover_fields(self, kind: Literal["info", "sample"], days: int | None = None) -> List[str]:
         """
