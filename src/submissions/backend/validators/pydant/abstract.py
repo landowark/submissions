@@ -284,8 +284,8 @@ class PydProcedureType(PydAbstract):
     sample_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Sample fields to write on export", repr=False)
     reagent_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Reagent fields to write on export", repr=False)
     equipment_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Equipment fields to write on export", repr=False)
-    results_info_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results info fields order to write.", repr=False)
-    results_sample_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results sample fields order to write.", repr=False)
+    resultstype_info_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results info fields order to write.", repr=False)
+    resultstype_sample_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results sample fields order to write.", repr=False)
 
     @field_validator("submissiontype", "resultstype", "equipmentrole", "reagentrole", mode="before")
     @classmethod

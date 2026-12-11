@@ -1445,7 +1445,7 @@ class ProcedureType(BaseClass):
         return {i.resultstype.name: i.sample_exclude_order for i in self.proceduretyperesultstypeassociation}
 
     @resultstype_sample_exclude_order.setter
-    def resultstype_info_exclude_order(self, value: dict):
+    def resultstype_sample_exclude_order(self, value: dict):
         if not isinstance(value, dict):
             raise ValueError(f"Improper value type: {type(value)} for setting results_info_exclude_order. Use dictionary")
         for key in value.keys():
@@ -1482,23 +1482,22 @@ class ProcedureType(BaseClass):
         prelim = [item for item in self.equipment_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
-    def results_info_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+    def resultstype_info_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
         prelim = self.resultstype_info_exclude_order
         return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
     
-    def results_info_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+    def resultstype_info_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
         prelim = self.resultstype_info_exclude_order
-        return {key: sorted([item['name'] for item in value if item[caller]], key=lambda x: x['index']) for key, value in prelim.items()}
+        return {key: [item['name'] for item in sorted(value, key=lambda x: x['index']) if item[caller]] for key, value in prelim.items()}
 
-    def results_sample_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+    def resultstype_sample_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
         prelim = self.resultstype_sample_exclude_order
         return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
     
-    def results_sample_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+    def resultstype_sample_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
         prelim = self.resultstype_sample_exclude_order
-        return {key: sorted([item['name'] for item in value if item[caller]], key=lambda x: x['index']) for key, value in prelim.items()}
+        return {key: [item['name'] for item in sorted(value, key=lambda x: x['index']) if item[caller]] for key, value in prelim.items()}
 
-        
 
 class Procedure(BaseClass):
     """
@@ -2663,7 +2662,7 @@ class Procedure(BaseClass):
         return self.parent_type.equipment_exclude(caller = caller)
 
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
-        return self.parent_type.equipment_order
+        return self.parent_type.equipment_order(caller=caller)
 
     def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.resultstype_info_exclude(caller = caller).get(resultstype_name, [])
@@ -3331,28 +3330,28 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         return self._parser_kwargs or {}
 
     @property
-    def info_exclude_order(self) -> dict:
+    def info_exclude_order(self) -> list:
         """
         Get any kwargs that should be fed into the writer when reading this results type.
 
         :return: self._writer_kwargs or {}
         :rtype: dict 
         """
-        return self._info_exclude_order or {}
+        return self._info_exclude_order or []
 
     @info_exclude_order.setter
     def info_exclude_order(self, value: list):
         self._info_exclude_order = self.validate_write_exclude(value)
 
     @property
-    def sample_exclude_order(self) -> dict:
+    def sample_exclude_order(self) -> list:
         """
         Get any kwargs that should be fed into the writer when reading this results type.
 
         :return: self._writer_kwargs or {}
         :rtype: dict 
         """
-        return self._sample_exclude_order or {}
+        return self._sample_exclude_order or []
 
     @sample_exclude_order.setter
     def sample_exclude_order(self, value: list):
