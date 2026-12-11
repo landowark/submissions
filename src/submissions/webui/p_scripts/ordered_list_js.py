@@ -40,7 +40,12 @@ def order_list_script():
 
     def report(item):
         container = item.closest(".order-list-container")
-        window.pywebview.api.update_instrumentedattribute(container.id, current(item))
+        # NOTE: A list for one key of a dict-valued field (e.g. one results type's) carries data-key.
+        key = container.dataset.key
+        if key:
+            window.pywebview.api.update_results_order(container.id, key, current(item))
+        else:
+            window.pywebview.api.update_instrumentedattribute(container.id, current(item))
 
     def on_dragstart(event):
         item = item_of(event.target)

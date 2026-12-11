@@ -95,6 +95,14 @@ def manager_page_script():
                     api().remove_relationship(field, option.value)
             destination.appendChild(option)
 
+    async def show_order_lists(select):
+        # NOTE: A selected item's settings (a results type's order lists); empty for lists that have none.
+        field = select.dataset.field
+        row = document.getElementById(field + "_orderRow")
+        html = await api().get_results_order_form(field, select.value)
+        if row is not None:
+            row.innerHTML = html or ""
+
     async def show_association_form(select):
         field = select.dataset.field
         html = await api().get_association_form(field, select.value)
@@ -115,6 +123,8 @@ def manager_page_script():
             select_object(target.value)
         elif target.classList.contains("association-available"):
             show_association_form(target)
+        elif target.classList.contains("association-selected"):
+            show_order_lists(target)
         elif target.dataset.field and target.closest("form.associationForm") is None:
             # NOTE: Fields inside an association form belong to the association; they're sent when it's added.
             field_changed(target)

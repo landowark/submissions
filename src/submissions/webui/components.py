@@ -75,10 +75,13 @@ def _relationship_list(field: str, item: dict):
 
 
 def _association_list(field: str, item: dict):
-    return h.div(id=field, class_="dual-listbox-container associationlist")[
+    return h.fragment[h.div(id=field, class_="dual-listbox-container associationlist")[
         h.div(class_="selected-list list-panel")[
             h.h4["Selected Options"],
-            h.select(id=f"{field}_selectedOptions", size="10")[_options(item["value"])],
+            # NOTE: Clicking a selected item can show its settings below (see ManagerForm.get_results_order_form).
+            h.select(id=f"{field}_selectedOptions", size="10", class_="association-selected", data_field=field)[
+                _options(item["value"])
+            ],
         ],
         h.div(class_="controls")[
             h.button(type="button", id=f"{field}_addSelected", name=field, class_="addSelectedBtn association")["<"],
@@ -87,11 +90,14 @@ def _association_list(field: str, item: dict):
         h.div(class_="available-list list-panel")[
             h.h4["Available Options"],
             h.select(id=f"{field}_availableOptions", multiple=True, size="10", class_="association-available",
-                     data_field=field)[
+                    data_field=field)[
                 _options(item["excluded"])
             ],
         ],
         h.form(id=f"{field}association_Form", class_="associationForm"),
+    ],
+        # NOTE: Filled when a selected item is clicked (e.g. a results type's order lists).
+        h.div(id=f"{field}_orderRow", class_="order-row"),
     ]
 
 def _active_name_cards(items: List[dict]):
@@ -101,6 +107,20 @@ def _active_name_cards(items: List[dict]):
         h.input(type="checkbox", class_="writer-order-check", id=f"{item['name']}-writer-box", name=item['name'], checked=item['writer'], title="Show in the export file."),
         h.span(class_="order-span")[item['name']]
     ] for item in items)
+
+def _keyed_order_column(field: str, key: str, title: str, items: List[dict]):
+    """
+    One order list for one key of a dict-valued ordering field, e.g. ProcedureType.resultstype_sample_exclude_order
+    for "Qubit". The container carries data-key, so ordered_list_js sends changes to update_results_order.
+    """
+    return h.div(class_="order-column")[
+        h.label(style="font-size: medium;")[title],
+        h.div(id=field, class_="order-list-container", data_key=key)[
+            h.ul(class_="list-panel", align="center")[
+                _active_name_cards(items) if items else h.li["No fields found in recent results."]
+            ]
+        ],
+    ]
 
 def _order_active_list(field: str, item: dict):
     return h.div(id=field, class_="order-list-container")[
@@ -178,4 +198,4 @@ def _render_dataframe(df: DataFrame, index: bool = False):
 
 __all__ = ["_plain", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
            "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe", "default_head",
-           "_option"]
+           "_option", "_keyed_order_column"]

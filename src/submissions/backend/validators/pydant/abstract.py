@@ -162,7 +162,7 @@ class PydSubmissionType(PydAbstract):
         """
         if not value:
             from .concrete import PydSample, PydClientSubmissionSampleAssociation
-            keys = list(set(list(PydSample.model_fields.keys()) + list(PydClientSubmissionSampleAssociation.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydSample.model_fields.keys()) + list(PydClientSubmissionSampleAssociation.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
@@ -174,7 +174,7 @@ class PydSubmissionType(PydAbstract):
         """
         if not value:
             from .concrete import PydClientSubmission
-            keys = list(set(list(PydClientSubmission.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydClientSubmission.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
@@ -309,7 +309,7 @@ class PydProcedureType(PydAbstract):
         """
         if not value:
             from .concrete import PydProcedure
-            keys = list(set(list(PydProcedure.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydProcedure.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
@@ -321,7 +321,7 @@ class PydProcedureType(PydAbstract):
         """
         if not value:
             from .concrete import PydSample, PydProcedureSampleAssociation
-            keys = list(set(list(PydSample.model_fields.keys()) + list(PydProcedureSampleAssociation.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydSample.model_fields.keys()) + list(PydProcedureSampleAssociation.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
@@ -333,7 +333,7 @@ class PydProcedureType(PydAbstract):
         """
         if not value:
             from .concrete import PydReagentLot, PydProcedureReagentLotAssociation
-            keys = list(set(list(PydReagentLot.model_fields.keys()) + list(PydProcedureReagentLotAssociation.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydReagentLot.model_fields.keys()) + list(PydProcedureReagentLotAssociation.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
@@ -345,7 +345,7 @@ class PydProcedureType(PydAbstract):
         """
         if not value:
             from .concrete import PydEquipment, PydProcedureEquipmentAssociation
-            keys = list(set(list(PydEquipment.model_fields.keys()) + list(PydProcedureEquipmentAssociation.model_fields.keys())))
+            keys = list(dict.fromkeys(list(PydEquipment.model_fields.keys()) + list(PydProcedureEquipmentAssociation.model_fields.keys())))
             value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 

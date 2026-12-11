@@ -76,6 +76,40 @@ class ManagerForm(object):
         return self._pydant.create_manager_form()
 
     @on_window_thread
+    def get_results_order_form(self, field: str, resultstype: str) -> str:
+        """
+        A results type's two order lists (info and sample fields, each with details / writer boxes), shown under the
+        procedure type's results types when one is clicked in Selected Options. Other association lists: nothing.
+        The lists are the unsaved edits if there are any, else the saved ones, plus fields found in recent results.
+        """
+        if field != "resultstype" or self._pydant is None or not resultstype:
+            return ""
+        sql = getattr(self._pydant, "sql_instance", None)
+        assoc = next((item for item in (getattr(sql, "proceduretyperesultstypeassociation", None) or [])
+                    if item.resultstype.name == resultstype), None)
+        columns = []
+        for kind, label in (("info", "info fields"), ("sample", "sample fields")):
+            field_name = f"resultstype_{kind}_exclude_order"
+            pending = (getattr(self._pydant, field_name, None) or {}).get(resultstype)
+            if assoc is not None:
+                items = assoc.order_items(kind, stored=pending)
+            else:
+                # NOTE: Added but not saved yet: no results to look at.
+                items = [dict(item, index=ii) for ii, item in enumerate(pending or [])]
+            columns.append(_keyed_order_column(field_name, resultstype, f"{resultstype} {label}", items))
+        return _plain(h.fragment[columns])
+
+    @on_window_thread
+    def update_results_order(self, field: str, resultstype: str, items: list) -> None:
+        """
+        Stores one results type's order list (sent by ordered_list_js); the other types' lists are left as they are.
+        Saved with Submit, like the other fields.
+        """
+        lists = dict(getattr(self._pydant, field, None) or {})
+        lists[resultstype] = items
+        setattr(self._pydant, field, lists)
+
+    @on_window_thread
     def update_instrumentedattribute(self, field: str, value: str) -> None:
         self._pydant.update_instrumentedattribute(field, value)
 
