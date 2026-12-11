@@ -757,22 +757,18 @@ class SubmissionType(BaseClass):
         # sorted() walks the JSON column by index forever (column[0], column[1], ... never end).
         return cls._info_exclude_order
 
-    @property
-    def info_exclude(self) -> List[str]:
-        return [item['name'] for item in self.info_exclude_order if not item['active']]
+    def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.info_exclude_order if not item[caller]]
 
-    @property
-    def info_order(self) -> List[str]:
-        prelim = [item for item in self.info_exclude_order if item['active']]
+    def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.info_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
-    @property
-    def sample_exclude(self) -> List[str]:
-        return [item['name'] for item in self.sample_exclude_order if not item['active']]
+    def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.sample_exclude_order if not item[caller]]
 
-    @property
-    def sample_order(self) -> List[str]:
-        prelim = [item for item in self.sample_exclude_order if item['active']]
+    def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.sample_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
 
@@ -1437,41 +1433,76 @@ class ProcedureType(BaseClass):
         # sorted() walks the JSON column by index forever (column[0], column[1], ... never end).
         return cls._equipment_exclude_order
 
-    @property
-    def info_exclude(self) -> List[str]:
-        return [item['name'] for item in self.info_exclude_order if not item['active']]
+    @hybrid_property
+    def resultstype_info_exclude_order(self):
+        return {i.resultstype.name: i.info_exclude_order for i in self.proceduretyperesultstypeassociation}
 
-    @property
-    def info_order(self) -> List[str]:
-        prelim = [item for item in self.info_exclude_order if item['active']]
+    @resultstype_info_exclude_order.setter
+    def resultstype_info_exclude_order(self, value: dict):
+        if not isinstance(value, dict):
+            raise ValueError(f"Improper value type: {type(value)} for setting results_info_exclude_order. Use dictionary")
+        for key in value.keys():
+            assoc = next((item for item in self.proceduretyperesultstypeassociation if item.resultstype.name == key), None)
+            if assoc is not None:
+                assoc.info_exclude_order = value.get(key, [])
+
+    @hybrid_property
+    def resultstype_sample_exclude_order(self):
+        return {i.resultstype.name: i.sample_exclude_order for i in self.proceduretyperesultstypeassociation}
+
+    @resultstype_sample_exclude_order.setter
+    def resultstype_info_exclude_order(self, value: dict):
+        if not isinstance(value, dict):
+            raise ValueError(f"Improper value type: {type(value)} for setting results_info_exclude_order. Use dictionary")
+        for key in value.keys():
+            assoc = next((item for item in self.proceduretyperesultstypeassociation if item.resultstype.name == key), None)
+            if assoc is not None:
+                assoc.sample_exclude_order = value.get(key, [])
+
+
+    def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.info_exclude_order if not item[caller]]
+
+    def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.info_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
-    @property
-    def sample_exclude(self) -> List[str]:
-        return [item['name'] for item in self.sample_exclude_order if not item['active']]
+    def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.sample_exclude_order if not item[caller]]
 
-    @property
-    def sample_order(self) -> List[str]:
-        prelim = [item for item in self.sample_exclude_order if item['active']]
+    def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.sample_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
-    @property
-    def reagent_exclude(self) -> List[str]:
-        return [item['name'] for item in self.reagent_exclude_order if not item['active']]
+    def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.reagent_exclude_order if not item[caller]]
 
-    @property
-    def reagent_order(self) -> List[str]:
-        prelim = [item for item in self.reagent_exclude_order if item['active']]
+    def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.reagent_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
-    @property
-    def equipment_exclude(self) -> List[str]:
-        return [item['name'] for item in self.equipment_exclude_order if not item['active']]
+    def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return [item['name'] for item in self.equipment_exclude_order if not item[caller]]
 
-    @property
-    def equipment_order(self) -> List[str]:
-        prelim = [item for item in self.equipment_exclude_order if item['active']]
+    def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        prelim = [item for item in self.equipment_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
+
+    def results_info_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        prelim = self.resultstype_info_exclude_order
+        return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
+    
+    def results_info_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        prelim = self.resultstype_info_exclude_order
+        return {key: sorted([item['name'] for item in value if item[caller]], key=lambda x: x['index']) for key, value in prelim.items()}
+
+    def results_sample_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        prelim = self.resultstype_sample_exclude_order
+        return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
+    
+    def results_sample_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        prelim = self.resultstype_sample_exclude_order
+        return {key: sorted([item['name'] for item in value if item[caller]], key=lambda x: x['index']) for key, value in prelim.items()}
     
 
 class Procedure(BaseClass):
@@ -2615,37 +2646,41 @@ class Procedure(BaseClass):
     def parent_type(self):
         return self.proceduretype
 
-    @property
-    def info_exclude(self) -> List[str]:
-        return self.parent_type.info_exclude
+    def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.info_exclude(caller = caller)
 
-    @property
-    def info_order(self) -> List[str]:
-        return self.parent_type.info_order
+    def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.info_order(caller = caller)
 
-    @property
-    def sample_exclude(self) -> List[str]:
-        return self.parent_type.sample_exclude
+    def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.sample_exclude(caller = caller)
 
-    @property
-    def sample_order(self) -> List[str]:
-        return self.parent_type.sample_order
+    def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.sample_order(caller = caller)
 
-    @property
-    def reagent_exclude(self) -> List[str]:
-        return self.parent_type.reagent_exclude
+    def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.reagent_exclude(caller = caller)
 
-    @property
-    def reagent_order(self) -> List[str]:
-        return self.parent_type.reagent_order
+    def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.reagent_order(caller = caller)
 
-    @property
-    def equipment_exclude(self) -> List[str]:
-        return self.parent_type.equipment_exclude
+    def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.equipment_exclude(caller = caller)
 
-    @property
-    def equipment_order(self) -> List[str]:
+    def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.equipment_order
+
+    def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.parent_type.resultstype_info_exclude(caller = caller).get(resultstype_name, [])
+
+    def results_info_order(self, resultstype_name: str , caller: Literal["details", "writer"] = "details") -> List[str]:
+            return self.parent_type.resultstype_info_order(caller = caller).get(resultstype_name, [])
+
+    def results_sample_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
+            return self.parent_type.resultstype_sample_exclude(caller = caller).get(resultstype_name, [])
+    
+    def results_sample_order(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
+            return self.parent_type.resultstype_sample_order(caller = caller).get(resultstype_name, [])
 
 
 @event.listens_for(Procedure.proceduresampleassociation, "append")
@@ -3136,7 +3171,8 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
     resultstype_id = Column(INTEGER, ForeignKey("_resultstype.id"), primary_key=True)  #: id of associated resultstype
     _proceduretype = relationship(ProcedureType, back_populates="proceduretyperesultstypeassociation")
     _resultstype = relationship("ResultsType", back_populates="resultstypeproceduretypeassociation")
-    _writer_kwargs = Column(JSON) #: Settings used by the results writer.
+    _info_exclude_order = Column(JSON) #: Exclude order used by the results info writer.
+    _sample_exclude_order = Column(JSON) #: Exclude order used by the results sample writer.
     _parser_kwargs = Column(JSON) #: Settings used by the results parser.
     _detail_kwargs = Column(JSON) #: Settings used when displaying plate map in details.
     _saved_settings = Column(JSON)
@@ -3299,14 +3335,32 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         return self._parser_kwargs or {}
 
     @property
-    def writer_kwargs(self) -> dict:
+    def info_exclude_order(self) -> dict:
         """
         Get any kwargs that should be fed into the writer when reading this results type.
 
         :return: self._writer_kwargs or {}
         :rtype: dict 
         """
-        return self._writer_kwargs or {}
+        return self._info_exclude_order or {}
+
+    @info_exclude_order.setter
+    def info_exclude_order(self, value: list):
+        self._info_exclude_order = self.validate_write_exclude(value)
+
+    @property
+    def sample_exclude_order(self) -> dict:
+        """
+        Get any kwargs that should be fed into the writer when reading this results type.
+
+        :return: self._writer_kwargs or {}
+        :rtype: dict 
+        """
+        return self._sample_exclude_order or {}
+
+    @sample_exclude_order.setter
+    def sample_exclude_order(self, value: list):
+        self._sample_exclude_order = self.validate_write_exclude(value)
 
     @property
     def detail_kwargs(self) -> dict:

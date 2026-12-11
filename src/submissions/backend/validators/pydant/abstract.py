@@ -6,7 +6,7 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from numpy import array as nparray, ndenumerate
 from datetime import timedelta, date
-from typing import Generator, List, TYPE_CHECKING, Literal, Annotated
+from typing import Generator, List, TYPE_CHECKING, Literal, Annotated, Dict
 from pydantic import field_validator, Field
 from backend.validators.pydant import PydAbstract, RelationshipField, OrderInputField
 from backend.validators.shared import coerce_none_to_na, booleanize
@@ -259,7 +259,8 @@ class PydProcedureTypeResultsTypeAssociation(PydAbstract):
     always_used: bool = Field(default=True, description="Whether this results type is required for the procedure type.")
     saved_settings: dict = Field(default_factory=dict, description="Static config passed to parsers and writers for this pairing.")
     parse_kwargs: dict = Field(default_factory=dict, description="Extra keyword args passed when creating the parser.")
-    write_kwargs: dict = Field(default_factory=dict, description="Extra keyword args passed when creating the writer.")
+    info_exclude_order: dict = Field(default_factory=dict, description="Order and exclude for results summary info.")
+    sample_exclude_order: dict = Field(default_factory=dict, description="Order and exclude for results samples.")
     required_fields: List[str] = Field(default_factory=list, description="Fields required to validate or parse this results type.")
     sort_order: int = Field(default=0, description="Ordering hint for display or processing.")
 
@@ -281,6 +282,8 @@ class PydProcedureType(PydAbstract):
     sample_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Sample fields to write on export", repr=False)
     reagent_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Reagent fields to write on export", repr=False)
     equipment_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Equipment fields to write on export", repr=False)
+    results_info_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results info fields order to write.", repr=False)
+    results_sample_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results sample fields order to write.", repr=False)
 
     @field_validator("submissiontype", "resultstype", "equipmentrole", "reagentrole", mode="before")
     @classmethod

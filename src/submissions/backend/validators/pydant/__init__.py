@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_va
 from pydantic_core import core_schema
 from pydantic.fields import FieldInfo
 from datetime import date, datetime
-from typing import Any, Generator, List, Generic, TypeVar, Annotated, get_args, get_origin, ClassVar
+from typing import Any, Callable, Generator, List, Generic, Literal, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
 from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys, handle_results
 from backend.db import models
@@ -643,8 +643,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         
         return sort_dict_by_list(output, self.class_config.key_value_order)
 
-    @property
-    def info_dict(self) -> dict:
+    def info_dict(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
         This object's own fields for an info block (details page, export): improved_dict without the model's excluded
         fields or the type's info_exclude, in the type's info_order.
@@ -653,7 +652,11 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         def stored(name: str) -> list:
             try:
-                return list(getattr(self, name) or [])
+                func: Callable = getattr(self, name)
+                if func:
+                    return func(caller)
+                else:
+                    return []
             except AttributeError:
                 return []
         excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', [])) | set(stored('info_exclude'))

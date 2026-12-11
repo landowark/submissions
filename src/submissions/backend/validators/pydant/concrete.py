@@ -7,7 +7,7 @@ from re import compile as rcompile
 from csv import writer as csvwriter
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Dict, Generator, List, Tuple, TYPE_CHECKING, Union, ClassVar
+from typing import Annotated, Any, Dict, Generator, List, Literal, Tuple, TYPE_CHECKING, Union, ClassVar
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, computed_field, model_validator
 from backend.validators import RSLNamer
 from backend.validators.shared import coerce_none_to_na, parse_optional_datetime, booleanize, parse_expiry
@@ -961,7 +961,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             output['reagent'] = sort_by_attr_or_key(output['reagent'], "reagentrole")
         except KeyError as e:
             pass
-        return sort_dict_by_list(output, self.sql_instance.parent_type.info_order)
+        return output
 
     def make_procedure_platemap(self, creation: bool = False) -> h.Element:
         """
@@ -1031,37 +1031,30 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     def used_reagentlots(self) -> List[str]:
         return [item.name for item in self.sql_instance.reagentlot]
 
-    @property
-    def info_exclude(self) -> List[str]:
-        return self.sql_instance.info_exclude
+    def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.info_exclude(caller=caller)
+
+    def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.info_order(caller = caller)
+
+    def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.sample_exclude(caller = caller)
+
+    def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.sample_order(caller = caller)
+
+    def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.reagent_exclude(caller = caller)
+
+    def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.reagent_order(caller = caller)
+
+    def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.equipment_exclude(caller = caller)
 
     @property
-    def info_order(self) -> List[str]:
-        return self.sql_instance.info_order
-
-    @property
-    def sample_exclude(self) -> List[str]:
-        return self.sql_instance.sample_exclude
-
-    @property
-    def sample_order(self) -> List[str]:
-        return self.sql_instance.sample_order
-
-    @property
-    def reagent_exclude(self) -> List[str]:
-        return self.sql_instance.reagent_exclude
-
-    @property
-    def reagent_order(self) -> List[str]:
-        return self.sql_instance.reagent_order
-
-    @property
-    def equipment_exclude(self) -> List[str]:
-        return self.sql_instance.equipment_exclude
-
-    @property
-    def equipment_order(self) -> List[str]:
-        return self.sql_instance.equipment_order
+    def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.equipment_order(caller = caller)
 
     @property
     def export_info(self) -> dict:
@@ -1072,6 +1065,18 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         output = self.info_dict
         output['comment'] = self.comment_text(self.comment)
         return output
+
+    def results_info_exclude(self, resultstype_name: str) -> List[str]:
+        return self.parent_type.resultstype_info_exclude.get(resultstype_name, [])
+
+    def results_info_order(self, resultstype_name: str) -> List[str]:
+            return self.parent_type.resultstype_info_order.get(resultstype_name, [])
+
+    def results_sample_exclude(self, resultstype_name: str) -> List[str]:
+            return self.parent_type.resultstype_sample_exclude.get(resultstype_name, [])
+    
+    def results_sample_order(self, resultstype_name: str) -> List[str]:
+            return self.parent_type.resultstype_sample_order.get(resultstype_name, [])
 
     @property
     def reagentlot_table(self) -> DataFrame:
@@ -1150,7 +1155,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             element = h.body
         body = element[
             h.h2[h.u[f"Procedure Details for { handle_results(dict_['name']) }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
             h.details(open=True, id=f"{dict_['name']}_comments")[
                 h.summary[h.button(type="button")[h.h3[h.u["Comments:"]]]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1527,21 +1532,17 @@ class PydClientSubmission(PydConcrete):
                 continue
             self.comment.append(comment)
 
-    @property
-    def info_exclude(self) -> List[str]:
-        return self.sql_instance.info_exclude
+    def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.info_exclude(caller = caller)
 
-    @property
-    def info_order(self) -> List[str]:
-        return self.sql_instance.info_order
+    def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.info_order(caller = caller)
 
-    @property
-    def sample_exclude(self) -> List[str]:
-        return self.sql_instance.sample_exclude
+    def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.sample_exclude(caller = caller)
 
-    @property
-    def sample_order(self) -> List[str]:
-        return self.sql_instance.sample_order
+    def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        return self.sql_instance.sample_order(caller = caller)
 
     # @property
     # def info_dict(self) -> dict:
@@ -1553,27 +1554,25 @@ class PydClientSubmission(PydConcrete):
     #     output['comment'] = self.comment_text(self.comment)
     #     return output
 
-    @property
-    def sample_table(self) -> DataFrame:
+    def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
-        return self._table(samples, exclude=self.sample_exclude, order=self.sample_order)
+        return self._table(samples, exclude=self.sample_exclude(caller = caller), order=self.sample_order(caller = caller))
    
-    @property
-    def export_info(self) -> dict:
+    def export_info(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
         The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
         fields, but the export has always listed it last).
         """
-        output = self.info_dict
+        output = self.info_dict(caller = caller)
         output['comment'] = self.comment_text(self.comment)
         return output
 
     @property
-    def padded_sample_table(self) -> DataFrame:
+    def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         One row per rank from 1 to max_sample_rank, empty ones blank: the export's sample table.
         """
-        return self._table(self.padded_samples, exclude=self.sample_exclude, order=self.sample_order)
+        return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
     @property
     def padded_samples(self) -> List[PydClientSubmissionSampleAssociation]:
@@ -1599,7 +1598,7 @@ class PydClientSubmission(PydConcrete):
             element = h.body
         body = element[
             h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller = "details").items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))

@@ -57,21 +57,21 @@ class DefaultProcedureManager(DefaultManager):
                 self.pyd.sample = [sample.to_pydantic() for sample in input_object.sample]
                 self.pyd.results = [result.to_pydantic() for result in input_object.results]
 
-    @property
-    def reagent_exclude(self) -> List[str]:
-        return self.pyd.reagent_exclude
+    # @property
+    # def reagent_exclude(self) -> List[str]:
+    #     return self.pyd.reagent_exclude
 
-    @property
-    def reagent_order(self) -> List[str]:
-        return self.pyd.reagent_order
+    # @property
+    # def reagent_order(self) -> List[str]:
+    #     return self.pyd.reagent_order
 
-    @property
-    def equipment_exclude(self) -> List[str]:
-        return self.pyd.equipment_exclude
+    # @property
+    # def equipment_exclude(self) -> List[str]:
+    #     return self.pyd.equipment_exclude
 
-    @property
-    def equipment_order(self) -> List[str]:
-        return self.pyd.equipment_order
+    # @property
+    # def equipment_order(self) -> List[str]:
+    #     return self.pyd.equipment_order
 
     # def _order_names(self, field: str, active: bool) -> list[str]:
     #     """
@@ -142,8 +142,9 @@ class DefaultProcedureManager(DefaultManager):
 
     def write(self, workbook: Workbook) -> Workbook:
         from backend.db import Results
+        from backend.validators.pydant import PydResults
         sheet = f"{self.proceduretype.name[:20]} Quality"
-        self.info_writer = DefaultInfoWriter(self.pyd.export, sheet=sheet)
+        self.info_writer = DefaultInfoWriter(self.pyd.export_info, sheet=sheet)
         workbook = self.info_writer.write_to_workbook(workbook)
         self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table, sheet=sheet)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
