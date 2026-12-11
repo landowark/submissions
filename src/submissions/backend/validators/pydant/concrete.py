@@ -1146,16 +1146,16 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return output
 
     def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-        return self.parent_type.resultstype_info_exclude(caller=caller).get(resultstype_name, [])
+        return self.sql_instance.resultstype_info_exclude(caller=caller).get(resultstype_name, [])
 
     def results_info_order(self, resultstype_name: str) -> List[str]:
-            return self.parent_type.resultstype_info_order.get(resultstype_name, [])
+            return self.sql_instance.resultstype_info_order.get(resultstype_name, [])
 
     def results_sample_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.parent_type.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
+            return self.sql_instance.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
     
     def results_sample_order(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.parent_type.resultstype_sample_order(caller=caller).get(resultstype_name, [])
+            return self.sql_instance.resultstype_sample_order(caller=caller).get(resultstype_name, [])
 
     def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         return self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
