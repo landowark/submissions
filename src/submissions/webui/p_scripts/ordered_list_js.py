@@ -29,12 +29,12 @@ def order_list_script():
         container = item.closest(".order-list-container")
         order = []
         exclude = []
-        boxes = window.Array.prototype.slice.call(container.querySelectorAll(".order-check"))
-        for box in boxes:
+        details_boxes = window.Array.prototype.slice.call(container.querySelectorAll(".details-order-check"))
+        for box in details_boxes:
             if box.checked:
-                order.append({"name": box.name, "active": box.checked})
+                order.append({"name": box.name, "details": box.checked})
             else:
-                exclude.append({"name": box.name, "active": box.checked})
+                exclude.append({"name": box.name, "details": box.checked})
         values = order + exclude
         for ii, value in enumerate(values):
             value.update({"index":ii})
@@ -85,7 +85,7 @@ def order_list_script():
             report(dragged)
 
     def on_change(event):
-        if event.target.classList.contains("order-check"):
+        if event.target.classList.contains("details-order-check"):
             report(item_of(event.target))
 
     document.addEventListener("dragstart", on_dragstart)

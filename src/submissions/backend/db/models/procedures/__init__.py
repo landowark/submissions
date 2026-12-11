@@ -717,9 +717,8 @@ class SubmissionType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._sample_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
-
+        return self._sample_exclude_order or []
+        
     @sample_exclude_order.setter
     def sample_exclude_order(self, value: List[dict]):
         if value is None:
@@ -741,8 +740,7 @@ class SubmissionType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._info_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
+        return self._info_exclude_order or []
 
     @info_exclude_order.setter
     def info_exclude_order(self, value):
@@ -1345,8 +1343,7 @@ class ProcedureType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._sample_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
+        return self._sample_exclude_order or []
 
     @sample_exclude_order.setter
     def sample_exclude_order(self, value):
@@ -1369,8 +1366,7 @@ class ProcedureType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._info_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
+        return self._info_exclude_order or []
 
     @info_exclude_order.setter
     def info_exclude_order(self, value):
@@ -1393,8 +1389,7 @@ class ProcedureType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._reagent_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
+        return self._reagent_exclude_order or []
 
     @reagent_exclude_order.setter
     def reagent_exclude_order(self, value):
@@ -1417,9 +1412,8 @@ class ProcedureType(BaseClass):
         NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
         procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
         """
-        start = self._equipment_exclude_order or []
-        return sorted(start, key=lambda x: x['active'], reverse=True)
-
+        return self._equipment_exclude_order or []
+        
     @equipment_exclude_order.setter
     def equipment_exclude_order(self, value):
         if value is None:

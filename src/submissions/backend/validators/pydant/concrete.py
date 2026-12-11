@@ -1079,27 +1079,27 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             return self.parent_type.resultstype_sample_order.get(resultstype_name, [])
 
     @property
-    def reagentlot_table(self) -> DataFrame:
-        return self._table(self.reagentlot, exclude=self.reagent_exclude, order=self.reagent_order)
+    def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+        return self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
 
     @property
-    def equipment_table(self) -> DataFrame:
-        return self._table(self.equipment, exclude=self.equipment_exclude, order=self.equipment_order)
+    def equipment_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+        return self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
 
     @property
-    def sample_table(self) -> DataFrame:
+    def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         The procedure's samples only (the details page uses this when there's no plate map). See padded_sample_table.
         """
-        return self._table(self.sample, exclude=self.sample_exclude, order=self.sample_order)
+        return self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
     @property
-    def padded_sample_table(self) -> DataFrame:
+    def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         One row per well of the plate (or per rank, for a procedure type without a plate), empty ones blank: the
         export's sample table.
         """
-        return self._table(self.padded_samples, exclude=self.sample_exclude, order=self.sample_order)
+        return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
     @property
     def padded_samples(self) -> List[PydProcedureSampleAssociation]:
@@ -1496,7 +1496,7 @@ class PydClientSubmission(PydConcrete):
             output['contact_email'] = output['contact']['email']
         except TypeError:
             pass
-        return sort_dict_by_list(output, self.sql_instance.parent_type.info_order)
+        return output
 
     @property
     def filename_template(self):
@@ -1598,7 +1598,7 @@ class PydClientSubmission(PydConcrete):
             element = h.body
         body = element[
             h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller = "details").items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.export_info(caller = "details").items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1793,7 +1793,7 @@ class PydRun(PydConcrete):
             hidden = True
         body = element[
             h.h2[h.u[f"Run Details for { dict_['name'] }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict.items())],
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
             h.div(id=f"{dict_['name']}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))

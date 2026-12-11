@@ -832,19 +832,15 @@ class ClientSubmission(BaseClass, LogMixin):
     def parent_type(self):
         return self.submissiontype
 
-    @property
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.info_exclude(caller = caller)
 
-    @property
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.info_order(caller = caller)
 
-    @property
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.sample_exclude(caller = caller)
 
-    @property
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.parent_type.sample_order(caller = caller)
 
