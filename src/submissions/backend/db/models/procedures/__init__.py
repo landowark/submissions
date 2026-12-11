@@ -23,7 +23,7 @@ from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.mutable import MutableList
 from datetime import date, datetime, timedelta
 from tools import TimeFill, check_authorization, iterable_enforcer, setup_lookup, flatten_list, timezone, ResultsMode
-from typing import Any, Dict, Generator, List, TYPE_CHECKING, Optional, Tuple
+from typing import Any, Dict, Generator, List, TYPE_CHECKING, Literal, Optional, Tuple
 from .. import BaseClass, Base, ClientLab
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
@@ -1032,7 +1032,11 @@ class ProcedureType(BaseClass):
             if isinstance(output, tuple):
                 output = output[0]
             if isinstance(output, ResultsType):
-                assoc = ProcedureTypeResultsTypeAssociation(resultstype=output, proceduretype=self)
+                # NOTE: Keep the existing pairing for a results type already on this procedure type: a new one would
+                #  throw away its settings (order lists, saved_settings, parser / detail kwargs) on every save.
+                assoc = next((existing for existing in self.proceduretyperesultstypeassociation
+                            if existing.resultstype is output), None) \
+                    or ProcedureTypeResultsTypeAssociation(resultstype=output, proceduretype=self)
                 if assoc not in list_:
                     list_.append(assoc)
             elif isinstance(output, ProcedureTypeResultsTypeAssociation):
@@ -3341,7 +3345,9 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
 
     @info_exclude_order.setter
     def info_exclude_order(self, value: list):
-        self._info_exclude_order = self.validate_write_exclude(value)
+        value = list(value or [])
+        self.validate_write_exclude(value)
+        self._info_exclude_order = value
 
     @property
     def sample_exclude_order(self) -> list:
@@ -3353,9 +3359,49 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         """
         return self._sample_exclude_order or []
 
+    # NOTE: How far back discover_fields looks for result keys (as the submission / procedure type lists do).
+    discovery_days = 30
+
+    def discover_fields(self, kind: Literal["info", "sample"], days: int | None = None) -> List[str]:
+        """
+        Field names found in this procedure type's recent results of this results type: for "info", the keys of the
+        procedure-level results (as export_info writes them); for "sample", the columns of the sample-level tables
+        (PydResults.export_columns, so the list offers exactly what the export can write).
+        """
+        from backend.validators.pydant import PydResults
+        start = date.today() - timedelta(days=days if days is not None else self.discovery_days)
+        procedures = Procedure.query(start_date=start, proceduretype=self.proceduretype.name)
+        # NOTE: query returns None when nothing matches, or the object itself when exactly one does.
+        if not isinstance(procedures, list):
+            procedures = [procedures] if procedures is not None else []
+        name = self.resultstype.name
+        found = {}
+        for procedure in procedures:
+            if kind == "info":
+                for result in procedure.info_results.get(name, []):
+                    found.update(dict.fromkeys(result.export_info or {}))
+            else:
+                found.update(dict.fromkeys(PydResults.export_columns(procedure.sample_results.get(name, []))))
+        return list(found)
+
+    def order_items(self, kind: Literal["info", "sample"], days: int | None = None) -> List[dict]:
+        """
+        The info or sample order list for the manager: the stored items in their stored order, then fields found in
+        recent results that aren't stored yet (shown on details and written to the export until changed), with
+        index renumbered from the position.
+        """
+        stored = self.info_exclude_order if kind == "info" else self.sample_exclude_order
+        seen = set()
+        # NOTE: Collapse names stored more than once (first one wins).
+        items = [dict(item) for item in stored if not (item['name'] in seen or seen.add(item['name']))]
+        items += [dict(name=name, details=True, writer=True) for name in self.discover_fields(kind, days) if name not in seen]
+        return [dict(item, index=ii) for ii, item in enumerate(items)]
+   
     @sample_exclude_order.setter
     def sample_exclude_order(self, value: list):
-        self._sample_exclude_order = self.validate_write_exclude(value)
+        value = list(value or [])
+        self.validate_write_exclude(value)
+        self._sample_exclude_order = value
 
     @property
     def detail_kwargs(self) -> dict:

@@ -766,8 +766,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         
         for k in col_fields:
             v = improved.get(k)
-            if v is None:
-                continue
             class_attr = getattr_static(self._sql_class, k, None)
             if class_attr is None:
                 continue
@@ -775,9 +773,19 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 # NOTE: Ordering fields (OrderInputField) are stored through a hybrid's setter, so write those;
                 # skip every other hybrid as before. The list's position is the order, so renumber index from it.
                 if _get_order_marker(self.__class__.model_fields[k]) is not None and class_attr.fset is not None:
-                    v = [dict(item, index=ii) for ii, item in enumerate(v)]
+                    # NOTE: Read the field itself, not improved_dict: filter_field turns any dict without a 'value'
+                    #  key into None, which dropped the per-results-type lists ({results type: [items]}).
+                    v = getattr(self, k, None)
+                    if v is None:
+                        continue
+                    if isinstance(v, dict):
+                        v = {key: [dict(item, index=ii) for ii, item in enumerate(items or [])] for key, items in v.items()}
+                    else:
+                        v = [dict(item, index=ii) for ii, item in enumerate(v)]
                     if getattr(self.sql_instance, k) != v:
                         setattr(self.sql_instance, k, v)
+                continue
+            if v is None:
                 continue
             if hasattr(class_attr, "property"):
                 class_attr = class_attr.property

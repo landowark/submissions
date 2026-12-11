@@ -89,18 +89,22 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     _export_tables_by_type: ClassVar[dict] = {}
 
     @classmethod
-    def register_export(cls, resultstype: str, info=None, tables=None) -> None:
+    def register_export(cls, resultstype: str, info=None, tables=None, columns=None) -> None:
         """
         Gives a results type its own export layout.
 
         :param resultstype: The results type's name, e.g. "Diomni PCR".
         :param info: function(result: PydResults) -> dict | None, the Key | Value rows (None: no info block).
         :param tables: function(results: List[PydResults]) -> List[tuple[str | None, DataFrame]], captioned tables.
+        :param columns: function(results: List[PydResults]) -> List[str], the raw column names those tables can have
+        (what the type's sample order list offers). Give it whenever tables is given.
         """
         if info is not None:
             cls._export_info_by_type[resultstype] = info
         if tables is not None:
             cls._export_tables_by_type[resultstype] = tables
+        if columns is not None:
+            cls._export_columns_by_type[resultstype] = columns
 
     @property
     def resultstype_name(self) -> str:
@@ -121,6 +125,25 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return custom(self)
         result = self.result if isinstance(self.result, dict) else {}
         return {key: value for key, value in result.items() if key not in self.export_info_exclude}
+
+    _export_columns_by_type: ClassVar[dict] = {}
+    
+    @classmethod
+    def export_columns(cls, results: List[PydResults]) -> List[str]:
+        """
+        The raw column names (before display names) of the tables export_tables would make for these sample-level
+        results: what a results type's sample order list offers. Types with their own tables register their own.
+        """
+        results = list(results or [])
+        if not results:
+            return []
+        custom = cls._export_columns_by_type.get(results[0].resultstype_name)
+        if custom is not None:
+            return custom(results)
+        excluded = set(cls.export_sample_exclude) | {"sql_instance", "new", "excluded"}
+        columns = list(dict.fromkeys(key for result in results for key in result.export_record if key not in excluded))
+        return [key for key in cls.export_sample_order if key in columns] + [key for key in columns if key not in cls.export_sample_order]
+    
 
     @classmethod
     def export_tables(cls, results: List[PydResults]) -> List[tuple[str | None, DataFrame]]:
@@ -203,8 +226,20 @@ def _diomni_pcr_export_tables(results: List[PydResults]) -> List[tuple[str | Non
     
     
 PydResults.register_export("Qubit", info=_qubit_export_info)
-PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables)
-    
+def _diomni_pcr_export_columns(results: List[PydResults]) -> List[str]:
+    """
+    Every column the Diomni tables can have (one list for all its sheets): Sample ID, Target, then the targets' keys.
+    """
+    keys = dict.fromkeys(["Sample ID", "Target"])
+    for result in results:
+        for targets in (result.result.values() if isinstance(result.result, dict) else []):
+            for data in (targets.values() if isinstance(targets, dict) else []):
+                keys.update(dict.fromkeys(data if isinstance(data, dict) else ["value"]))
+    return list(keys)
+
+
+PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables, columns=_diomni_pcr_export_columns)
+            
 
 class PydReagentLot(PydConcrete):
 
