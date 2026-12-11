@@ -3381,16 +3381,17 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
                 for result in procedure.info_results.get(name, []):
                     found.update(dict.fromkeys(result.export_info or {}))
             else:
-                found.qupdate(dict.fromkeys(PydResults.export_columns(procedure.sample_results.get(name, []))))
+                found.update(dict.fromkeys(PydResults.export_columns(procedure.sample_results.get(name, []))))
         return list(found)
 
-    def order_items(self, kind: Literal["info", "sample"], days: int | None = None, , stored: List[dict] | None = None) -> List[dict]:
+    def order_items(self, kind: Literal["info", "sample"], days: int | None = None, stored: List[dict] | None = None) -> List[dict]:
         """
         The info or sample order list for the manager: the stored items in their stored order, then fields found in
         recent results that aren't stored yet (shown on details and written to the export until changed), with
         index renumbered from the position.
         """
-        stored = self.info_exclude_order if kind == "info" else self.sample_exclude_order
+        if stored is None:
+            stored = self.info_exclude_order if kind == "info" else self.sample_exclude_order
         seen = set()
         # NOTE: Collapse names stored more than once (first one wins).
         items = [dict(item) for item in stored if not (item['name'] in seen or seen.add(item['name']))]

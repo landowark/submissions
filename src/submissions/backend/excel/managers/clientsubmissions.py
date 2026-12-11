@@ -159,9 +159,9 @@ class DefaultClientSubmissionManager(DefaultManager):
     
     def write(self, workbook: Workbook) -> Workbook:
         sheet = self.pyd.class_config.write_sheet
-        self.info_writer = DefaultInfoWriter(self.pyd.export_info, sheet=sheet, title="Submitter Info")
+        self.info_writer = DefaultInfoWriter(self.pyd.export_info(caller="writer"), sheet=sheet, title="Submitter Info")
         workbook = self.info_writer.write_to_workbook(workbook)
-        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table, sheet=sheet, blank_zeros=True)
+        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table(caller="writer"), sheet=sheet, blank_zeros=True)
         workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
         return workbook
 

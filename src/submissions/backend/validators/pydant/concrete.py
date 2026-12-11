@@ -126,6 +126,33 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         result = self.result if isinstance(self.result, dict) else {}
         return {key: value for key, value in result.items() if key not in self.export_info_exclude}
 
+    @staticmethod
+    def arrange(data: dict, exclude: List[str] | None = None, order: List[str] | None = None) -> dict:
+        """
+        data less the keys in exclude, with order's keys first (in that order), then the rest as they were. Keys in
+        neither list are kept: they're new fields, shown until the type's list is changed (see order_items).
+        """
+        exclude = set(exclude or [])
+        order = [key for key in (order or []) if key in data and key not in exclude]
+        return {**{key: data[key] for key in order},
+                **{key: value for key, value in data.items() if key not in exclude and key not in order}}
+
+    @staticmethod
+    def arrange_columns(df: DataFrame, exclude: List[str] | None = None, order: List[str] | None = None) -> DataFrame:
+        """
+        arrange() for a table's (raw, not yet display-named) columns.
+        """
+        columns = list(PydResults.arrange(dict.fromkeys(df.columns), exclude=exclude, order=order))
+        return df[columns]
+
+    def arranged_info(self, exclude: List[str] | None = None, order: List[str] | None = None) -> dict | None:
+        """
+        export_info with a results type's info list applied (Procedure.results_info_exclude / _order). None: no block.
+        """
+        info = self.export_info
+        return None if info is None else self.arrange(info, exclude=exclude, order=order)
+    
+
     _export_columns_by_type: ClassVar[dict] = {}
     
     @classmethod
@@ -146,7 +173,8 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     
 
     @classmethod
-    def export_tables(cls, results: List[PydResults]) -> List[tuple[str | None, DataFrame]]:
+    def export_tables(cls, results: List[PydResults], exclude: List[str] | None = None,
+                        order: List[str] | None = None) -> List[tuple[str | None, DataFrame]]:
         """
         The tables for a results type's sample-level results, as (caption, DataFrame) pairs: by default one table, a
         row per result, sample_id first, less export_sample_exclude. (The writers' exclude lists were never applied,
@@ -157,8 +185,11 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return []
         custom = cls._export_tables_by_type.get(results[0].resultstype_name)
         if custom is not None:
-            return custom(results)
-        return [(None, cls._table(results, exclude=cls.export_sample_exclude, order=cls.export_sample_order))]
+            return custom(results, exclude=exclude, order=order)
+        # NOTE: exclude / order are a results type's sample list (Procedure.results_sample_exclude / _order); the fixed
+        #  export_sample_exclude always applies too. Without a stored list, sample_id first as before.
+        return [(None, cls._table(results, exclude=list(cls.export_sample_exclude) + list(exclude or []),
+                                    order=order or cls.export_sample_order))]
 
     def result_as_list(self, dict_level: dict | None = None) -> list:
         if not dict_level:
@@ -998,6 +1029,20 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             pass
         return output
 
+    def details_info_results(self, info_results: dict | None) -> dict:
+        """
+        The details page's Results section: {results type: [result fields]}, each with that type's info list applied
+        for the details page (Procedure.results_info_exclude / _order with caller "details").
+        NOTE: Was read from improved_dict['results'], which improved_dict deletes, so the section never showed.
+        """
+        sql = getattr(self, "sql_instance", None)
+        output = {}
+        for name, rows in (info_results or {}).items():
+            exclude = sql.results_info_exclude(name, "details") if sql is not None else []
+            order = sql.results_info_order(name, "details") if sql is not None else []
+            output[name] = [PydResults.arrange(row, exclude=exclude, order=order) for row in rows if isinstance(row, dict)]
+        return output
+
     def make_procedure_platemap(self, creation: bool = False) -> h.Element:
         """
         Make a platemap for this procedure.
@@ -1036,7 +1081,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         assert all([isinstance(s, PydProcedureSampleAssociation) for s in sample_dicts])
         html = self.proceduretype.construct_plate_map(sample_dicts=sample_dicts, creation=creation, vw_modifier=1.15)
         if isinstance(html, h.VoidElement) and not creation:
-            html = _render_dataframe(self.sample_table)
+            html = _render_dataframe(self.sample_table(caller="details"))
         return html
 
     def load_resultstype_settings(self, resultstype: str | PydResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> dict:
@@ -1087,48 +1132,42 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.sql_instance.equipment_exclude(caller = caller)
 
-    @property
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         return self.sql_instance.equipment_order(caller = caller)
 
-    @property
-    def export_info(self) -> dict:
+    def export_info(self, , caller: Literal["details", "writer"] = "details") -> dict:
         """
         The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
         fields, but the export has always listed it last).
         """
-        output = self.info_dict
+        output = self.info_dict(caller=caller)
         output['comment'] = self.comment_text(self.comment)
         return output
 
-    def results_info_exclude(self, resultstype_name: str) -> List[str]:
-        return self.parent_type.resultstype_info_exclude.get(resultstype_name, [])
+    def results_info_exclude(self, , caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+        return self.parent_type.resultstype_info_exclude(caller=caller).get(resultstype_name, [])
 
     def results_info_order(self, resultstype_name: str) -> List[str]:
             return self.parent_type.resultstype_info_order.get(resultstype_name, [])
 
-    def results_sample_exclude(self, resultstype_name: str) -> List[str]:
-            return self.parent_type.resultstype_sample_exclude.get(resultstype_name, [])
+    def results_sample_exclude(self, caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+            return self.parent_type.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
     
-    def results_sample_order(self, resultstype_name: str) -> List[str]:
-            return self.parent_type.resultstype_sample_order.get(resultstype_name, [])
+    def results_sample_order(self, caller: Literal["details", "writer"] = "details", resultstype_name: str) -> List[str]:
+            return self.parent_type.resultstype_sample_order(caller=caller).get(resultstype_name, [])
 
-    @property
     def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         return self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
 
-    @property
     def equipment_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         return self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
 
-    @property
     def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         The procedure's samples only (the details page uses this when there's no plate map). See padded_sample_table.
         """
         return self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
-    @property
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         One row per well of the plate (or per rank, for a procedure type without a plate), empty ones blank: the
@@ -1197,11 +1236,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             ]  if dict_.get("comments") else "",
             h.details(open=True, id=f"{dict_['name']}_reagents")[
                 h.summary[h.button(type="button")[h.h3[h.u["Reagents:"]]]],
-                _render_dataframe(self.reagentlot_table), h.br
+                _render_dataframe(self.reagentlot_table(caller="details")), h.br
             ] if dict_.get("reagentlot") else "",
             h.details(open=True, id=f"{dict_['name']}_equipment")[
                 h.summary[h.button(type="button")[h.h3[h.u["Equipment:"]]]],
-                _render_dataframe(self.equipment_table), h.br
+                _render_dataframe(self.equipment_table(caller="details")), h.br
             ] if dict_.get("equipment") else "",
             h.details(open=True, class_="info_results")[
                 h.summary[h.button(type="button")[h.h3[h.u["Results:"]]],
@@ -1220,9 +1259,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                         ],
                         h.br,
                     ]
-                    for key, value in dict_['results'].items()
+                    for key, value in self.details_info_results(dict_.get("info_results")).items()
                 ),
-            ]] if dict_.get("results") else "",
+            ]] if dict_.get("info_results") else "",
             h.div(id=f"{dict_['name']}_samples")[
                 h.summary[h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
                 self.make_procedure_platemap(creation=False)]

@@ -144,13 +144,13 @@ class DefaultProcedureManager(DefaultManager):
         from backend.db import Results
         from backend.validators.pydant import PydResults
         sheet = f"{self.proceduretype.name[:20]} Quality"
-        self.info_writer = DefaultInfoWriter(self.pyd.export_info, sheet=sheet)
+        self.info_writer = DefaultInfoWriter(self.pyd.export_info(caller="writer"), sheet=sheet)
         workbook = self.info_writer.write_to_workbook(workbook)
-        self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table, sheet=sheet)
+        self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table(caller="writer"), sheet=sheet)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
-        self.equipment_writer = DefaultTableWriter(self.pyd.equipment_table, sheet=sheet)
+        self.equipment_writer = DefaultTableWriter(self.pyd.equipment_table(caller="writer"), sheet=sheet)
         workbook = self.equipment_writer.write_to_workbook(workbook, start_row=self.reagent_writer.end_row)
-        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table, sheet=sheet)
+        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table(caller="writer"), sheet=sheet)
         workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.equipment_writer.end_row)
         # # TODO: Find way to group results by result_type.
         self.result_writers = []

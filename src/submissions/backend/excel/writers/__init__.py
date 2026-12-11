@@ -533,12 +533,13 @@ class DefaultTableWriter(DefaultWriter):
         self.df = df
         self.write_sheet = sheet
         self.blank_zeros = blank_zeros
+        self.caption = caption
 
     def delineate_end_row(self, start_row: int = 1) -> int:
         """
-        Header row + one row per record, and a blank row after.
+        (Caption row +) header row + one row per record, and a blank row after.
         """
-        return start_row + len(self.df) + 2
+        return start_row + len(self.df) + 2 + (1 if self.caption else 0)
 
     def write_to_workbook(self, workbook: Workbook, start_row: int | None = None, *args, **kwargs) -> Workbook:
         """
@@ -547,6 +548,13 @@ class DefaultTableWriter(DefaultWriter):
         :returns: The workbook. self.start_row is the header row; self.end_row the row to start the next block at.
         """
         workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
+        if self.caption:
+            # NOTE: Written here rather than in prewrite: prewrite's row then makes DefaultWriter skip a row.
+            cell = self.worksheet.cell(row=self.start_row, column=1, value=self.caption)
+            cell.font = Font(bold=True, color="ffffffff", size=16)
+            cell.fill = PatternFill(start_color='376589', end_color='376589', fill_type="solid")
+            cell.alignment = Alignment(horizontal="center")
+            self.start_row += 1
         for r_idx, row in enumerate(dataframe_to_rows(self.df, index=False, header=True), self.start_row):
             for c_idx, value in enumerate(row, 1):
                 value = handle_results(value, html=False)
