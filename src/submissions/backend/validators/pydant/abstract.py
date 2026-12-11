@@ -163,7 +163,7 @@ class PydSubmissionType(PydAbstract):
         if not value:
             from .concrete import PydSample, PydClientSubmissionSampleAssociation
             keys = list(set(list(PydSample.model_fields.keys()) + list(PydClientSubmissionSampleAssociation.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     @field_validator("info_exclude_order")
@@ -175,7 +175,7 @@ class PydSubmissionType(PydAbstract):
         if not value:
             from .concrete import PydClientSubmission
             keys = list(set(list(PydClientSubmission.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     def update_instrumentedattribute(self, key, value):
@@ -213,6 +213,8 @@ class PydSubmissionType(PydAbstract):
         from backend.db.models import ClientSubmission
         start_ = date.today() - timedelta(days=30)
         submissions = ClientSubmission.query(start_date=start_, submissiontype=self.name)
+        if not isinstance(submissions, list):
+            submissions = [submissions] if submissions is not None else []
 
         def data_keys(objects) -> set[str]:
             # NOTE: Only the free-form data keys (misc_info). The model's own fields come from the validators above;
@@ -238,7 +240,7 @@ class PydSubmissionType(PydAbstract):
             seen = set()
             # NOTE: Collapse names saved more than once (first one wins, in its stored place), then add new keys.
             d['value'] = [item for item in d['value'] if not (item['name'] in seen or seen.add(item['name']))]
-            d['value'] += [dict(name=name, active=True) for name in sorted(found - seen)]
+            d['value'] += [dict(name=name, details=True, writer=True) for name in sorted(found - seen)]
             for ii, value in enumerate(d['value']):
                 value['index'] = ii
             yield d
@@ -308,7 +310,7 @@ class PydProcedureType(PydAbstract):
         if not value:
             from .concrete import PydProcedure
             keys = list(set(list(PydProcedure.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     @field_validator("sample_exclude_order")
@@ -320,7 +322,7 @@ class PydProcedureType(PydAbstract):
         if not value:
             from .concrete import PydSample, PydProcedureSampleAssociation
             keys = list(set(list(PydSample.model_fields.keys()) + list(PydProcedureSampleAssociation.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     @field_validator("reagent_exclude_order")
@@ -332,7 +334,7 @@ class PydProcedureType(PydAbstract):
         if not value:
             from .concrete import PydReagentLot, PydProcedureReagentLotAssociation
             keys = list(set(list(PydReagentLot.model_fields.keys()) + list(PydProcedureReagentLotAssociation.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     @field_validator("equipment_exclude_order")
@@ -344,7 +346,7 @@ class PydProcedureType(PydAbstract):
         if not value:
             from .concrete import PydEquipment, PydProcedureEquipmentAssociation
             keys = list(set(list(PydEquipment.model_fields.keys()) + list(PydProcedureEquipmentAssociation.model_fields.keys())))
-            value = [dict(name=k, active=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
+            value = [dict(name=k, details=True, writer=True, index=ii) for ii, k in enumerate(keys) if k not in ['sql_instance']]
         return value
 
     def remove_relationship(self, field: str, value: str):
@@ -485,7 +487,7 @@ class PydProcedureType(PydAbstract):
                 case "info_exclude_order":
                     names = [item['name'] for item in d['value']]
                     procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in procedures])) if p not in names]
-                    d['value'] += [dict(name=item, active=True) for item in list(set(procedures_items))]
+                    d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "sample_exclude_order":
@@ -494,7 +496,7 @@ class PydProcedureType(PydAbstract):
                     procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
                     sample = flatten_list([sub.sample for sub in procedures])
                     procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in sample])) if p not in names]
-                    d['value'] += [dict(name=item, active=True) for item in list(set(procedures_items))]
+                    d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "reagent_exclude_order":
@@ -503,7 +505,7 @@ class PydProcedureType(PydAbstract):
                     procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
                     reagentlot = flatten_list([sub.reagentlot for sub in procedures])
                     procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in reagentlot])) if p not in names]
-                    d['value'] += [dict(name=item, active=True) for item in list(set(procedures_items))]
+                    d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "equipment_exclude_order":
@@ -512,7 +514,7 @@ class PydProcedureType(PydAbstract):
                     procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
                     equipment = flatten_list([sub.equipment for sub in procedures])
                     procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in equipment])) if p not in names]
-                    d['value'] += [dict(name=item, active=True) for item in list(set(procedures_items))]
+                    d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case _:

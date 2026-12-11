@@ -97,8 +97,8 @@ def _association_list(field: str, item: dict):
 def _active_name_cards(items: List[dict]):
     return (h.li(class_="order-list-item", draggable="true")[
         h.span(class_="handle")["☰"],
-        h.input(type="checkbox", class_="details-order-check", id=f"{item['name']}-details-box", name=item['name'], checked=item['details']),
-        h.input(type="checkbox", class_="writer-order-check", id=f"{item['name']}-writer-box", name=item['name'], checked=item['writer']),
+        h.input(type="checkbox", class_="details-order-check", id=f"{item['name']}-details-box", name=item['name'], checked=item['details'], title="Show on the details page."),
+        h.input(type="checkbox", class_="writer-order-check", id=f"{item['name']}-writer-box", name=item['name'], checked=item['writer'], title="Show in the export file."),
         h.span(class_="order-span")[item['name']]
     ] for item in items)
 

@@ -845,8 +845,6 @@ def report_result(func):
             except Exception as e:
                 logger.error(f"Problem reporting due to {e}")
                 logger.exception(result.msg)
-            logger.error(f"Problem reporting due to {e}")
-            logger.exception(result.msg)
         if output:
             logger.info(f"Report result being called by {func.__name__}")
             if is_list_etc(output):

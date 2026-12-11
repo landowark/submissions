@@ -1156,7 +1156,9 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         An object's form (manager_form.html / PydBaseClass.html_form). Association forms have no Submit button.
         """
         from webui.components import _plain, _label, _control
+        # Is this an association class?
         association = "association" in self.__class__.__name__.lower()
+        # Start with empty line.
         nodes = [h.br]
         order_columns = []
         order_slot = None

@@ -1497,7 +1497,8 @@ class ProcedureType(BaseClass):
     def results_sample_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
         prelim = self.resultstype_sample_exclude_order
         return {key: sorted([item['name'] for item in value if item[caller]], key=lambda x: x['index']) for key, value in prelim.items()}
-    
+
+        
 
 class Procedure(BaseClass):
     """
@@ -2690,6 +2691,7 @@ def _add_new_sample_association(procedure, association, initiator):
     session = object_session(procedure)
     if session is not None and association is not None and association not in session:
         session.add(association)
+
 
 class Results(BaseClass):
     """

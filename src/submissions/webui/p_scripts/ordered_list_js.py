@@ -24,25 +24,23 @@ def order_list_script():
             return None
         return node.closest(".order-list-item")
 
+    def as_array(items):
+        # NOTE: NodeLists aren't JS Arrays; PScript's `for` needs a real array.
+        return window.Array["from"](items)
+
     def current(item):
-        # NOTE: The whole list in its current order as [{name, active}], the shape write_exclude_order stores.
         container = item.closest(".order-list-container")
-        order = []
-        exclude = []
-        details_boxes = window.Array.prototype.slice.call(container.querySelectorAll(".details-order-check"))
-        for box in details_boxes:
-            if box.checked:
-                order.append({"name": box.name, "details": box.checked})
-            else:
-                exclude.append({"name": box.name, "details": box.checked})
-        values = order + exclude
-        for ii, value in enumerate(values):
-            value.update({"index":ii})
+        values = []
+        for row in as_array(container.querySelectorAll(".order-list-item")):
+            details = row.querySelector(".details-order-check")
+            writer = row.querySelector(".writer-order-check")
+            values.append({"name": details.name, "index": len(values), "details": details.checked,
+                            "writer": writer.checked})
         return values
 
     def report(item):
         container = item.closest(".order-list-container")
-        window.instumentedattribute_change(container.id, current(item))
+        window.pywebview.api.update_instrumentedattribute(container.id, current(item))
 
     def on_dragstart(event):
         item = item_of(event.target)
@@ -85,7 +83,8 @@ def order_list_script():
             report(dragged)
 
     def on_change(event):
-        if event.target.classList.contains("details-order-check"):
+        classes = event.target.classList
+        if classes.contains("details-order-check") or classes.contains("writer-order-check"):
             report(item_of(event.target))
 
     document.addEventListener("dragstart", on_dragstart)

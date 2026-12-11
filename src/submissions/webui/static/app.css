@@ -296,12 +296,12 @@ tbody tr:hover {
 
 .details-order-check {
     margin-right: 6px;
-    color: rgb(85, 85, 173);
+    accent-color: rgb(42, 42, 230);
 }
 
 .writer-order-check {
     margin-right: 6px;
-    color: rgb(233, 58, 14);
+    accent-color: rgb(233, 58, 14);
 }
 
 .order-span {
@@ -314,6 +314,7 @@ tbody tr:hover {
     gap: 16px;
     align-items: start;
 }
+
 .order-column {
     display: flex;
     flex-direction: column;
