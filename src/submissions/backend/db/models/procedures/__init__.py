@@ -3176,6 +3176,9 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
     _detail_kwargs = Column(JSON) #: Settings used when displaying plate map in details.
     _saved_settings = Column(JSON)
 
+    # NOTE: How far back discover_fields looks for result keys (as the submission / procedure type lists do).
+    discovery_days = 30
+
     @classproperty
     def aliases(cls) -> List[str]:
         """
@@ -3359,9 +3362,6 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         """
         return self._sample_exclude_order or []
 
-    # NOTE: How far back discover_fields looks for result keys (as the submission / procedure type lists do).
-    discovery_days = 90
-
     def discover_fields(self, kind: Literal["info", "sample"], days: int | None = None) -> List[str]:
         """
         Field names found in this procedure type's recent results of this results type: for "info", the keys of the
@@ -3412,10 +3412,7 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         :return: self._detail_kwargs or {}
         :rtype: dict 
         """
-        output = self._detail_kwargs or {}
-        output['tooltip_results_fields'] = output.get('tooltip_results_fields', [])
-        # output['well_colour_field'] = output.get("well_colour_field", None)
-        return output
+        return self._detail_kwargs or {}
 
     @hybrid_property
     def saved_settings(self) -> dict:

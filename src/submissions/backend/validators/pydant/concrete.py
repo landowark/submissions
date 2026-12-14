@@ -89,7 +89,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     _export_tables_by_type: ClassVar[dict] = {}
 
     @classmethod
-    def register_export(cls, resultstype: str, info=None, tables=None, columns=None) -> None:
+    def register_export(cls, resultstype: str, info=None, tables=None, columns=None, tooltip=None) -> None:
         """
         Gives a results type its own export layout.
 
@@ -98,6 +98,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         :param tables: function(results: List[PydResults]) -> List[tuple[str | None, DataFrame]], captioned tables.
         :param columns: function(results: List[PydResults]) -> List[str], the raw column names those tables can have
         (what the type's sample order list offers). Give it whenever tables is given.
+        :param tooltip: function(results: List[PydResults], fields: List[str]) -> List[str], a sample's tooltip lines.
         """
         if info is not None:
             cls._export_info_by_type[resultstype] = info
@@ -105,6 +106,8 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             cls._export_tables_by_type[resultstype] = tables
         if columns is not None:
             cls._export_columns_by_type[resultstype] = columns
+        if tooltip is not None:
+            cls._tooltip_by_type[resultstype] = tooltip
 
     @property
     def resultstype_name(self) -> str:
@@ -154,6 +157,27 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     
 
     _export_columns_by_type: ClassVar[dict] = {}
+    _tooltip_by_type: ClassVar[dict] = {}
+
+    @classmethod
+    def tooltip_lines(cls, results: List[PydResults], fields: List[str]) -> List[str]:
+        """
+        Lines for a sample's plate map tooltip from its results of one type: the given fields (the type's saved sample
+        list, ticked for details), in that order. By default "field: value" per result; types with their own layout
+        register a function (register_export(tooltip=...)).
+        """
+        results, fields = list(results or []), list(fields or [])
+        if not results or not fields:
+            return []
+        custom = cls._tooltip_by_type.get(results[0].resultstype_name)
+        if custom is not None:
+            return custom(results, fields)
+        lines = []
+        for result in results:
+            record = result.export_record
+            lines += [f"{field}: {handle_results(record[field], html=False)}" for field in fields
+                        if record.get(field) not in (None, "")]
+        return lines
     
     @classmethod
     def export_columns(cls, results: List[PydResults]) -> List[str]:
@@ -258,6 +282,7 @@ def _diomni_pcr_export_tables(results: List[PydResults], exclude=None, order=Non
     
     
 PydResults.register_export("Qubit", info=_qubit_export_info)
+
 def _diomni_pcr_export_columns(results: List[PydResults]) -> List[str]:
     """
     Every column the Diomni tables can have (one list for all its sheets): Sample ID, Target, then the targets' keys.
@@ -269,6 +294,30 @@ def _diomni_pcr_export_columns(results: List[PydResults]) -> List[str]:
                 keys.update(dict.fromkeys(data if isinstance(data, dict) else ["value"]))
     return list(keys)
 
+def _diomni_pcr_tooltip(results: List[PydResults], fields: List[str]) -> List[str]:
+    """
+    A sample's Diomni lines: one per target, "N1: ct 33.95, call Detected", with the sheet's name after the target
+    for every sheet but the first, e.g. "N1 (Melt Curve): tm 78.4".
+    """
+    lines = []
+    for result in results:
+        sheets = list(result.result) if isinstance(result.result, dict) else []
+        for position, sheet in enumerate(sheets):
+            targets = result.result.get(sheet)
+            if not isinstance(targets, dict):
+                continue
+            for target, data in targets.items():
+                data = data if isinstance(data, dict) else {"value": data}
+                parts = [f"{field} {handle_results(data[field], html=False)}" for field in fields if field in data]
+                if parts:
+                    label = target if position == 0 else f"{target} ({sheet})"
+                    lines.append(f"{label}: {', '.join(parts)}")
+    return lines
+    
+    
+PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables, columns=_diomni_pcr_export_columns,
+                               tooltip=_diomni_pcr_tooltip)
+                
 
 PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables, columns=_diomni_pcr_export_columns)
             
@@ -1044,6 +1093,29 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             output[name] = [PydResults.arrange(row, exclude=exclude, order=order) for row in rows if isinstance(row, dict)]
         return output
 
+    def sample_tooltip_lines(self) -> Dict[str, Dict[str, List[str]]]:
+        """
+        Each sample's plate map tooltip lines: {sample id: {results type: [lines]}}. Only fields in a results type's
+        saved sample list with details ticked are shown (Procedure.results_sample_order(type, "details")); a type with
+        none shows nothing. Replaces detail_kwargs["tooltip_results_fields"].
+        """
+        sql = getattr(self, "sql_instance", None)
+        if sql is None:
+            return {}
+        output = {}
+        for name, results in (sql.sample_results or {}).items():
+            fields = sql.results_sample_order(name, "details")
+            if not fields:
+                continue
+            by_sample = {}
+            for result in results:
+                by_sample.setdefault(result.export_sample_id, []).append(result)
+            for sample_id, sample_results in by_sample.items():
+                lines = PydResults.tooltip_lines(sample_results, fields)
+                if lines:
+                    output.setdefault(sample_id, {})[name] = lines
+        return output
+
     def make_procedure_platemap(self, creation: bool = False) -> h.Element:
         """
         Make a platemap for this procedure.
@@ -1055,8 +1127,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         from backend.excel.parsers import ClientSubmissionSampleParser as Parser
         sample_dicts = []
-        details_kwargs = self.load_resultstype_settings(mode=ResultsMode.DETAIL)
-        tooltip_results_fields = merge_dicts(details_kwargs).get("tooltip_results_fields", None)
+        tooltips = self.sample_tooltip_lines()
         for iii, sample in enumerate(self.sample):
             match sample:
                 case PydProcedureSampleAssociation():
@@ -1074,11 +1145,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 case _:
                     logger.error(f"Unparsable sample: {sample}")
                     continue
-            if hasattr(sample, 'construct_tooltip'):
-                try:
-                    sample.construct_tooltip(tooltip_results_fields)
-                except Exception as e:
-                    logger.exception(f"Error occurred while constructing tooltip for sample {sample}: {e}")
+            # NOTE: On the well's association (sample_dicts[-1]): a PydSample was wrapped above and got no tooltip.
+            try:
+                sample_dicts[-1].construct_tooltip(tooltips.get(sample_dicts[-1].sample_id, {}))
+            except Exception as e:
+                logger.exception(f"Error occurred while constructing tooltip for sample {sample}: {e}")
         assert all([isinstance(s, PydProcedureSampleAssociation) for s in sample_dicts])
         html = self.proceduretype.construct_plate_map(sample_dicts=sample_dicts, creation=creation, vw_modifier=1.15)
         if isinstance(html, h.VoidElement) and not creation:
@@ -2009,35 +2080,21 @@ class PydProcedureSampleAssociation(PydConcrete):
     def abbreviation_name(self):
         return self.sql_instance.abbreviation_name
 
-    def construct_tooltip(self, tooltip_results_fields: List[str]) -> str | None:
+    def construct_tooltip(self, lines_by_type: Dict[str, List[str]] | None = None) -> None:
         """
-        Creates a tooltip from results for a list of fields of interest.
-
-        :param tooltip_results_fields: Keys for items to pull from the results dict.
-        :type tooltip_results_fields: List[str]
-        :return: A constructed string with a line break between each field.
-        :rtype: str | None
+        Sets this well's tooltip: the sample, then a heading and the lines for each results type (from
+        PydProcedure.sample_tooltip_lines: the types' sample lists, details ticked).
         """
-        output = {}
-        for entry in self.results:
-            result = entry.get("result", {})
-            for field in tooltip_results_fields:
-                if isinstance(result, dict):
-                    found_values = get_dict_value_lineage(result, field)
-                    if not found_values:
-                        continue
-                    for value in found_values:
-                        output[value[0]] = value[1]
         if isinstance(self.sample, PydSample):
             sample_txt = self.sample.sample_id
         else:
-            sample_txt = self.sample 
+            sample_txt = self.sample
         # NOTE: An HTML string: it goes in the plate map well's title, which details_page_js shows as a rich tooltip.
         self.tooltip = _plain(h.fragment[
             h.b["Sample:"], f" {sample_txt}", h.br,
-            ([h.b[f"{key}:"], f" {value}", h.br] for key, value in output.items()),
+            ([h.br, h.b[name], h.br, ([_tab(2), line, h.br] for line in lines)]
+            for name, lines in (lines_by_type or {}).items()),
         ])
-
         
 class PydProcedureEquipmentAssociation(PydConcrete):
 

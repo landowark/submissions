@@ -1,3 +1,11 @@
+# 202612.6
+
+- Pywebview version is now the main version.
+- Details/Writer columns for ClientSubmission summary and samples are now user configurable through manager
+- Details/Writer columns for Procedure summary, samples, reagents, equipment now user configurable through manager
+- Details (tooltip only)/Writer columns for ProcedureTypeResultsType association now user configurable through manager.
+- Slimmed down writers to use only dicts/DataFrames
+
 # 202611.5
 
 - Beginning of the pywebview version.
