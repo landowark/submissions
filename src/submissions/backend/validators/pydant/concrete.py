@@ -317,10 +317,7 @@ def _diomni_pcr_tooltip(results: List[PydResults], fields: List[str]) -> List[st
     
 PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables, columns=_diomni_pcr_export_columns,
                                tooltip=_diomni_pcr_tooltip)
-                
-
-PydResults.register_export("Diomni PCR", tables=_diomni_pcr_export_tables, columns=_diomni_pcr_export_columns)
-            
+                          
 
 class PydReagentLot(PydConcrete):
 
@@ -1342,7 +1339,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return body
 
     def procedure_creation_form(self, edit: bool = False):
-        from webui.components import default_head, _option
+        from webui.components import default_head
         verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
         title = f"{verb} for {handle_results(self.run.rsl_plate_number)}"
         self.proceduretype.expand_field("proceduretypereagentroleassociation")
@@ -2095,6 +2092,7 @@ class PydProcedureSampleAssociation(PydConcrete):
             ([h.br, h.b[name], h.br, ([_tab(2), line, h.br] for line in lines)]
             for name, lines in (lines_by_type or {}).items()),
         ])
+
         
 class PydProcedureEquipmentAssociation(PydConcrete):
 

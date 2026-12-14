@@ -28,15 +28,14 @@ from .. import BaseClass, Base, ClientLab
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
 from backend.validators.shared import parse_optional_datetime, vet_comment, booleanize, Booleanize
-if TYPE_CHECKING:
-    from backend.db.models.submissions import Run, ClientSubmission, Sample, ProcedureSampleAssociation
-    from backend.validators.pydant import (
-        PydProcedure, PydResults, PydResultsType, PydClientLab, PydProcedureType, PydProcedure,
-        PydEquipmentRole, PydProcedureReagentLotAssociation, 
-        PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
-    )
-    from backend.validators import SourcedField
-    from backend.excel.managers.results import DefaultResultsManager
+from backend.db.models.submissions import Run, ClientSubmission, Sample, ProcedureSampleAssociation
+from backend.validators.pydant import (
+    PydProcedure, PydResults, PydResultsType, PydClientLab, PydProcedureType, PydProcedure,
+    PydEquipmentRole, PydProcedureReagentLotAssociation, 
+    PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
+)
+from backend.validators import SourcedField
+from backend.excel.managers.results import DefaultResultsManager
 
 
 submissiontype_proceduretype = Table(
@@ -530,6 +529,11 @@ class SubmissionType(BaseClass):
 
     @hybrid_property
     def regex(self):
+        """
+        Construct a regex to identify this submission type by RSL number.
+
+        :returns: A raw string of "^RSL-{self.abbreviation}-\d{{6}}-\d"
+        """
         if self._regex:
             return rf"{self._regex}"
         else:
@@ -539,7 +543,13 @@ class SubmissionType(BaseClass):
                 raise AttributeError(f"Error constructing regex for {self.name}: {e}")
 
     @regex.setter
-    def regex(self, value):
+    def regex(self, value: str):
+        """
+        Set the regex for this submission type.
+
+        :param value: regex string for this submission type.
+        :type value: str
+        """
         self._regex = value
 
     @classmethod
@@ -756,16 +766,48 @@ class SubmissionType(BaseClass):
         return cls._info_exclude_order
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.info_exclude_order if not item[caller]]
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.info_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.sample_exclude_order if not item[caller]]
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.sample_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
@@ -2035,7 +2077,7 @@ class Procedure(BaseClass):
         :type value: str | dict | PydRun | Run
         """
         from backend.validators.pydant import PydRun
-        from ..submissions import Run
+        from backend.db.models.submissions import Run
         match value:
             case str():
                 output = Run.query(name=value, limit=1)
