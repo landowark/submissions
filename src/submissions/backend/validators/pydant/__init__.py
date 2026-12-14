@@ -876,6 +876,14 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         Returns:
             str: Type name
         """        
+        # NOTE: Dict-valued ordering fields ({key: [items]}, e.g. ProcedureType.resultstype_info_exclude_order) aren't
+        #  drawn in the generic form: they're edited per key (ManagerForm.get_results_order_form). Skip them before
+        #  touching the SQL class: reading their hybrid there runs its instance getter on the class, which raises
+        #  NotImplementedError (and was logged as an error on every form).
+        field_info = cls.model_fields.get(field)
+        if field_info is not None and _get_order_marker(field_info) is not None \
+                and get_origin(field_info.annotation) is dict:
+            return None
         try:
             type_ = getattr(cls._sql_class, field.lower().strip("_"))
         except AttributeError:

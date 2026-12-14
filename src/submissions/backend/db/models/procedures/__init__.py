@@ -533,7 +533,7 @@ class SubmissionType(BaseClass):
         """
         Construct a regex to identify this submission type by RSL number.
 
-        :returns: A raw string of "^RSL-{self.abbreviation}-\d{{6}}-\d"
+        :returns: A raw string of "^RSL-{self.abbreviation}-\\d{{6}}-\\d"
         """
         if self._regex:
             return rf"{self._regex}"
