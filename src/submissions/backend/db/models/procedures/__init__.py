@@ -28,14 +28,15 @@ from .. import BaseClass, Base, ClientLab
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
 from sqlite3 import OperationalError as SQLOperationalError, IntegrityError as SQLIntegrityError
 from backend.validators.shared import parse_optional_datetime, vet_comment, booleanize, Booleanize
-from backend.db.models.submissions import Run, ClientSubmission, Sample, ProcedureSampleAssociation
-from backend.validators.pydant import (
-    PydProcedure, PydResults, PydResultsType, PydClientLab, PydProcedureType, PydProcedure,
-    PydEquipmentRole, PydProcedureReagentLotAssociation, 
-    PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
-)
-from backend.validators import SourcedField
-from backend.excel.managers.results import DefaultResultsManager
+if TYPE_CHECKING:
+    from backend.db.models.submissions import Run, ClientSubmission, Sample, ProcedureSampleAssociation
+    from backend.validators.pydant import (
+        PydProcedure, PydResults, PydResultsType, PydClientLab, PydProcedureType, PydProcedure,
+        PydEquipmentRole, PydProcedureReagentLotAssociation, 
+        PydEquipment, PydProcedureEquipmentAssociation, PydSample, PydProcedureSampleAssociation, PydRun
+    )
+    from backend.validators import SourcedField
+    from backend.excel.managers.results import DefaultResultsManager
 
 
 submissiontype_proceduretype = Table(
