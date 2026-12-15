@@ -285,14 +285,7 @@ class ReagentRole(BaseClass):
             if reagent not in used_reagents:
                 used_reagents.append(reagent)
         return used_reagents
-
-    # def get_active_reagentlots(self, proceduretype: str | ProcedureType):
-    #     used_reagents = self.get_reagents(proceduretype=proceduretype)
-    #     lots = flatten_list([item.reagentlot for item in used_reagents])
-    #     for reagentlot in lots:
-    #         if reagentlot.active:
-    #             yield reagentlot.name
-            
+       
     
 class Reagent(BaseClass, LogMixin):
     """
@@ -1406,11 +1399,16 @@ class ProcedureTypeReagentRoleAssociation(BaseClass):
         return bubble_to_top_of_list(reagentlot_list, self.last_used.name)
 
     @property
-    def active_reagentlots(self):
+    def active_reagentlots(self) -> List[str]:
+        """
+        Gets the reagentlots in use (active) for this association. Last used moved to top.
+
+        :returns: self.bubble_last_used([reagentlot.name for reagentlot in lots if reagentlot.active]) 
+        :rtype: List[str]
+        """
         used_reagents = self.reagentrole.get_reagents(proceduretype=self.proceduretype)
         lots = flatten_list([item.reagentlot for item in used_reagents])
         return self.bubble_last_used([reagentlot.name for reagentlot in lots if reagentlot.active])
-        
         
 
 class ProcedureReagentLotAssociation(BaseClass):
@@ -1729,8 +1727,6 @@ class ProcedureReagentLotAssociation(BaseClass):
     def delete(self, **kwargs):
         """
         Remove this association record from the database.
-
-        :return: None
         """
         self.__database_session__.delete(self)
         try:

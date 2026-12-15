@@ -2818,43 +2818,145 @@ class Procedure(BaseClass):
 
     @property
     def parent_type(self):
+        """
+        Gets the "type" for this object.
+
+        :returns: self.proceduretype
+        :rtype: ProcedureType
+        """
         return self.proceduretype
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.info_exclude(caller = caller)
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.info_order(caller = caller)
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.sample_exclude(caller = caller)
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.sample_order(caller = caller)
 
     def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.reagent_exclude(caller = caller)
 
     def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.reagent_order(caller = caller)
 
     def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.equipment_exclude(caller = caller)
 
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.equipment_order(caller=caller)
 
     def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.resultstype_info_exclude(caller = caller).get(resultstype_name, [])
 
     def results_info_order(self, resultstype_name: str , caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.parent_type.resultstype_info_order(caller = caller).get(resultstype_name, [])
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.parent_type.resultstype_info_order(caller = caller).get(resultstype_name, [])
 
     def results_sample_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.parent_type.resultstype_sample_exclude(caller = caller).get(resultstype_name, [])
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.parent_type.resultstype_sample_exclude(caller = caller).get(resultstype_name, [])
     
     def results_sample_order(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.parent_type.resultstype_sample_order(caller = caller).get(resultstype_name, [])
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.parent_type.resultstype_sample_order(caller = caller).get(resultstype_name, [])
 
 
 @event.listens_for(Procedure.proceduresampleassociation, "append")
@@ -3524,6 +3626,12 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
 
     @info_exclude_order.setter
     def info_exclude_order(self, value: list):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         value = list(value or [])
         self.validate_write_exclude(value)
         self._info_exclude_order = value
@@ -3576,6 +3684,12 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
    
     @sample_exclude_order.setter
     def sample_exclude_order(self, value: list):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         value = list(value or [])
         self.validate_write_exclude(value)
         self._sample_exclude_order = value
@@ -3818,12 +3932,6 @@ class ResultsType(BaseClass):
         """
         proceduretype = proceduretype.name if isinstance(proceduretype, ProcedureType) else proceduretype
         assoc: ProcedureTypeResultsTypeAssociation = next((pt for pt in self.resultstypeproceduretypeassociation if pt.proceduretype.name == proceduretype), None)
-        # if mode == 'parser':
-        #     return assoc.parser_kwargs if assoc else {}
-        # elif mode == 'writer':
-        #     return assoc.writer_kwargs if assoc else {}
-        # else:
-        #     raise ValueError
         return getattr(assoc, mode.value, {}) if assoc else {}
 
     def load_saved_settings(self, proceduretype: str | ProcedureType | None= None) -> dict:
