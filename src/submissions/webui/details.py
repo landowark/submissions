@@ -89,9 +89,13 @@ class DetailsApi(object):
         """
         Marks a run as complete. The template only shows the button to users with permission.
         """
-        from backend.db import models
+        from backend.db.models import Run
+        from tools import is_power_user
+        # NOTE: Checked here too, not only by hiding the button: the page's script can call this directly.
+        if not is_power_user():
+            raise PermissionError(f"User {getuser()} isn't allowed to sign off runs.")
         logger.info(f"Signing off on {run_name} - ({getuser()})")
-        run = models.Run.query(name=run_name)
+        run = Run.query(name=run_name)
         run.signed_by = getuser()
         run.completed_date = datetime.now()
         run.save()

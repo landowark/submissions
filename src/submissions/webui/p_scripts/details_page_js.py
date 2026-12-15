@@ -46,6 +46,19 @@ def details_page_script():
     async def go_back():
         replace_page(await window.pywebview.api.back())
 
+    async def sign_off(button):
+        # NOTE: A run's Sign Off button (PydRun._body_html) carries the run's name in data-run. DetailsApi.sign_off
+        # returns the reloaded page, where the signed run no longer shows the button.
+        run = button.dataset.run
+        if not window.confirm("Sign off " + run + "?"):
+            return
+        button.disabled = True
+        try:
+            replace_page(await window.pywebview.api.sign_off(run))
+        except Exception as err:
+            button.disabled = False
+            window.alert("Couldn't sign off " + run + ": " + str(err))
+
     def on_click(event):
         # NOTE: One listener on the document instead of one per link ("event delegation"), so links added later
         # also work and there's no need to wait for DOMContentLoaded. closest() finds the element clicked in.

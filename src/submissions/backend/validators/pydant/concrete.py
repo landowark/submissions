@@ -20,8 +20,8 @@ from webui.components import *
 from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
-    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, sort_dict_by_list, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, merge_dicts, get_dict_value_lineage, handle_keys
+    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, 
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, handle_keys, is_power_user
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run
@@ -1925,8 +1925,8 @@ class PydRun(PydConcrete):
 
     def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
-        permission = self.model_extra.get("permission", False)
-        permission = permission.get("value", False) if isinstance(permission, dict) else permission
+        permission = is_power_user()
+        # permission = permission.get("value", False) if isinstance(permission, dict) else permission
         approved = self.model_extra.get("approved", False)
         approved = approved.get("value", False) if isinstance(approved, dict) else approved
         if is_child:
@@ -1950,7 +1950,7 @@ class PydRun(PydConcrete):
             ] if dict_.get("sample") else "",
             [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],
             h.br,
-            h.button(type="button", id="sign_btn", hidden=hidden)["Sign Off"]
+            h.button(type="button", id=f"{dict_['name']}_sign", class_="sign-off", date_run=dict_['name'], hidden=hidden)["Sign Off"]
         ]
         return body
 
