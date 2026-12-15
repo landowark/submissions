@@ -12,7 +12,7 @@ Classes:
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
-from sqlalchemy import Column, String, INTEGER, ForeignKey, Table
+from sqlalchemy import Column, String, INTEGER, ForeignKey, Table, func
 from sqlalchemy.orm import relationship, Query
 from sqlalchemy.ext.hybrid import hybrid_property
 from . import BaseClass, Base
@@ -454,7 +454,7 @@ class Contact(BaseClass):
                 pass
         match name:
             case str():
-                query = query.filter(cls.name == name.title())
+                query = query.filter(func.lower(cls.name) == name.lower() )
                 limit = 1
             case _:
                 pass

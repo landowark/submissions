@@ -104,11 +104,11 @@ class DetailsApi(object):
         self._current = self._history.pop()
         return self._reload()
 
-def open_details_window(ctx, obj) -> None:
-    """
-    Opens a new details window for a database object.
-    """
-    api = DetailsApi(ctx)
-    api._current = (type(obj), obj.id)
-    title, html = api._page(obj)
-    api._window = webview.create_window(title, html=html, js_api=api, width=1000, height=750)
+# def open_details_window(ctx, obj) -> None:
+#     """
+#     Opens a new details window for a database object.
+#     """
+#     api = DetailsApi(ctx)
+#     api._current = (type(obj), obj.id)
+#     title, html = api._page(obj)
+#     api._window = webview.create_window(title, html=html, js_api=api, width=1000, height=750)

@@ -1925,11 +1925,15 @@ class PydRun(PydConcrete):
 
     def _body_html(self, is_child: bool = False):
         dict_ = self.improved_dict
+        permission = self.model_extra.get("permission", False)
+        permission = permission.get("value", False) if isinstance(permission, dict) else permission
+        approved = self.model_extra.get("approved", False)
+        approved = approved.get("value", False) if isinstance(approved, dict) else approved
         if is_child:
             element = h.div
         else:
             element = h.body
-        if self.model_extra.get("permission", False) and not self.model_extra.get('approved', False):
+        if permission and not approved:
             hidden = False
         else:
             hidden = True
@@ -1945,6 +1949,7 @@ class PydRun(PydConcrete):
                 h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample.sample_id)[sample.sample_id], h.br] for sample in dict_.get("sample", []))]
             ] if dict_.get("sample") else "",
             [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],
+            h.br,
             h.button(type="button", id="sign_btn", hidden=hidden)["Sign Off"]
         ]
         return body

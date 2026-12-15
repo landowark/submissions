@@ -363,7 +363,7 @@ class Api(object):
                     clisub = obj.clientsubmission.to_pydantic()
                     obj = obj.to_pydantic()
                     obj.clientsubmission = clisub
-                    SampleCheckerApi(self._ctx, obj=obj)
+                    SampleCheckerApi(self._ctx, obj=obj, create=False)
                     return dict(ok=True, message="", refresh=False)
                 case "Add Results":
                     from .results import WebResultsUI, WEB_RESULTS_TYPES

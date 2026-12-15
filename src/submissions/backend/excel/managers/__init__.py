@@ -5,6 +5,8 @@ from __future__ import annotations
 from logging import getLogger
 from typing import List
 
+import webview
+
 logger = getLogger(f"submissions.{__name__}")
 from pathlib import Path
 from backend.validators import pydant
@@ -65,12 +67,11 @@ class DefaultManager(object):
                 self.pyd = self.input_object.to_pydantic()
             case _:
                 logger.warning(f"Unmatched input object: {type(self.input_object)}. Looking for file.")
-                if self.parent is not None:
-                    from frontend.widgets.functions import select_open_file
-                    # TODO: Allow for multiple filters. For now, just look for xlsx.
-                    self.input_object = select_open_file(filetypes="Excel Files (*.xlsx)", obj=get_application_from_parent(self.parent))
-                    if self.input_object is not None:
-                        self.set_pyd(_depth=_depth + 1)
+                # TODO: Allow for multiple filters. For now, just look for xlsx.
+                window = webview.create_window("Open file")
+                self.input_object = window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Excel Files (*.xlsx)",))
+                if self.input_object is not None:
+                    self.set_pyd(_depth=_depth + 1)
                 else:
                     raise ValueError(f"No parent, cannot get user input.")
 

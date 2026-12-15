@@ -40,7 +40,7 @@ class SampleCheckerApi(object):
     because ORM objects loaded during earlier calls are detached by then.
     """
 
-    def __init__(self, ctx, obj: PydRun, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, obj: PydRun, on_done: Callable[[], None] | None = None, create: bool=True):
         """
         :param obj: The run being checked: a new (dummy) one for Add Run, an existing one for Edit Run.
         :param create: True (Add Run) creates the run on OK; False (Edit Run) just closes, as Run.edit did in the Qt app.
@@ -50,6 +50,7 @@ class SampleCheckerApi(object):
             raise ValueError(f"Unaligned value type {type(obj)} for SampleChecker")
         self._ctx = ctx
         self._window = None
+        self._create = create
         # NOTE: Everything is kept as plain values, with a leading underscore. pywebview exposes every public attribute
         # of a js_api object and walks into it, so a public PydRun (self.obj) made it crawl the whole ORM graph.
         self._submission_id = obj.clientsubmission.sql_instance.id
@@ -98,7 +99,7 @@ class SampleCheckerApi(object):
 
     @classmethod
     def _page_body_div(cls, samples: List[PydClientSubmissionSampleAssociation], 
-                       rsl_plate_number: str | None = None):
+                       rsl_plate_number: str | None = None, create: bool = True):
         from backend.validators.pydant import PydClientSubmissionSampleAssociation, PydSample
         # NOTE: Add Run / import pass submission-sample associations; Edit Run passes the run's PydSamples.
         assert all([isinstance(item, (PydClientSubmissionSampleAssociation, PydSample)) for item in samples]), pformat(samples)
@@ -140,7 +141,7 @@ class SampleCheckerApi(object):
         
         page = h.html[
             default_head(title),
-            self._page_body_div(self._samples, rsl_plate_number=rsl_plate_number)
+            self._page_body_div(self._samples, rsl_plate_number=rsl_plate_number, create=self._create)
         ]
         # NOTE: A plain str: pywebview's WebView2 backend (pythonnet) rejects str subclasses such as Markup.
         return _plain(page)

@@ -103,8 +103,8 @@ class SearchApi(object):
         # and Sample.edit_from_search just shows details.
         if obj is None:
             return dict(ok=False, message=f"Nothing to open for a {self._last_model.__name__}.")
-        from .details import open_details_window
-        open_details_window(self._ctx, obj)
+        from .details import DetailsApi
+        DetailsApi(self._ctx, obj)
         return dict(ok=True, message="")
 
 # def open_search_window(ctx, object_type: type) -> None:

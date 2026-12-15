@@ -2080,7 +2080,7 @@ class Sample(BaseClass, LogMixin):
                     else:
                         raise ValueError(f"Unmatched str value for {value}")
                 case _:
-                    raise TypeError(f"Unsupported type: {type(value)} for {self.sample_id}._is_control")
+                    raise TypeError(f"Unsupported type: {type(value)} for Sample._is_control")
             if output > 1:
                 output = 1
             if output < -1:

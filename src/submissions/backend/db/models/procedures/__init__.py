@@ -16,7 +16,7 @@ from re import compile as rcompile, Pattern, IGNORECASE, VERBOSE, error as rerro
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from inspect import signature
-from sqlalchemy import Column, String, TIMESTAMP, JSON, INTEGER, ForeignKey, Interval, Table, FLOAT, cast, func, select, event
+from sqlalchemy import Column, String, TIMESTAMP, JSON, INTEGER, ForeignKey, Interval, Table, FLOAT, cast, func, or_, select, event
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship, Query, object_session
 from sqlalchemy.ext.associationproxy import association_proxy
@@ -1393,7 +1393,13 @@ class ProcedureType(BaseClass):
         return self._sample_exclude_order or []
 
     @sample_exclude_order.setter
-    def sample_exclude_order(self, value):
+    def sample_exclude_order(self, value: List[dict]):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if value is None:
             value = []
         self.validate_write_exclude(value)
@@ -1417,6 +1423,12 @@ class ProcedureType(BaseClass):
 
     @info_exclude_order.setter
     def info_exclude_order(self, value):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if value is None:
             value = []
         self.validate_write_exclude(value)
@@ -1440,6 +1452,12 @@ class ProcedureType(BaseClass):
 
     @reagent_exclude_order.setter
     def reagent_exclude_order(self, value):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if value is None:
             value = []
         self.validate_write_exclude(value)
@@ -1463,6 +1481,12 @@ class ProcedureType(BaseClass):
         
     @equipment_exclude_order.setter
     def equipment_exclude_order(self, value):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if value is None:
             value = []
         self.validate_write_exclude(value)
@@ -1480,6 +1504,12 @@ class ProcedureType(BaseClass):
 
     @resultstype_info_exclude_order.setter
     def resultstype_info_exclude_order(self, value: dict):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if not isinstance(value, dict):
             raise ValueError(f"Improper value type: {type(value)} for setting results_info_exclude_order. Use dictionary")
         for key in value.keys():
@@ -1493,6 +1523,12 @@ class ProcedureType(BaseClass):
 
     @resultstype_sample_exclude_order.setter
     def resultstype_sample_exclude_order(self, value: dict):
+        """
+        Sets exclude/order for this field. Uses validate_write_exclude for validation.
+
+        :param value: List of {"details": bool, "index": int, "name": str, "writer": bool}.
+        :type value: List[dict]
+        """
         if not isinstance(value, dict):
             raise ValueError(f"Improper value type: {type(value)} for setting results_info_exclude_order. Use dictionary")
         for key in value.keys():
@@ -1502,46 +1538,142 @@ class ProcedureType(BaseClass):
 
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.info_exclude_order if not item[caller]]
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.info_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.sample_exclude_order if not item[caller]]
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.sample_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
     def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.reagent_exclude_order if not item[caller]]
 
     def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.reagent_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
     def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return [item['name'] for item in self.equipment_exclude_order if not item[caller]]
 
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = [item for item in self.equipment_exclude_order if item[caller]]
         return [item['name'] for item in  sorted(prelim, key=lambda x: x['index'])]
 
     def resultstype_info_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = self.resultstype_info_exclude_order
         return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
     
     def resultstype_info_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = self.resultstype_info_exclude_order
         return {key: [item['name'] for item in sorted(value, key=lambda x: x['index']) if item[caller]] for key, value in prelim.items()}
 
     def resultstype_sample_exclude(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = self.resultstype_sample_exclude_order
         return {key: [item['name'] for item in value if not item[caller]] for key, value in prelim.items()}
     
     def resultstype_sample_order(self, caller: Literal["details", "writer"] = "details") -> Dict[str, List[str]]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         prelim = self.resultstype_sample_exclude_order
         return {key: [item['name'] for item in sorted(value, key=lambda x: x['index']) if item[caller]] for key, value in prelim.items()}
 
@@ -2325,7 +2457,7 @@ class Procedure(BaseClass):
                 for pt in proceduretype:
                     if isinstance(pt, ProcedureType):
                         procedure_filters.append(cls.proceduretype == pt)
-                    elif isinstance(st, str):
+                    elif isinstance(pt, str):
                         procedure_filters.append(cls.proceduretype.name == pt)
                 if procedure_filters:
                     query = query.filter(or_(*procedure_filters))
@@ -2555,6 +2687,7 @@ class Procedure(BaseClass):
         pyd.active_equipmentroles = [assoc.equipmentrole.name for assoc in self.procedureequipmentassociation]
         pyd.used_tips = {ass.equipmentrole.name: [tipslot.name for tipslot in ass.tipslot] for ass in self.procedureequipmentassociation} or {}
         return pyd
+    
     @property
     def submissiontype(self):
         """

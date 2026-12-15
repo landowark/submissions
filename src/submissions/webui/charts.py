@@ -154,7 +154,7 @@ def chart(name: str, filters: dict) -> dict:
         if fig is None:
             return dict(message="No data available for the selected project and dates.")
         return dict(figure=fig.to_json())
-    from submissions.webui.visualizations import PCRFigure, ConcentrationsChart, TurnaroundChart
+    from webui.visualizations import PCRFigure, ConcentrationsChart, TurnaroundChart
     from backend.db.models import SubmissionType
     try:
         maker, settings = _maker(name, filters)
