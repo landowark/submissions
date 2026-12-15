@@ -19,7 +19,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.exc import ArgumentError, IntegrityError, OperationalError, StatementError
 from typing import Any, Generator, List, ClassVar, Tuple, TYPE_CHECKING
 from pathlib import Path
-from tools import TimeFill, report_result, Report, Alert, ctx, is_internal_attr_key, trace
+from tools import TimeFill, report_result, Report, Alert, ctx, is_internal_attr_key
 if TYPE_CHECKING:
     from pydantic import BaseModel
     from backend.validators import PydSample

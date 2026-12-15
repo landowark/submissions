@@ -315,6 +315,13 @@ def _get_relationship_marker(field_info: FieldInfo) -> RelationshipField | None:
             return RelationshipField()
     return None
 
+def is_backref_key(name: str) -> bool:
+    """
+    True for relationship back-reference names (e.g. procedurereagentlotassociation, sampleclientsubmissionassociation).
+    They hold other objects, never data, so they're never a table column or an order-list choice. (Some reached a
+    table through old misc_info and couldn't be unticked: the manager only offered recent keys.)
+    """
+    return isinstance(name, str) and name.lower().endswith("association")
 
 def _get_order_marker(field_info: FieldInfo) -> OrderInputField | None:
     """
@@ -1428,6 +1435,8 @@ class PydConcrete(PydBaseClass):
         headers = []
         for record in records:
             headers += [key for key in record if key not in headers]
+        # NOTE: Back-references (<E2><80><A6>association) are never columns, whether or not a type's list mentions them.
+        excluded |= {header for header in headers if is_backref_key(header)}
         kept = [header for header in headers if header not in excluded]
         order = list(order or [])
         if not order and items:

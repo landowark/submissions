@@ -8,7 +8,7 @@ from numpy import array as nparray, ndenumerate
 from datetime import timedelta, date
 from typing import Generator, List, TYPE_CHECKING, Literal, Annotated, Dict
 from pydantic import field_validator, Field
-from backend.validators.pydant import PydAbstract, RelationshipField, OrderInputField
+from backend.validators.pydant import PydAbstract, RelationshipField, OrderInputField, is_backref_key
 from backend.validators.shared import coerce_none_to_na, booleanize
 from tools import convert_well_to_row_column, IndexDirection, flatten_list, ResultsMode
 import htpy as h
@@ -86,6 +86,15 @@ class PydProcess(PydAbstract):
     processversion: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Versions of this process.", repr=False)
     equipmentroleequipmentassociation: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Equipment role-equipment associations used by this process.", repr=False)
 
+def _without_backrefs(d: dict) -> dict:
+    """
+    An order list (form_dictionary item) without relationship back-references (is_backref_key), index renumbered.
+    """
+    if d.get('type') == "ORDERINPUTSCALAR" and isinstance(d.get('value'), list):
+        d['value'] = [item for item in d['value'] if not is_backref_key(item.get('name'))]
+        for ii, value in enumerate(d['value']):
+            value['index'] = ii
+    return d
 
 class PydResultsType(PydAbstract):
 
@@ -243,7 +252,7 @@ class PydSubmissionType(PydAbstract):
             d['value'] += [dict(name=name, details=True, writer=True) for name in sorted(found - seen)]
             for ii, value in enumerate(d['value']):
                 value['index'] = ii
-            yield d
+            yield _without_backrefs(d)
 
 
 class PydProcedureTypeResultsTypeAssociation(PydAbstract):
@@ -394,7 +403,7 @@ class PydProcedureType(PydAbstract):
         draggable = creation
         aspect_ratio = self.plate_columns / self.plate_rows
         sample_dicts = [item for item in self.pad_sample_dicts(sample_dicts=sample_dicts)]
-        vw = round((-0.07 * len(sample_dicts)) + (12.2 * vw_modifier), 1)
+        vw = round((-0.* len(sample_dicts)) + (12.2 * vw_modifier), 1)
         # NOTE: An overly complicated list comprehension create a list of sample locations
         # NOTE: next will return a blank cell if no value found for row/column
         # template = jinja_env.get_template("support/plate_map.html")
@@ -519,7 +528,7 @@ class PydProcedureType(PydAbstract):
                         value['index'] = ii
                 case _:
                     pass
-            yield d
+            yield _without_backrefs(d)
 
 
 class PydProcedureTypeReagentRoleAssociation(PydAbstract):
