@@ -65,6 +65,10 @@ def details_page_script():
         if event.target.closest("#details-back") is not None:
             go_back()
             return
+        button = event.target.closest("button.sign-off")
+        if button is not None:
+            sign_off(button)
+            return
         link = event.target.closest("a.data-link")
         if link is None:
             return

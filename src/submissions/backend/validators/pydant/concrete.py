@@ -1950,7 +1950,7 @@ class PydRun(PydConcrete):
             ] if dict_.get("sample") else "",
             [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],
             h.br,
-            h.button(type="button", id=f"{dict_['name']}_sign", class_="sign-off", date_run=dict_['name'], hidden=hidden)["Sign Off"]
+            h.button(type="button", id=f"{dict_['name']}_sign", class_="sign-off", data_run=dict_['name'], hidden=hidden)["Sign Off"]
         ]
         return body
 
