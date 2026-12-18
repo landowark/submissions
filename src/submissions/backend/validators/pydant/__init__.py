@@ -15,7 +15,7 @@ from pydantic.fields import FieldInfo
 from datetime import date, datetime
 from typing import Any, Callable, Generator, List, Generic, Literal, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, sort_dict_by_list, handle_keys, handle_results
+from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, get_prioritized_dict_prefix
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass
@@ -86,6 +86,16 @@ class SourcedField(BaseModel, Generic[T]):
         return cls(value=raw, missing=False)
     
     def get(self, attribute_name:str, default: Any | None=  None):
+        """
+        Gets the attribute value if it exists, otherwise returns the default value.
+
+        :param attribute_name (str): The name of the attribute to retrieve.
+        :type attribute_name: str
+        :param default (Any | None): The default value to return if the attribute does not exist. Defaults to None.
+        :type default: Any | None
+        :returns: The value of the attribute if it exists, otherwise the default value.
+        :rtype: Any
+        """
         try:
             value = self.__getattribute__(attribute_name)
         except AttributeError:
@@ -216,6 +226,16 @@ def _coerce_int_field(raw: Any) -> SourcedField[int]:
 
 
 def _field_annotation_accepts_sourcedfield(field_info: FieldInfo) -> bool:
+    """
+    Determine whether a Pydantic FieldInfo's annotation allows SourcedField.
+    This is used to decide whether to unwrap a SourcedField before passing it
+    to the field's validators.
+
+    :param field_info (FieldInfo): The Pydantic FieldInfo to check.
+    :type field_info: FieldInfo
+    :returns: True if the field's annotation allows SourcedField, False otherwise.
+    :rtype: bool
+    """
     annotation = field_info.annotation
     if isinstance(annotation, type) and issubclass(annotation, SourcedField):
         return True
@@ -339,7 +359,7 @@ def _get_order_marker(field_info: FieldInfo) -> OrderInputField | None:
     return None
 
 
-class PydBaseClass(BaseModel):#, validate_assignment=True):
+class PydBaseClass(BaseModel):
 
     model_config = ConfigDict(
         extra="allow",
@@ -592,9 +612,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                             continue
                 case dict():
                     key = list(field.keys())[0]
-                    
                     new_fields = list(field.values())[0]
-                    
                     value = getattr(self.sql_instance, key)
                     match value:
                         case _AssociationList():
@@ -611,8 +629,9 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             dict_[key] = output
         if not include_procedures:
             return self._strip_procedure_refs(dict_)
-        return sort_dict_by_list(dict_, self.class_config.key_value_order)
-    
+        # return sort_dict_by_list(dict_, self.class_config.key_value_order)
+        return get_prioritized_dict_prefix(dict_, self.class_config.key_value_order)
+
     @property
     def improved_dict(self) -> dict:
         """
@@ -625,12 +644,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             dict: This instance as a dictionary
         """
         fields = list(self.__class__.model_fields.keys()) + list(self.model_extra.keys())
-        # try:
-        #     excluded = self.model_config['json_schema_extra']['excluded'] + getattr(self, 'info_exclude', [])
-        # except KeyError:
-        #     excluded = getattr(self, 'info_exclude', [])
         output = {k: self.filter_field(k) for k in fields}
-        
         if "misc_info" in output.keys():
             iterator = output['misc_info'] or {}
             for k, v in iterator.items():
@@ -645,10 +659,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             try:
                 output['name'] = self.sql_instance.name
             except AttributeError:
-                logger.error(f"Cannot set name for {self.__class__.__name__}")
-        # output['excluded'] = excluded
-        
-        return sort_dict_by_list(output, self.class_config.key_value_order)
+                logger.error(f"Cannot set name for {self.__class__.__name__}")        
+        return output
 
     def info_dict(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
@@ -670,7 +682,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
         excluded |= {"sql_instance", "new", "excluded"}
         output = {key: value for key, value in self.improved_dict.items() if key not in excluded}
-        return dict(sort_dict_by_list(output, stored('info_order')))
+        # return dict(sort_dict_by_list(output, stored('info_order')))
+        return dict(get_prioritized_dict_prefix(output, stored('info_order')))
 
     @staticmethod
     def comment_text(comments) -> str:
@@ -739,7 +752,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             if isinstance(value, (list, tuple, set, dict)):
                 continue                                 # uselist relationship / serialized blob
             result[name] = value
-
         # Composite-key (junction) tables have no scalar identity → always create.
         try:
             if len(self._sql_class.__table__.primary_key.columns) > 1:
@@ -748,7 +760,17 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             pass
 
         return result
+    # NOTE: model_extra keys that are display or derived values set while building pages and forms (e.g. a plate-map
+    #  well's tooltip), not data. They're never written to misc_info: stored there, improved_dict brought them back as
+    #  fields, the manager's order lists offered them, and saving a procedure wrote one into every sample association.
+    transient_extras: ClassVar[frozenset] = frozenset({"tooltip"})
 
+    def stored_extras(self) -> dict:
+        """
+        model_extra less transient_extras: what to_sql stores as misc_info.
+        """
+        return {key: value for key, value in (self.model_extra or {}).items() if key not in self.transient_extras}
+    
     def to_sql(self, update: bool = True):
         # Only resolve sql_instance once. If this instance was already resolved
         # by a prior to_sql() call (self.new=False), reuse it instead of
@@ -760,17 +782,14 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
             instance, _ = self._sql_class.query_or_create(**self._sql_lookup_kwargs)
             self.sql_instance = instance
             self.new = False          # mark as resolved
-            self.sql_instance.misc_info = {k:v for k, v in self.model_extra.items()}
+            self.sql_instance.misc_info = self.stored_extras()
         if not update:
             return self.sql_instance
- 
         rel_fields   = self.__class__._relationship_fields   # {name: RelationshipField}
         # As of here, sql_instance.run is None, but the pydantic run is correct
         col_fields   = self.__class__._column_fields         # [name, ...]
         improved     = self.improved_dict
- 
-        # ── Column fields ────────────────────────────────────────────────────
-        
+         # ── Column fields ────────────────────────────────────────────────────
         for k in col_fields:
             v = improved.get(k)
             class_attr = getattr_static(self._sql_class, k, None)
@@ -805,7 +824,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                             logger.exception(f"Could not set {k} on {self.sql_instance}: {e}")
                 case _:
                     pass
-        
         # ── Relationship fields ───────────────────────────────────────────────
         # Subclasses previously overrode to_sql() solely to add these lines.
         # With the tag, the base class handles them, and overrides are only
@@ -821,7 +839,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 setattr(self.sql_instance, k, v)
             except Exception as e:
                 logger.exception(f"Could not set relationship {k} on {self.sql_instance}: {e}")
-        
         return self.sql_instance
  
  
@@ -833,8 +850,7 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Retrieves list of field names.
 
-        Returns:
-            list: List of field names.
+        :returns: List of field names.
         """
         output = []
         for k, v in self.improved_dict.items():
@@ -857,8 +873,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Gets all fields that have a description.
 
-        Returns:
-            List[str]: List of field names.
+        :returns: List of field names.
+        :rtype: List[str]
         """
         return [k for k, v in cls.model_fields.items() if v.description]
     
@@ -867,8 +883,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Gets all fields associated with sqlalchemy objects.
 
-        Returns:
-            List[str]: List of lowercase object names.
+        :returns: List of lowercase object names.
+        :rtype: List[str]
         """
         return [class_[0].lower() for class_ in getmembers(models) if isinstance(class_[1], DeclarativeMeta) and issubclass(class_[1], models.BaseClass)]
     
@@ -877,11 +893,12 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Determines which type of field to use in the form.
 
-        Args:
-            field (str): Field name
-
-        Returns:
-            str: Type name
+        :param field: Field name
+        :type field: str
+        :param is_new: Whether the field is new
+        :type is_new: bool
+        :returns: Type name
+        :rtype: str | None
         """        
         # NOTE: Dict-valued ordering fields ({key: [items]}, e.g. ProcedureType.resultstype_info_exclude_order) aren't
         #  drawn in the generic form: they're edited per key (ManagerForm.get_results_order_form). Skip them before
@@ -915,14 +932,6 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
                 type_ = found
                 type_name = type_.__class__.__name__
                 if type_name == "InstrumentedAttribute":
-                    # type_ = type_.property
-                    # type_name = type_.__class__.__name__
-                    # if type_name == "_RelationshipDeclared":
-                    #     if type_.uselist:
-                    #         type_name = "RelationshipList"
-                    #     else:
-                    #         type_name = "RelationshipScalar"
-                    # else:
                     try:
                         field_info = cls.model_fields[field]
                     except KeyError:
@@ -975,11 +984,10 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Determines which sub-items are to be excluded from a form dictionary.
 
-        Args:
-            field (str): Name of field to be considered.
-
-        Returns:
-            List[str]: List of sub-items. 
+        :param field: Name of field to be considered.
+        :type field: str
+        :returns: List of sub-items.
+        :rtype: List[str]
 
         """
         model: models.BaseClass = models.BaseClass.find_subclasses(class_alias=field.lower().strip("_"))
@@ -1023,9 +1031,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Generates dictionaries to be used to fill jinja2 html form.
 
-        Returns:
-            Generator[dict, None, None]: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
-        
+        :returns: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
+        :rtype: Generator[dict, None, None]
         """
         if self.__class__.__name__ == "PydBaseClass":
             raise NotImplementedError("Must be used in subclass only")
@@ -1054,11 +1061,10 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Gets Pydantic model class associated with a field.
 
-        Args:
-            field (str): Name of field to be considered.
-
-        Returns:
-            PydBaseClass: Class of interest.
+        :param field: Name of field to be considered.
+        :type field: str
+        :returns: Class of interest.
+        :rtype: PydBaseClass | None
         """
         lookup_name = cls.__name__.replace("Pyd", "").lower()
         merged = f"{lookup_name}{field.lower().strip('_')}association"
@@ -1079,9 +1085,12 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Adds a relationship to a list field.
 
-        Args:
-            field (str): Field name
-            value (str): Value to add to the relationship.
+        :param field: Field name
+        :type field: str
+        :param value: Value to add to the relationship.
+        :type value: str
+        :param data: Additional data for the relationship.
+        :type data: dict | None
         """
         try:
             current = self.__getattribute__(field)
@@ -1102,9 +1111,10 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Removes a relationship from a list field.
 
-        Args:
-            field (str): Field name
-            value (str): The value to remove from the relationship.
+        :param field: Field name
+        :type field: str
+        :param value: The value to remove from the relationship.
+        :type value: str
         """
         try:
             current = self.__getattribute__(field)
@@ -1126,6 +1136,11 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
     def update_instrumentedattribute(self, key, value):
         """
         Updates all instrumented attributes to match the current state of the pydantic model.
+
+        :param key: The name of the attribute to update.
+        :type key: str
+        :param value: The new value to set for the attribute.
+        :type value: Any
         """
         from backend.validators.shared import booleanize, Booleanize
         attribute_type = self.determine_field_type(key)
@@ -1148,7 +1163,13 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         except ValidationError as e:
             raise e
         
-    def to_html(self, *args, **kwargs):
+    def to_html(self, *args, **kwargs) -> str:
+        """
+        Renders a details page for this object.
+        
+        :returns: HTML string for the details page.
+        :rtype: str
+        """
         from webui import css
         page = h.html[
             h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
@@ -1157,10 +1178,15 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         ]
         return _plain(page)
 
-    def _body_html(self, is_child: bool = False, *args, **kwargs):
+    def _body_html(self, is_child: bool = False, *args, **kwargs) -> h.Element:
         """
         Generic details page for types without their own htpy _body_html yet: a heading and the object's fields.
         NOTE: Always a <body> (or a <div> for a child), so DetailsApi can put its toolbar in and the page isn't blank.
+
+        :param is_child: Whether this is a child element (e.g. a nested association) or the main page.
+        :type is_child: bool
+        :returns: HTML element for the body of the details page.
+        :rtype: h.Element
         """
         from tools import handle_results, handle_keys
         from webui.components import _tab
@@ -1177,6 +1203,9 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
     def create_manager_form(self) -> str:
         """
         An object's form (manager_form.html / PydBaseClass.html_form). Association forms have no Submit button.
+
+        :returns: HTML string for the form.
+        :rtype: str
         """
         from webui.components import _plain, _label, _control
         # Is this an association class?
@@ -1209,11 +1238,10 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         """
         Cleans dictionary for rendering on a template.
 
-        Args:
-            dictionary (dict): input dictionary
-
-        Returns:
-            dict: cleaned dictionary
+        :param dictionary: input dictionary
+        :type dictionary: dict
+        :returns: cleaned dictionary
+        :rtype: dict
         """
         from backend.db.models import BaseClass
         output = {}
@@ -1288,8 +1316,8 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         Example
         -------
         PydReagent.relationship_fields
-        # {'reagentrole': RelationshipField(uselist=False),
-        #  'reagentlot':  RelationshipField(uselist=True)}
+         {'reagentrole': RelationshipField(uselist=False),
+          'reagentlot':  RelationshipField(uselist=True)}
         """
         result = {}
         for name, field_info in cls.model_fields.items():
@@ -1299,31 +1327,47 @@ class PydBaseClass(BaseModel):#, validate_assignment=True):
         return result
  
     @classproperty
-    def _column_fields(cls) -> list[str]:
+    def _column_fields(cls) -> List[str]:
         """
         Return field names that are NOT tagged as relationships.
         Complements relationship_fields.
+
+        :returns: List of field names that are not relationships.
+        :rtype: List[str]
         """
         rel = cls._relationship_fields
         return [name for name in cls.model_fields if name not in rel]
 
     @classmethod
-    def has_field(cls, fieldname):
+    def has_field(cls, fieldname) -> bool:
+        """
+        Determines if the class has a field with the given name.
+
+        :param fieldname: Name of the field to check.
+        :type fieldname: str
+        :returns: True if the field exists, False otherwise.
+        :rtype: bool
+        """
         return fieldname in cls.model_fields
 
     def expand_field(self, fieldname):
-        # replacement_value = getattr(self.sql_instance, fieldname, None)
-        # match replacement_value:
-        #     case _AssociationList() | InstrumentedList():
-        #         output = [r_value.to_pydantic() for r_value in replacement_value if hasattr(r_value, "to_pydantic")]
-        #     case _:
-        #         try:
-        #             output = replacement_value.to_pydantic()
-        #         except AttributeError:
-        #             return None
+        """
+        Sets the attribute of the given fieldname to its expanded value.
+
+        :param fieldname: Name of the field to expand.
+        :type fieldname: str
+        """
         setattr(self, fieldname, self.get_expanded_field(fieldname=fieldname))
 
-    def get_expanded_field(self, fieldname):
+    def get_expanded_field(self, fieldname) -> Any:
+        """
+        Retrieves the expanded value of the given fieldname from the SQL instance.
+
+        :param fieldname: Name of the field to retrieve.
+        :type fieldname: str
+        :returns: The expanded value of the field, or None if not found.
+        :rtype: Any
+        """
         replacement_value = getattr(self.sql_instance, fieldname, None)
         match replacement_value:
             case _AssociationList() | InstrumentedList():
@@ -1343,8 +1387,8 @@ class PydAbstract(PydBaseClass):
         """
         Generates list of all subclasses that can be managed.
 
-        Returns:
-            Generator[PydBaseClass, None, None]: all subclasses with described fields.
+        :yield: Generator of all subclasses with described fields.
+        :rtype: Generator[PydBaseClass, None, None]
         """
         for class_ in PydAbstract.__subclasses__():
             if "association" in class_.__name__.lower():
@@ -1354,6 +1398,12 @@ class PydAbstract(PydBaseClass):
 
     @property
     def improved_dict(self) -> dict:
+        """
+        Returns a dictionary representation of the object with procedure references stripped.
+
+        :returns: Dictionary representation of the object.
+        :rtype: dict
+        """
         return self._strip_procedure_refs(super().improved_dict)
 
 
@@ -1364,8 +1414,8 @@ class PydConcrete(PydBaseClass):
         """
         Generates list of all subclasses that can be managed.
 
-        Returns:
-            Generator[PydBaseClass, None, None]: all subclasses with described fields.
+        :returns: Generator of all subclasses with described fields.
+        :rtype: Generator[PydBaseClass, None, None]
         """
         for class_ in PydConcrete.__subclasses__():
             if "association" in class_.__name__.lower():
@@ -1383,6 +1433,11 @@ class PydConcrete(PydBaseClass):
         The SQL object this row links to (see export_link): the row's own sql_instance link if it has one, else a
         lookup by the name in the row. None if there's no link or it can't be found.
         Port of DefaultTABLEWriter.linked_object.
+
+        :param record: The record dictionary to use for lookup.
+        :type record: dict
+        :returns: The linked SQL object or None if not found.
+        :rtype: models.BaseClass | None
         """
         if self.export_link is None:
             return None
@@ -1405,6 +1460,9 @@ class PydConcrete(PydBaseClass):
         """
         One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
         Port of DefaultTABLEWriter.build_records.
+
+        :returns: Dictionary representation of the object with linked object's fields.
+        :rtype: dict
         """
         record = {key: value for key, value in self.improved_dict.items() if key not in ("sql_instance", "new")}
         linked = self._linked_object(record)
@@ -1427,6 +1485,15 @@ class PydConcrete(PydBaseClass):
         items' key_value_order), then the rest A-Z; names in `exclude` are left out. Then format_dataframe drops empty
         and all-zero columns and gives the headers display names.
         Port of DefaultTABLEWriter.sorted_header_row + write_to_workbook's DataFrame steps.
+
+        :param items: List of items to include in the table.
+        :type items: list
+        :param exclude: List of field names to exclude from the table.
+        :type exclude: List[str] | None
+        :param order: List of field names to order the columns in the table.
+        :type order: List[str] | None
+        :returns: Formatted DataFrame with the specified items, excluding specified fields, and ordered columns.
+        :rtype: DataFrame
         """
         items = list(items or [])
         records = [item.export_record if isinstance(item, PydBaseClass) else dict(item) for item in items]
@@ -1446,7 +1513,15 @@ class PydConcrete(PydBaseClass):
         return cls.format_dataframe(DataFrame(records, columns=columns))
 
     @staticmethod
-    def format_dataframe(df):
+    def format_dataframe(df) -> DataFrame:
+        """
+        Formats a DataFrame by replacing empty strings with NaN, serializing list-valued columns, dropping all-zero columns, and renaming columns for display.
+        
+        :param df: DataFrame to format.
+        :type df: DataFrame
+        :returns: Formatted DataFrame.
+        :rtype: DataFrame
+        """
         df.replace("", npnan, inplace=True)
         # Serialize list-valued columns so relationship fields like tipslot are preserved
         for column in df.columns:

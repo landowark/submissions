@@ -59,8 +59,7 @@ class ClientLab(BaseClass):
     name = Column(String(64), nullable=False, unique=True)  #: clientlab name
     _clientsubmission = relationship("ClientSubmission", back_populates="_clientlab")  #: submission this clientlab has submitted
     cost_centre = Column(String(32))  #: cost centre used by org for payment
-    _contact = relationship("Contact", back_populates="_clientlab",
-                           secondary=clientlab_contact)  #: contact involved with this org
+    _contact = relationship("Contact", back_populates="_clientlab", secondary=clientlab_contact)  #: contact involved with this org
     discount = relationship("Discount", back_populates="_clientlab")
 
     def __init__(self, *args, **kwargs):

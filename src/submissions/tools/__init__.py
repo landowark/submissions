@@ -2,7 +2,10 @@
 Contains miscellaenous functions used by both frontend and backend.
 """
 from __future__ import annotations
-from logging import handlers, Logger, Formatter, WARNING, INFO, DEBUG, CRITICAL, ERROR, getLogger, StreamHandler
+from io import TextIOWrapper
+from logging import LogRecord, handlers, Logger, Formatter, WARNING, INFO, DEBUG, CRITICAL, ERROR, getLogger, StreamHandler
+
+from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
 from html import escape as html_escape
 from itertools import chain
@@ -13,7 +16,7 @@ from platform import system
 from stat import S_IWGRP
 from os import stat as osstat, chmod, umask
 from yaml import dump as ydump
-from re import Pattern, sub as rsub, match as rmatch, IGNORECASE
+from re import sub as rsub, match as rmatch, IGNORECASE
 from time import perf_counter
 from importlib import import_module
 from collections import OrderedDict
@@ -23,7 +26,7 @@ from pprint import pformat
 from threading import Thread
 from inspect import getmembers, isfunction, stack, currentframe
 from dateutil.easter import easter
-from jinja2 import Environment, FileSystemLoader, Template
+from jinja2 import Environment
 from pathlib import Path
 from sqlalchemy.orm import scoped_session, sessionmaker
 from contextlib import contextmanager
@@ -71,7 +74,15 @@ F = TypeVar("F", bound=Callable[..., Any])
 _MAX = 300  # per-value repr cap
 
 def _safe_repr(obj: Any, max_len: int = _MAX) -> str:
-    """repr that never raises and never runs away."""
+    """
+    repr that never raises and never runs away.
+    
+    :param obj: input object
+    :type obj: Any
+    :param max_len: Maximum length of output string. Defaults to _MAX (300)
+    :type max_len: int
+    :returns: Object name truncated to appropriate length.
+    """
     try:
         r = repr(obj)
     except Exception as e:                       # a broken __repr__ won't break tracing
@@ -82,7 +93,22 @@ def _safe_repr(obj: Any, max_len: int = _MAX) -> str:
 def trace(func: F | None = None, *, level: int = DEBUG,
           args: bool = True, result: bool = True, timing: bool = True,
           max_len: int = _MAX) -> Any:
-    """Log entry args, exit value + elapsed, and exceptions (with traceback)."""
+    """
+    Log entry args, exit value + elapsed, and exceptions (with traceback).
+    
+    :param func: function to be traced. Defaults to None.
+    :type func: F | None
+    :param level: logging level. Defaults to DEBUG.
+    :type level: int
+    :param args: whether to log the function arguments. Defaults to True.
+    :type args: bool
+    :param result: whether to log the return value. Defaults to True.
+    :type result: bool
+    :param timing: whether to log the elapsed time. Defaults to True.
+    :type timing: bool
+    :param max_len: Maximum length of output string. Defaults to _MAX (300).
+    :type max_len: int
+    """
     def decorator(fn: F) -> F:
         log = getLogger(fn.__module__)   # attributes lines to the DEFINING module
         qual = fn.__qualname__
@@ -117,12 +143,12 @@ def divide_chunks(input_list: list, chunk_count: int) -> Generator[Any, Any, Non
     """
     Divides a list into {chunk_count} equal parts
 
-    Args:
-        input_list (list): Initials list
-        chunk_count (int): size of each chunk
-
-    Returns:
-        tuple: tuple containing sublists.
+    :param input_list: Initials list
+    :type input_list:  list
+    :param chunk_count: size of each chunk
+    :type chunk_count: int
+    :returns: Generator containing sublists
+    :rtype: Generator[Any, Any, None]
     """
     k, m = divmod(len(input_list), chunk_count)
     return (input_list[i * k + min(i, m):(i + 1) * k + min(i + 1, m)] for i in range(chunk_count))
@@ -132,12 +158,12 @@ def get_unique_values_in_df_column(df: DataFrame, column_name: str) -> list:
     """
     get all unique values in a dataframe column by name
 
-    Args:
-        df (DataFrame): input dataframe
-        column_name (str): name of column of interest
-
-    Returns:
-        list: sorted list of unique values
+    :param df: input dataframe
+    :type df: DataFrame
+    :param column_name: name of column of interest
+    :type columun_name:
+    :returns: sorted(df[column_name].unique())
+    :rtype: list
     """
     return sorted(df[column_name].unique())
 
@@ -146,11 +172,10 @@ def check_not_nan(cell_contents) -> bool:
     """
     Check to ensure excel sheet cell contents are not blank.
 
-    Args:
-        cell_contents (_type_): The contents of the cell in question.
-
-    Returns:
-        bool: True if cell has value, else, false.
+    :param cell_contents: The contents of the cell in question.
+    :type cell_contents: _type_
+    :returns: True if cell has value, else, false.
+    :rtype: bool
     """
     # NOTE: check for nan as a string first
     exclude = ['unnamed:', 'blank', 'void', 'nat', 'nan', "", "none"]
@@ -185,11 +210,10 @@ def convert_nans_to_nones(input_str: str) -> str | None:
     """
     Get rid of various "nan", "NAN", "NaN", etc/
 
-    Args:
-        input_str (str): input string
-
-    Returns:
-        str: _description_
+    :input_str: input string
+    :type input_str: str
+    :returns: Filtered output
+    :rtype: str
     """
     if check_not_nan(input_str):
         return input_str
@@ -200,29 +224,35 @@ def get_first_blank_df_row(df: DataFrame) -> int:
     """
     For some reason I need a whole function for this.
 
-    Args:
-        df (DataFrame): Input dataframe.
-
-    Returns:
-        int: Index of the row after the last used row.
+    :param df: Input dataframe.
+    :type df: DataFrame
+    :returns: df.shape[0] + 1 (Index of the row after the last used row.)
+    :rtype: int
     """
     return df.shape[0] + 1
 
 
-def unc_to_mapped_drive_native(unc_path):
+def unc_to_mapped_drive_native(unc_path) -> str:
+    """
+    Converts a filepath from UNC network path to windows filepath.
+
+    :param unc_path: Input UNC file path.
+    :type: str
+    :returns: Fixed filepath
+    :rtype: str
+    """
     network_path = unc_path
     generic_pattern = r"^\\\\[^\\]+\\([^\\]+)\\"
     fixed_path = re.sub(generic_pattern, lambda m: f"{m.group(1)}:\\", network_path)
     return fixed_path
 
 
-def timer(func):
+def timer(func: function):
     """
     Performs timing of wrapped function
 
-    Args:
-        func (__function__): incoming function
-
+    :param func: incoming function
+    :type func:  function
     """
 
     @wraps(func)
@@ -240,8 +270,8 @@ def check_if_app() -> bool:
     """
     Checks if the program is running from pyinstaller compiled
 
-    Returns:
-        bool: True if running from pyinstaller. Else False.
+    :returns: True if running from pyinstaller. Else False.
+    :rtype: bool
     """
     if getattr(sys, 'frozen', False):
         return True
@@ -249,9 +279,14 @@ def check_if_app() -> bool:
         return False
 
 
-def clean_string(text):
+def clean_string(text: str) -> str:
     """
     Strips out whitespace and all non-alphanumeric symbols.
+
+    :param text: Input string.
+    :type text: str
+    :returns: rsub(r'[^a-zA-Z0-9]', '', text)
+    :rtype: str 
     """
     if not isinstance(text, str):
         return text
@@ -277,7 +312,7 @@ class GroupWriteRotatingFileHandler(handlers.RotatingFileHandler):
         currMode = osstat(self.baseFilename).st_mode
         chmod(self.baseFilename, currMode | S_IWGRP)
 
-    def _open(self):
+    def _open(self) -> TextIOWrapper:
         prevumask = umask(0o002)
         rtv = handlers.RotatingFileHandler._open(self)
         umask(prevumask)
@@ -306,7 +341,15 @@ class CustomFormatter(Formatter):
         CRITICAL: bcolors.FAIL + log_format + bcolors.ENDC
     }
 
-    def format(self, record):
+    def format(self, record: LogRecord) -> str:
+        """
+        Apply formatting to the record.
+
+        :param record: Input logging record
+        :type record: LogRecord
+        :returns: Formatted record.
+        :rtype: str
+        """
         if check_if_app():
             log_fmt = self.log_format
         else:
@@ -341,12 +384,9 @@ class CustomLogger(Logger):
         """
         System won't halt after error, except KeyboardInterrupt
 
-        Args:
-            exc_value ():
-            exc_traceback ():
-
-        Returns:
-
+        :param exc_type: Exception type.
+        :param exc_value: Exception value.
+        :param exc_traceback: Traceback of the exception.
         """
         if issubclass(exc_type, KeyboardInterrupt):
             sys.__excepthook__(exc_type, exc_value, exc_traceback)
@@ -363,44 +403,15 @@ class GlobalLoggerProxy:
         return getattr(actual_logger, item)
 
 
-# def jinja_template_loading() -> Environment:
-#     """
-#     Returns jinja2 template environment.
-
-#     Returns:
-#         Environment: jinja2 environment object
-#     """
-#     # NOTE: allows retrieval of an object's Python type directly within a template
-#     # Usage: The type of this variable is: {{ my_variable | get_type }}
-#     def get_type(obj_):
-#         return type(obj_).__name__
-#     def get_value(obj_):
-#         return obj_.get('value') if isinstance(obj_, dict) else obj_
-#     # NOTE: determine if pyinstaller launcher is being used
-#     if check_if_app():
-#         loader_path = Path(sys._MEIPASS).joinpath("files", "templates")
-#     else:
-#         loader_path = Path(__file__).parents[1].joinpath('templates').absolute()
-#     # NOTE: jinja template loading
-#     loader = FileSystemLoader(loader_path)
-#     env = Environment(loader=loader)
-#     env.globals['STATIC_PREFIX'] = loader_path.joinpath("static", "css")
-#     env.filters['get_type'] = get_type
-#     env.filters['handle_key'] = handle_keys
-#     env.filters['handle_results'] = handle_results
-#     return env
-
-
 def convert_well_to_row_column(input_str: str) -> Tuple[int | None, int | None]:
     """
     Converts alphanumeric coordinates to 1-based row and column integers.
     Will still return a row index if the column numbers are missing.
     
-    Args:
-        input_str (str): Input string. Ex. "AA10" or "AA"
-        
-    Returns:
-        Tuple[int | None, int | None]: (row, column) integers.
+    :param input_str: Input string. Ex. "AA10" or "AA"
+    :type input_str: str
+    :returns: (row: int, column: int)
+    :rtype: Tuple[int | None, int | None]
     """
     clean_str = input_str.strip()
     if not clean_str:
@@ -421,15 +432,14 @@ def convert_well_to_row_column(input_str: str) -> Tuple[int | None, int | None]:
 
 def convert_row_column_to_well(row: int, column: int|None=None) -> str | None:
     """
-    Converts 1-based integer row and column coordinates back to an alphanumeric string.
+    Converts 1-based integer row and column coordinates back to an alphanumeric string with Excel formatting.
     
-    Args:
-        row (int): 1-based row index (e.g., 1, 27).
-        column (int | None): 1-based column index (e.g., 2, 10). Defaults to None
-        
-    Returns:
-        str | None: Alphanumeric coordinate string (e.g., "A2", "AA10"), 
-                    or None if inputs are invalid.
+    :param row: 1-based row index (e.g., 1, 27).
+    :type row: int
+    :param column: 1-based column index (e.g., 2, 10). Defaults to None
+    :type column: int | None
+    :returns: Alphanumeric coordinate string (e.g., "A2", "AA10"), or None if inputs are invalid.
+    :rtype: str | None: 
     """
     if not isinstance(row, int):
         return None
@@ -450,13 +460,14 @@ def list_str_comparator(target_str: str, list_: List[str], mode: Literal["starts
     """
     If target string starts with/contains any string in a list, return true.
 
-    Args: 
-        target_str (str): String to be tested against list.
-        list_ (str): List of the tests to be run.
-        mode (Literal["starts_with", "contains"]): comparisons to be run. Defaults to "starts_with".
-
-    Returns:
-        bool: whether target string starts with/contains any string in the list.
+    :param target_str: String to be tested against list.
+    :type target_str: str
+    :param list_: List of the tests to be run.
+    :type list_: List[str]
+    :param mode: comparisons to be run. Defaults to "starts_with".
+    :type mode: Literal["starts_with", "contains"] = "starts_with"
+    :returns: whether target string starts with/contains any string in the list.
+    :rtype: bool
     
     """
     match mode:
@@ -472,13 +483,18 @@ def list_str_comparator(target_str: str, list_: List[str], mode: Literal["starts
                 return False
 
 
-def find_paths_to_value(target_key, data: dict) -> Generator[Tuple[dict, list], None, None]:
+def find_paths_to_value(target_key: str, data: dict) -> Generator[Tuple[dict, list], None, None]:
         
     """Iterates through a nested dictionary.
     
     Once a match is found, the function locks into that top-level key
     and yields the entire dictionary container that holds the target_key,
     along with the path leading to that container.
+
+    :param target_key: The key of interest.
+    :type target_key: str
+    :param data: The dictionary to search.
+    :type data: dict
     """
     for top_key, top_value in data.items():
         # Inner helper to perform standard recursive search
@@ -505,7 +521,15 @@ def find_paths_to_value(target_key, data: dict) -> Generator[Tuple[dict, list], 
             continue
 
 
-def convert_strings(data):
+def convert_strings(data) -> Any:
+    """
+    Converts string (and dicts, lists of strings) to floats, ints or leaves as string.
+
+    :param data: Input data.
+    :type data: Any
+    :returns: Input data in the same format, but with converted strings.
+    :rtype: Any
+    """
     if isinstance(data, dict):
         return {k: convert_strings(v) for k, v in data.items()}
     elif isinstance(data, list):
@@ -519,19 +543,29 @@ def convert_strings(data):
             return data
     return data
 
+# def get_dict_value_lineage(data: dict, key: str = "cq", sep: str = " > ", _lineage: tuple = ()) -> List[tuple]:
+#     """Recursively find every `key` in nested dicts; return 'parent > child > key: value' strings."""
+#     out = []
+#     for k, v in data.items():
+#         if isinstance(v, dict):
+#             out.extend(get_dict_value_lineage(v, key, sep, _lineage + (k,)))
+#         elif k == key:
+#             out.append((sep.join(_lineage + (k,)), v))
+#     return out
 
-def get_dict_value_lineage(data: dict, key: str = "cq", sep: str = " > ", _lineage: tuple = ()) -> List[tuple]:
-    """Recursively find every `key` in nested dicts; return 'parent > child > key: value' strings."""
-    out = []
-    for k, v in data.items():
-        if isinstance(v, dict):
-            out.extend(get_dict_value_lineage(v, key, sep, _lineage + (k,)))
-        elif k == key:
-            out.append((sep.join(_lineage + (k,)), v))
-    return out
 
+def get_prioritized_dict_prefix(data: dict, target_prefixes: List[str]) -> dict:
+    """
+    Recursively processes a nested dictionary, moving keys that start with any 
+    of the specified prefixes to the top level of their respective dictionaries.
 
-def get_prioritized_dict_prefix(data, target_prefixes):
+    :param data: Dictionary to be sorted.
+    :type data: dict
+    :param target_prefixes: List of wanted prefixes to move in order.
+    :type target_prefixes: List[str]
+    :returns: Sorted dictionary.
+    :rtype: dict
+    """
     # Base case: if it is a list, process any dictionaries inside it
     if isinstance(data, list):
         return [get_prioritized_dict_prefix(item, target_prefixes) for item in data]
@@ -559,26 +593,26 @@ def get_prioritized_dict_prefix(data, target_prefixes):
     return new_dict
 
 
-def sort_dict_by_list(dictionary: dict, order_list: list) -> dict:
-    output = OrderedDict()
-    for item in order_list:
-        try:
-            output[item] = dictionary[item]
-        except KeyError:
-            continue
-    for k, v in dictionary.items():
-        if k in output:
-            continue
-        output[k] = v
-    return output
+# def sort_dict_by_list(dictionary: dict, order_list: list) -> dict:
+#     output = OrderedDict()
+#     for item in order_list:
+#         try:
+#             output[item] = dictionary[item]
+#         except KeyError:
+#             continue
+#     for k, v in dictionary.items():
+#         if k in output:
+#             continue
+#         output[k] = v
+#     return output
 
 
 def setup_lookup(func):
     """
     Checks to make sure all args are allowed
 
-    Args:
-        func (_type_): wrapped function
+    :param func: wrapped function
+    :type func: _type_
     """
 
     @wraps(func)
@@ -621,6 +655,10 @@ class AlertStatus(str, Enum):
 
 
 class Alert(BaseModel, arbitrary_types_allowed=True):
+    """
+    Pydantic object to handle alerts
+    """
+
     owner: str = Field(default="", validate_default=True)
     code: int = Field(default=0)
     msg: str | Exception
@@ -697,8 +735,8 @@ class Report(BaseModel):
         """
         Takes a result object or all results in another report and adds them to this one.
 
-        Args:
-            result (Alert | Report | None): Results to be added.
+        :param result: Results to be added.
+        :type result:  Alert | Report | None
         """
         match result:
             case Alert():
@@ -719,8 +757,8 @@ def is_developer() -> bool:
     """
     Checks if user is in list of super users
 
-    Returns:
-        bool: True if yes, False if no.
+    :returns: True if yes, False if no.
+    :rtype: bool
     """
     try:
         check = getuser() in ctx.super_users
@@ -733,8 +771,8 @@ def is_power_user() -> bool:
     """
     Checks if user is in list of power users
 
-    Returns:
-        bool: True if yes, False if no.
+    :returns: True if yes, False if no.
+    :rtype: bool
     """
     try:
         check = getuser() in ctx.power_users
@@ -747,8 +785,8 @@ def check_authorization(func):
     """
     Decorator to check if user is authorized to access function
 
-    Args:
-        func (function): Function to be used.
+    :param func: Function to be used.
+    :type func: function
     """
 
     @wraps(func)
@@ -772,8 +810,8 @@ def under_development(func):
     """
     Decorator to check if user is authorized to access function
 
-    Args:
-        func (function): Function to be used.
+    :param func: Function to be used.
+    :type func: function
     """
 
     @wraps(func)
@@ -814,12 +852,8 @@ def report_result(func):
     """
     Decorator to display any reports returned from a function.
 
-    Args:
-        func (function): Function being decorated
-
-    Returns:
-        __type__: Output from decorated function
-
+    :param func: Function being decorated
+    :type func: function
     """
 
     @wraps(func)
@@ -847,7 +881,7 @@ def report_result(func):
                 logger.exception(result.msg)
         if output:
             logger.info(f"Report result being called by {func.__name__}")
-            if is_list_etc(output):
+            if is_iterable(output):
                 true_output = tuple(item for item in output if not isinstance(item, Report))
                 if len(true_output) == 1:
                     true_output = true_output[0]
@@ -862,29 +896,41 @@ def report_result(func):
     return wrapper
 
 
-def is_list_etc(object):
-    match object:
-        case str():  #: I don't want to iterate strings, so hardcoding that
-            return False
-        case Report():
-            return False
-        case _:
-            try:
-                check = bool(iter(object))
-            except TypeError:
-                check = False
-            return check
+def is_iterable(object: Any) -> bool:
+    """
+    Checks if an object is iterable.
+
+    :param object: object
+    :type object: Any
+    :returns: True is object is iterable and not a str or Report.
+    :rype: bool
+    """
+    # match object:
+    #     case str():  #: I don't want to iterate strings, so hardcoding that
+    #         return False
+    #     case Report():
+    #         return False
+    #     case _:
+    #         try:
+    #             check = bool(iter(object))
+    #         except TypeError:
+    #             check = False
+    #         return check
+    if isinstance(object, str):
+        return False
+    if issubclass(object.__class__, BaseModel):
+        return False
+    return True if hasattr(object, "__iter__") else False
 
 
 def create_holidays_for_year(year: int | None = None) -> List[date]:
     """
     Gives stat holidays for the input year.
 
-    Args:
-        year (int | None, optional): The input year as an integer. Defaults to None.
-
-    Returns:
-        List[date]
+    :params year: The input year as an integer. Defaults to None.
+    :type year:  int | None
+    :returns: List of dates that are holidays in the given year. 
+    :rtype: List[date]
     """
     def find_nth_monday(year, month, occurrence: int | None = None, day: int | None = None) -> date:
         """
@@ -935,11 +981,10 @@ def flatten_list(input_list: list) -> list:
     """
     Takes nested lists and returns a single flat list.
 
-    Args:
-        input_list (list): input nested list.
-
-    Returns:
-        list:
+    :param input_list: input nested list.
+    :type input_list: list
+    :returns: Single level list.
+    :rtype: list
     """
     return list(chain.from_iterable(input_list))
 
@@ -953,13 +998,20 @@ def list_names(result) -> list[str]:
         result = [result]
     return [item.name for item in result]
 
-def lookup_first(class_, value) -> list[str]:
+def lookup_first(class_, name) -> List[str]:
     """
     All names of a model, with the one matching value first, as the Qt combo boxes order them.
+
+    :param class_: Class to perform query on.
+    :type class_: BaseClass
+    :param name: Name of object of interest.
+    :type name: str
+    :returns: List of names with name of interest moved to the beginning if found.
+    :rtype: List[str]
     """
     names = list_names(class_.query())
     try:
-        found = class_.query(name=value, limit=1)
+        found = class_.query(name=name, limit=1)
     except AttributeError:
         found = None
     if found:
@@ -967,17 +1019,28 @@ def lookup_first(class_, value) -> list[str]:
     return names
 
 def handle_keys(key:str) -> str:
-    key = key.replace("type", " type").strip()
-    key = key.replace("role", " role").strip()
-    key = key.replace("version", " version").strip()
-    key = key.replace("lot", " lot").strip()
-    key = key.replace("lab", " lab").strip()
+    """
+    Performs custom replacements and formatting for exported and details keys.
+
+    :param key: The input key.
+    :type key: str
+    :returns: Properly (hopefully) formatted key.
+    :rtype: str
+    """
+    # These will be in lowercase.
+    initial_filters = ("type", "role", "version", "lot", "lab")
+    for filter in initial_filters:
+        key = key.replace(filter, f" {filter}").strip()
     key = key.replace("_", " ")
     key = key.title()
-    key = key.replace(" Id", " ID")
-    key = key.replace("Ww", "WW")
-    key = key.replace("Rsl", "RSL")
-    key = key.replace("Pcr", "PCR")
+    # Acronyms that will be improperly formatted 
+    post_title_filters = (" Id", "Ww", "Rsl", "Pcr")
+    for filter in post_title_filters:
+        key = key.replace(filter, filter.capitalize())
+    # key = key.replace(" Id", " ID")
+    # key = key.replace("Ww", "WW")
+    # key = key.replace("Rsl", "RSL")
+    # key = key.replace("Pcr", "PCR")
     key = " ".join(key.split())
     return key
 
@@ -990,6 +1053,8 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
     :type input_value: dict | bool | str | datetime | date | None
     """
     from backend.validators import SourcedField
+    # If input is a dictionary, attempt to get value.
+    # If value not found it will be picked up by jsondump below in case _.
     if isinstance(value, dict):
         value = value.get("value", value)
     if isinstance(value, (h.Element, h.Fragment)): 
@@ -1000,13 +1065,14 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
         case list():
             # NOTE: html and keep_iso must be passed on: without them, html=False (Excel) still got <br>, <pre> and
             #  escaped text inside list and SourcedField values.
-            output = ("<br>" if html else "\n").join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
+            # output = ("<br>" if html else "\n").join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
+            output = "\n".join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
         case bool():
             output = str(value).title()
         case str() | int() | float():
             output = str(value)
-            if html:
-                output = html_escape(output)
+            # if html:
+            #     output = Markup(output)
         case datetime() | date():
             if isinstance(value, date) and not isinstance(value, datetime):
                 value = datetime.combine(value, datetime.min.time())

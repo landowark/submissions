@@ -12,6 +12,14 @@ if TYPE_CHECKING:
 
 
 def coerce_none_to_na(value: str | None) -> str:
+    """
+    Converts None values into a str 'NA'.
+
+    :param value: input value
+    :type value: str
+    :returns: "NA" if value is None else value
+    :rtype: str
+    """
     return "NA" if value is None else value
 
 
@@ -21,6 +29,16 @@ class Booleanize(Enum):
 
 
 def booleanize(value: int | bool | str | None, mode: Booleanize = Booleanize.BOOL) -> int | bool:
+    """
+    Converts values into an int or bool.
+
+    :param value: input value
+    :type value: int | bool | str | None
+    :param mode: output type. Defaults to Booleanize.BOOL
+    :type mode: Booleanize
+    :returns: Truthiness of the input.
+    :rtype: int | bool
+    """
     from . import SourcedField
     match value:
         case int() | bool():
@@ -45,7 +63,14 @@ def booleanize(value: int | bool | str | None, mode: Booleanize = Booleanize.BOO
 
 def parse_optional_datetime(value: dict | SourcedField | str | datetime | date | int | None, timefill: TimeFill | None = None) -> datetime:
     """
-    Parses and input object into a datetime. Defaults to datetime.now()
+    Parses and input object into a datetime. 
+
+    :param value: Input value.
+    :type: dict | SourcedField | str | datetime | date | int | None
+    :param timefill: What to fill into hour/minute value. Either datetime.min.time or datetime.max.time
+    :type timefill: TimeFill
+    :returns: Parsed input as a datetime. Defaults to datetime.now()
+    :rtype: datetime
     """
     from . import SourcedField
     match value:
@@ -114,6 +139,16 @@ def parse_expiry(value: date | None, days: int = 365) -> datetime | None:
 
 
 def vet_comment(value: dict | List[dict], current: List[dict] = []) -> List[dict]:
+    """
+    Converts comments into proper format.
+
+    :param value: input comment(s)
+    :type value: dict | List[dict]
+    :param current: Current comments. Defaults to []
+    :type current: List[dict]
+    :returns: New list of comments.
+    :rtype: List[dict]
+    """
     value = iterable_enforcer(value)
     if not isinstance(current, list):
         current = []

@@ -8,8 +8,6 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from backend.excel.parsers.results_parsers.diomni_pcr_results_parser import DiomniPCRSampleParser, DiomniPCRInfoParser
-# from tools import get_application_from_parent
-# from frontend.widgets import select_open_file
 from . import DefaultResultsManager
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:

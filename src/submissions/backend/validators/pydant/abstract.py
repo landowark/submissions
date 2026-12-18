@@ -59,6 +59,14 @@ class PydTips(PydAbstract):
 
     @classmethod
     def determine_field_type(cls, field: str, is_new: bool = False) -> str | None:
+        """
+        Determines the field type for a given field name.
+        
+        :param field: The name of the field to determine the type for.
+        :type field: str
+        :param is_new: Whether the field is new or existing. Defaults to False.
+        :type is_new: bool
+        """
         if field == "name":
             return "SKIPPED"
         else:
@@ -89,6 +97,11 @@ class PydProcess(PydAbstract):
 def _without_backrefs(d: dict) -> dict:
     """
     An order list (form_dictionary item) without relationship back-references (is_backref_key), index renumbered.
+
+    :param d: The dictionary to process.
+    :type d: dict
+    :return: The processed dictionary without back-references.
+    :rtype: dict
     """
     if d.get('type') == "ORDERINPUTSCALAR" and isinstance(d.get('value'), list):
         d['value'] = [item for item in d['value'] if not is_backref_key(item.get('name'))]
@@ -104,10 +117,12 @@ class PydResultsType(PydAbstract):
 
     @property
     def sample_key_order(self):
+        logger.warning("sample_key_order returns empty list.")
         return []
 
     @property
     def info_key_order(self):
+        logger.warning("info_key_order returns empty list.")
         return []
 
         
@@ -190,6 +205,11 @@ class PydSubmissionType(PydAbstract):
     def update_instrumentedattribute(self, key, value):
         """
         Updates all instrumented attributes to match the current state of the pydantic model.
+
+        :param key: The attribute name to update.
+        :type key: str
+        :param value: The new value to set for the attribute.
+        :type value: Any
         """
         if self.name == "Default SubmissionType":
             logger.error("Cannot update Default SubmissionType directly.")
@@ -202,9 +222,10 @@ class PydSubmissionType(PydAbstract):
         The override is largely redundant as this is also handled in javascript,
         but this double-checks that the "Default SubmissionType" is not removed.
 
-        Args:
-            field (str): Field name
-            value (str): The value to remove from the relationship.
+        :param field: Field name
+        :type field: str
+        :param value: The value to remove from the relationship.
+        :type value: str
         """
         if field == "proceduretype" and self.name == "Default SubmissionType":
             logger.error("Cannot remove proceduretypes from Default SubmissionType.")
@@ -216,8 +237,8 @@ class PydSubmissionType(PydAbstract):
         """
         Generates dictionaries to be used to fill jinja2 html form.
 
-        Returns:
-            Generator[dict, None, None]: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
+        :return: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
+        :rtype: Generator[dict, None, None]
         """
         from backend.db.models import ClientSubmission
         start_ = date.today() - timedelta(days=30)
@@ -364,9 +385,10 @@ class PydProcedureType(PydAbstract):
         The override is largely redundant as this is also handled in javascript,
         but this double-checks that the "Default SubmissionType" is not removed.
 
-        Args:
-            field (str): Field name
-            value (str): The value to remove from the relationship.
+        :param field: Field name
+        :type field: str
+        :param value: The value to remove from the relationship.
+        :type value: str
         """
         if field == "submissiontype" and value == "Default SubmissionType":
             logger.error("Cannot remove default submission type.")
@@ -390,13 +412,14 @@ class PydProcedureType(PydAbstract):
         """
         Constructs an html based plate map for procedure details.
 
-        Args:
-            sample_list (list): List of procedure sample
-            plate_rows (int, optional): Number of rows in the plate. Defaults to 8.
-            plate_columns (int, optional): Number of columns in the plate. Defaults to 12.
-
-        Returns:
-            str: html output string.
+        :param sample_dicts: List of procedure samples.
+        :type sample_dicts: List[PydProcedureSampleAssociation]
+        :param creation: Whether to create a new plate map.
+        :type creation: bool
+        :param vw_modifier: A modifier for the viewport width.
+        :type vw_modifier: float
+        :return: The constructed plate map.
+        :rtype: h.Element | h.VoidElement
         """
         if self.plate_rows == 0 or self.plate_columns == 0:
             return h.br
@@ -407,9 +430,6 @@ class PydProcedureType(PydAbstract):
         # NOTE: An overly complicated list comprehension create a list of sample locations
         # NOTE: next will return a blank cell if no value found for row/column
         # template = jinja_env.get_template("support/plate_map.html")
-        # html = template.render(plate_rows=self.plate_rows, plate_columns=self.plate_columns, samples=sample_dicts,
-        #                        vw=vw, creation=creation)
-        # return html + "<br/>"
         plate = h.div(class_="plate", id="plate-container", data_rows=self.plate_rows, data_columns=self.plate_columns, style=f"grid-template-rows: repeat({self.plate_rows}, 1fr); aspect-ratio: { aspect_ratio };")[
             (h.div(class_=f"well {getattr(sample, "control_type", "")}", draggable="true" if draggable else None, data_sample=sample.sample_id or "")[
                 h.a(style="font-size: 0.7em; text-align: center; word-wrap: break-word;", title=getattr(sample, "tooltip", None), class_="data-link sample", id=sample.sample_id)[sample.sample_id]
@@ -421,8 +441,8 @@ class PydProcedureType(PydAbstract):
         """
         Pads out a list of sample dicts to the length of an associated plate.
         
-        Returns:
-            List[PydSample]: Padded list.
+        :returns: Padded list of sample dicts, with empty samples for missing wells.
+        :rtype: List[PydSample]
         """
         from backend.validators.pydant import PydSample
         for row, column in self.make_ranked_plate().values():
@@ -436,8 +456,10 @@ class PydProcedureType(PydAbstract):
         """
         Creates a dictionary of rows and columns for an associated plate.
 
-        Returns:
-            dict: (rank: {row: value, column: value})
+        :param direction: The direction to fill the plate. "row" fills left-to-right, then top-to-bottom. "col" fills top-to-bottom, then left-to-right.
+        :type direction: Literal["row", "col"]
+        :returns: Dictionary mapping ranks to (row, column) tuples.
+        :rtype: dict
         """
         if direction == "row":
             matrix = nparray([[0 for yyy in range(1, self.plate_rows + 1)] for xxx in range(1, self.plate_columns + 1)])
@@ -447,10 +469,22 @@ class PydProcedureType(PydAbstract):
 
     @property
     def allowed_result_methods(self) -> List[str]:
+        """
+        Gets the allowed result methods for this procedure type.
+
+        :return: List of allowed result methods.
+        :rtype: List[str]
+        """
         return self.sql_instance.allowed_result_methods
     
     @property
     def preprocessing_methods(self):
+        """
+        Gets the preprocessing methods for this procedure type.
+
+        :return: List of preprocessing methods.
+        :rtype: List[str]
+        """
         return self.sql_instance.preprocessing_methods
     
     def get_well_index(self, cell_id: str | None = None, row: int | None = None, column: int | None = None, direction: IndexDirection = IndexDirection.COL):
@@ -458,6 +492,17 @@ class PydProcedureType(PydAbstract):
         Finds the 1-based index of a cell.
         direction='col': Top-to-bottom, then left-to-right (A1, B1, C1...)
         direction='row': Left-to-right, then top-to-bottom (A1, A2, A3...)
+
+        :param cell_id: The cell identifier (e.g., "A1"). If provided, row and column are ignored.
+        :type cell_id: str | None
+        :param row: The row index (1-based). Ignored if cell_id is provided.
+        :type row: int | None
+        :param column: The column index (1-based). Ignored if cell_id is provided.
+        :type column: int | None
+        :param direction: The direction to calculate the index. "row" for left-to-right, then top-to-bottom. "col" for top-to-bottom, then left-to-right.
+        :type direction: IndexDirection
+        :return: The 1-based index of the cell.
+        :rtype: int
         """
         if row is None or column is None:
             if not cell_id:
@@ -482,8 +527,8 @@ class PydProcedureType(PydAbstract):
         """
         Generates dictionaries to be used to fill jinja2 html form.
 
-        Returns:
-            Generator[dict, None, None]: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
+        :returns: Generator of Dict[field name, type name, value, tooltip text, excluded fields, sql object type name]
+        :rtype: Generator[dict, None, None]
         """
         from backend.db.models import Procedure
         start_ = date.today() - timedelta(days=30)
@@ -548,6 +593,12 @@ class PydProcedureTypeReagentRoleAssociation(PydAbstract):
     
     @classproperty
     def aliases(cls) -> List[str]:
+        """
+        Gets the aliases for this class.
+
+        :return: List of aliases.
+        :rtype: List[str]
+        """
         return super().aliases + ["reagentroleproceduretypeassociation"]
     
 
@@ -561,6 +612,12 @@ class PydProcedureTypeEquipmentRoleAssociation(PydAbstract):
     
     @classproperty
     def aliases(cls) -> List[str]:
+        """
+        Gets the aliases for this class.
+
+        :return: List of aliases.
+        :rtype: List[str]
+        """
         return super().aliases + ["equipmentroleproceduretypeassociation"]
 
 
@@ -572,6 +629,12 @@ class PydEquipmentRoleEquipmentAssociation(PydAbstract):
 
     @classproperty
     def aliases(cls) -> List[str]:
+        """
+        Gets the aliases for this class.
+
+        :return: List of aliases.
+        :rtype: List[str]
+        """
         return super().aliases + ["equipmentequipmentroleassociation"]
 
 
@@ -590,6 +653,12 @@ class PydReagentRoleReagentAssociation(PydAbstract):
 
     @classproperty
     def aliases(cls) -> List[str]:
+        """
+        Gets the aliases for this class.
+
+        :return: List of aliases.
+        :rtype: List[str]
+        """
         return super().aliases + ["reagentreagentroleassociation"]
 
 

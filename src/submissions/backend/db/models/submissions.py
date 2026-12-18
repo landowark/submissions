@@ -3,7 +3,6 @@ Models for the main procedure and sample types.
 """
 from __future__ import annotations
 from logging import getLogger
-from pprint import pprint
 logger = getLogger(f"submissions.{__name__}")
 from getpass import getuser
 from itertools import chain
@@ -615,6 +614,12 @@ class ClientSubmission(BaseClass, LogMixin):
 
     @classproperty
     def aliases(cls) -> List[str]:
+        """
+        Gets the list of aliases for this class, including 'submission'.
+
+        :return: super().aliases + ['submission']
+        :rtype: List[str]
+        """
         return super().aliases + ['submission']
 
     @classmethod
@@ -639,18 +644,19 @@ class ClientSubmission(BaseClass, LogMixin):
         :rtype: DataFrame:
         """
         # NOTE: use lookup function to create list of dicts
-        subs = [item.details_dict for item in
+        subtype_exclude = SubmissionType.query(name=submissiontype, limit=1)[0].info_exclude(caller="writer") if submissiontype is not None else []
+        subs = [item.to_pydantic().info_dict for item in
                 cls.query(submissiontype=submissiontype, limit=limit, chronologic=chronologic, page=page,
                           page_size=page_size)]
         df = DataFrame.from_records(subs)
         # NOTE: Exclude sub information
-        exclude = ['control', 'extraction_info', 'pcr_info', 'comment', 'comments', 'sample', 'reagents',
-                   'equipment', 'gel_info', 'gel_image', 'dna_core_submission_number', 'gel_controls',
-                   'source_plates', 'pcr_technician', 'ext_technician', 'artic_technician', 'cost_centre',
-                   'signed_by', 'artic_date', 'gel_barcode', 'gel_date', 'ngs_date', 'contact_phone', 'contact',
-                   'tips', 'gel_image_path', 'custom']
+        # exclude = ['control', 'extraction_info', 'pcr_info', 'comment', 'comments', 'sample', 'reagents',
+        #            'equipment', 'gel_info', 'gel_image', 'dna_core_submission_number', 'gel_controls',
+        #            'source_plates', 'pcr_technician', 'ext_technician', 'artic_technician', 'cost_centre',
+        #            'signed_by', 'artic_date', 'gel_barcode', 'gel_date', 'ngs_date', 'contact_phone', 'contact',
+        #            'tips', 'gel_image_path', 'custom']
         # NOTE: dataframe equals dataframe of all columns not in exclude
-        df = df.loc[:, ~df.columns.isin(exclude)]
+        df = df.loc[:, ~df.columns.isin(subtype_exclude)]
         if chronologic:
             try:
                 df.sort_values(by="id", axis=0, inplace=True, ascending=False)
@@ -833,15 +839,47 @@ class ClientSubmission(BaseClass, LogMixin):
         return self.submissiontype
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.info_exclude(caller = caller)
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.info_order(caller = caller)
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.sample_exclude(caller = caller)
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.parent_type.sample_order(caller = caller)
 
     def sampleassoc_to_runsampleassoc(self):
@@ -1181,8 +1219,6 @@ class Run(BaseClass, LogMixin):
         :type value: dict | SourcedField | str | datetime | date | int | None
         """
         value = parse_optional_datetime(value)
-        # if not value:
-        #     value = self.clientsubmission.submitted_date
         self._started_date = value or self.clientsubmission.submitted_date
 
     @hybrid_property
@@ -1193,12 +1229,7 @@ class Run(BaseClass, LogMixin):
         :return: self._completed_date if self._signed_by else None
         :rtype: datetime | None
         """
-        # if not self._signed_by:
-        #     return None
-        # if self._completed_date:
         return self._completed_date if self._signed_by else None
-        # dates = [proc.completed_date for proc in self.procedure if proc.completed_date]
-        # return max(dates, default=None)
 
     @completed_date.setter
     def completed_date(self, value: dict | SourcedField | str | datetime | date | int | None):
@@ -1271,30 +1302,6 @@ class Run(BaseClass, LogMixin):
         :rtype: bool 
         """
         return True if self._signed_by else False
-
-    # @classmethod
-    # def get_submission_type(cls, submissiontype: str | SubmissionType | None = None) -> SubmissionType | None:
-    #     """
-    #     Gets the SubmissionType associated with this class
-
-    #     :param submissiontype: Identity of the procedure type to retrieve. Defaults to None.
-    #     :type submissiontype: str | SubmissionType | None
-    #     :return: SubmissionType with name equal sub_type or this polymorphic identity if sub_type is None.
-    #     :rtype: SubmissionType 
-    #     """
-    #     if isinstance(submissiontype, dict):
-    #         try:
-    #             submissiontype = submissiontype['value']
-    #         except KeyError as e:
-    #             logger.error(f"Couldn't extract value from {submissiontype}")
-    #             raise e
-    #     match submissiontype:
-    #         case str():
-    #             return SubmissionType.query(name=submissiontype)
-    #         case SubmissionType():
-    #             return submissiontype
-    #         case _:
-    #             return None
 
     @property
     def sample_count(self) -> int:
@@ -1432,44 +1439,6 @@ class Run(BaseClass, LogMixin):
         df.sort_values(by="id", inplace=True)
         df.set_index("id", inplace=True)
         return df
-
-    # @property
-    # def hitpicked(self) -> list:
-    #     """
-    #     Returns positve sample locations for plate
-
-    #     Returns:
-    #         list: list of hitpick dictionaries for each sample
-    #     """
-    #     output_list = [assoc.hitpicked for assoc in self.runsampleassociation]
-    #     return output_list
-
-    # @classmethod
-    # def make_plate_map(cls, sample_list: List[dict], plate_rows: int = 8, plate_columns=12) -> str:
-    #     """
-    #     Constructs an html based plate map for procedure details.
-
-    #     :param sample_list: List of procedure sample
-    #     :type sample_list: List[dict]
-    #     :param plate_rows: Number of rows in the plate. Defaults to 8.
-    #     :type plate_rows: int
-    #     plate_columns (int, optional): Number of columns in the plate. Defaults to 12.
-
-    #     Returns:
-    #         str: html output string.
-    #     """
-    #     rows = range(1, plate_rows + 1)
-    #     columns = range(1, plate_columns + 1)
-    #     # NOTE: An overly complicated list comprehension create a list of sample locations
-    #     # NOTE: next will return a blank cell if no value found for row/column
-    #     output_samples = [next((item for item in sample_list if item['row'] == row and item['column'] == column),
-    #                            dict(name="", row=row, column=column, background_color="#ffffff"))
-    #                       for row in rows
-    #                       for column in columns]
-    #     env = jinja_template_loading()
-    #     template = env.get_template("support/plate_map.html")
-    #     html = template.render(samples=output_samples, PLATE_ROWS=plate_rows, PLATE_COLUMNS=plate_columns)
-    #     return html + "<br/>"
 
     def to_pydantic(self) -> PydRun:
         """
@@ -1686,24 +1655,6 @@ class Run(BaseClass, LogMixin):
         dict_ = self.details_dict_expand_fields([{'clientsubmission':['clientlab']}])
         return self.clientsubmission.submissiontype.template.render(**dict_)
 
-    # def backup(self, obj=None, fname: Path | None = None):
-    #     """
-    #     Exports xlsx info files for this instance.
-
-    #     Args:
-    #         obj (_type_, optional): _description_. Defaults to None.
-    #         fname (Path | None, optional): Filename of xlsx file. Defaults to None.
-    #         full_backup (bool, optional): Whether or not to make yaml file. Defaults to False.
-    #     """
-    #     pyd = self.to_pydantic()
-    #     if fname is None:
-    #         from frontend.widgets.functions import select_save_file
-    #         fname = select_save_file(default_name=pyd.export_filename, filetype="xlsx", obj=obj)
-    #     if fname.name == "":
-    #         return
-    #     writer = pyd.to_writer()
-    #     writer.xl.save(filename=fname.with_suffix(".xlsx"))
-
     @property
     def turnaround_time(self) -> int:
         """
@@ -1766,62 +1717,7 @@ class Run(BaseClass, LogMixin):
         else:
             return 0
 
-    # def constuct_sample_dicts_for_proceduretype(self, proceduretype: ProcedureType, procedure: Procedure) -> List[PydProcedureSampleAssociation]:
-    #     from backend.validators import PydProcedureSampleAssociation, PydSample
-    #     plate_dict = proceduretype.ranked_plate
-    #     ranked_samples = []
-    #     unranked_samples = []
-    #     with self.__database_session__.no_autoflush:
-    #         samples = [assoc.to_PydProcedureSampleAssociation(procedure=procedure) for assoc in self.runsampleassociation]
-    #     for sample in samples:
-    #         submission_rank = self.get_submission_rank_of_sample(sample=sample)
-    #         if submission_rank != 0:
-    #             try:
-    #                 sample.row, sample.column = plate_dict[submission_rank]
-    #             except KeyError as e:
-    #                 logger.error(pformat(plate_dict))
-    #                 raise e
-    #             ranked_samples.append(sample)
-    #         else:
-    #             unranked_samples.append(sample)
-    #     possible_ranks = (item for item in list(plate_dict.keys()) if
-    #                       item not in [sample.procedure_rank for sample in ranked_samples])
-    #     for sample in unranked_samples:
-    #         try:
-    #             submission_rank = next(possible_ranks)
-    #         except StopIteration:
-    #             continue
-    #         sample.row, sample.column = plate_dict[submission_rank]
-    #         ranked_samples.append(sample)
-    #     padded_list = []
-    #     for iii in range(1, proceduretype.total_wells + 1):
-    #         row, column = proceduretype.ranked_plate[iii]
-    #         try:
-    #             sample = next((item for item in ranked_samples if item.procedure_rank == iii))
-    #         except StopIteration:
-    #             sample = PydProcedureSampleAssociation(sample=PydSample(sample_id=""), procedure=procedure, row=row, column=column, procedure_rank=iii)
-
-    #         padded_list.append(sample)
-    #     return list(sorted(padded_list, key=attrgetter('procedure_rank')))
-
-    # @classmethod
-    # def construct_dummy_run(cls, clientsubmission: ClientSubmission) -> PydRun:
-    #     """
-    #     Constructs a dummy run with samples from the given client submission.
-
-    #     :param clientsubmission: The client submission to base the run on. 
-    #     :type: clientsubmission: ClientSubmission
-    #     :return: A dummy Run instance.
-    #     :rtype: Run
-    #     """
-    #     from backend.validators import PydRun, RSLNamer
-    #     data = clientsubmission.details_dict
-    #     rsl_plate_number = RSLNamer.construct_new_plate_name(data=data)
-    #     dummy_run = PydRun(sample=[], clientsubmission=clientsubmission.to_pydantic(), rsl_plate_number=rsl_plate_number)
-    #     for sample in clientsubmission.sample:
-    #         dummy_run.sample.append(sample.to_pydantic())
-    #     return dummy_run
-
+    
 # NOTE: Sample Classes
 
 class Sample(BaseClass, LogMixin):
@@ -2008,7 +1904,13 @@ class Sample(BaseClass, LogMixin):
         return self._procedure
     
     @procedure.setter
-    def procedure(self, value):
+    def procedure(self, value: List[str | dict | ProcedureSampleAssociation | Procedure]):
+        """
+        Sets the procedure associated with this sample by parsing a list of input objects.
+
+        :param value: List of procedure identifiers or objects.
+        :type value: List[str | dict | ProcedureSampleAssociation | Procedure]
+        """
         value = iterable_enforcer(value)
         list_ = []
         for item in value:
@@ -2048,12 +1950,16 @@ class Sample(BaseClass, LogMixin):
     @staticmethod
     def translate_control(value, to_str:bool = False) -> int | str:
         """
-        Translates the control value to either an integer or string representation.
+        Converts the control status value to an integer or string representation. 
+        If the value is -1, it represents a negative control; if it is 1, 
+        it represents a positive control; otherwise, it represents neither.
 
-        :param value: The control value to translate.
-        :param to_str: Whether to translate to a string representation.
-        :return: The translated value. If to_str is True, returns a string; otherwise, returns an integer.
-        :rtype: int | str
+        :param value: The control status value to translate. It can be an integer (-1, 0, 1) or a string representation of the control status.
+        :type value: int
+        :param to_str: If True, returns the control status as a string; otherwise, returns it as an integer.
+        :type to_str: bool
+        :return: The translated control status as an integer (-1, 0, 1) or string ("Negative", "Sample", "Positive").
+        :rtype: Union[int, str]
         """
         if to_str:
             if value < 0:
@@ -2252,6 +2158,9 @@ class Sample(BaseClass, LogMixin):
     def results_to_df(cls, objects: list | None = None):
         """
         Search results for samples, using samples_to_df's column exclusions.
+
+        :param objects: List of sample objects to convert to DataFrame. Defaults to None.
+        :type objects: list | None
         """
         return cls.samples_to_df(sample_list=objects or [])
 
@@ -2328,7 +2237,7 @@ class ClientSubmissionSampleAssociation(BaseClass):
         self._comment = [] if self._comment is None else self._comment
     
     @hybrid_property
-    def name(self):
+    def name(self) -> str:
         """
         Gets the calculated name of the association, which combines the client submission name, sample name, and submission rank.
 
@@ -2646,7 +2555,6 @@ class ClientSubmissionSampleAssociation(BaseClass):
                         is_control=getattr(sample, "is_control", Parser.check_sample_id(sample_id=sample.sample_id)),
                         run=self.run.rsl_plate_number
                     )
-        # output.sample_id = self.sample.sample_id
         try:
             output.submission_rank = self.misc_info.get('submission_rank', None)
         except KeyError:
@@ -2905,34 +2813,6 @@ class RunSampleAssociation(BaseClass):
         except KeyError:
             logger.error(output)
         return output
-
-    # @property
-    # def hitpicked(self) -> dict | None:
-    #     """
-    #     Outputs a dictionary usable for html plate maps.
-
-    #     Returns:
-    #         dict: dictionary of sample id, row and column in elution plate
-    #     """
-    #     # NOTE: Since there is no PCR, negliable result is necessary.
-    #     sample = self.details_dict
-    #     env = jinja_template_loading()
-    #     template = env.get_template("support/tooltip.html")
-    #     tooltip_text = template.render(fields=sample)
-    #     try:
-    #         control = self.sample.control
-    #     except AttributeError:
-    #         control = None
-    #     if control is not None:
-    #         background = "rgb(128, 203, 196)"
-    #     else:
-    #         background = "rgb(105, 216, 79)"
-    #     try:
-    #         tooltip_text += sample['tooltip']
-    #     except KeyError:
-    #         pass
-    #     sample.update(dict(Name=self.sample.sample_id[:10], tooltip=tooltip_text, background_color=background))
-    #     return sample
 
     @classmethod
     @setup_lookup
@@ -3399,22 +3279,22 @@ class ProcedureSampleAssociation(BaseClass):
             limit = 1
         return cls.execute_query(query=query, limit=limit, **kwargs)
 
-    @classmethod
-    def autoincrement_id(cls, procedure_rank: int = 1) -> int:
-        """
-        Increments the association id automatically
+    # @classmethod
+    # def autoincrement_id(cls, procedure_rank: int = 1) -> int:
+    #     """
+    #     Increments the association id automatically
 
-        :param procedure_rank: The rank of the procedure/sample association. Defaults to 1.
-        :type procedure_rank: int
-        :returns: incremented id
-        :rtype: int
-        """
-        try:
-            output = max([item.id for item in cls.query()])
-        except ValueError as e:
-            logger.exception(f"Unable to autoincrement id due to: {e}, setting to 0")
-            output = 0
-        return output + procedure_rank
+    #     :param procedure_rank: The rank of the procedure/sample association. Defaults to 1.
+    #     :type procedure_rank: int
+    #     :returns: incremented id
+    #     :rtype: int
+    #     """
+    #     try:
+    #         output = max([item.id for item in cls.query()])
+    #     except ValueError as e:
+    #         logger.exception(f"Unable to autoincrement id due to: {e}, setting to 0")
+    #         output = 0
+    #     return output + procedure_rank
 
     @property
     def details_dict(self) -> dict:

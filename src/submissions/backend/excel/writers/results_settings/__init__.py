@@ -7,30 +7,6 @@ from datetime import date
 from pathlib import Path
 
 
-# class QtSettingsUI(object):
-#     """
-#     The dialogs DefaultSettings needs, shown with Qt. The web UI passes webui.preprocessing.WebSettingsUI instead.
-#     """
-
-#     def __init__(self, parent=None):
-#         self.parent = parent
-
-#     def edit_settings(self, settings, template_name: str):
-#         """
-#         :return: The edited settings, or None if cancelled.
-#         """
-#         from frontend.widgets.results_settings_dialog import DefaultSettingsDialog
-#         dlg = DefaultSettingsDialog(parent=self.parent, settings=settings, template_name=template_name)
-#         dlg.setModal(True)
-#         if dlg.exec():
-#             return dlg.settings
-#         return None
-
-#     def choose_save_file(self, default_name: str, file_extension: str):
-#         from frontend.widgets.functions import select_save_file
-#         return select_save_file(obj=self.parent, default_name=default_name, file_extension=file_extension)
-
-
 class DefaultSettings(object):
     """
     Default object for setting up Results.
@@ -84,20 +60,6 @@ class DefaultSettings(object):
         default_name = default_name.replace(":", "")
         # return select_save_file(obj=self.parent, default_name=default_name, file_extension=file_extension)
         return self.ui.choose_save_file(default_name=default_name, file_extension=file_extension)
-
-    # def handle_dialog_finished(self, result: QDialog.DialogCode):
-    #     """
-    #     Gets settings and writes to file if 'Okay' clicked in the QDialog .
-
-    #     :param result: DialogCode of either Accepted, Cancelled or Rejected.
-    #     """
-    #     from PyQt6.QtWidgets import QDialog
-    #     # Check if the result was QDialog.Accepted (usually 1)
-    #     if result == QDialog.DialogCode.Accepted:
-    #         self.settings = self.dlg.settings
-    #         self.write_output()
-    #     else:
-    #         logger.info("Dialog Cancelled or Rejected")
 
     def write_output(self):
         """

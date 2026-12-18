@@ -19,7 +19,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.exc import ArgumentError, IntegrityError, OperationalError, StatementError
 from typing import Any, Generator, List, ClassVar, Tuple, TYPE_CHECKING
 from pathlib import Path
-from tools import TimeFill, report_result, Report, Alert, ctx, is_internal_attr_key
+from tools import TimeFill, list_names, report_result, Report, Alert, ctx, is_internal_attr_key
 if TYPE_CHECKING:
     from pydantic import BaseModel
     from backend.validators import PydSample
@@ -718,7 +718,6 @@ class BaseClass(Base):
         return cls.execute_query(**kwargs)
 
     @classmethod
-    # @trace
     def execute_query(cls, query: Query = None, limit: int = 0, offset: int | None = None,
                       **kwargs) -> Any | List[Any]:
         """
@@ -859,7 +858,8 @@ class BaseClass(Base):
         :return: [key.name for key in sql_inspect(cls).primary_key]
         """
         mapper = sql_inspect(cls)
-        return [key.name for key in mapper.primary_key]
+        # return [key.name for key in mapper.primary_key]
+        return list_names(mapper.primary_key)
 
     @report_result
     def save(self) -> Report | None:
@@ -1068,8 +1068,6 @@ class BaseClass(Base):
         :rtype: str
         """
         from backend.validators.shared import parse_optional_datetime
-        # if input_date.year <= 1970:
-        #     return "NA"
         output_date = parse_optional_datetime(value=input_date, timefill=timefill).isoformat(timespec="seconds")
         if strip:
             output_date = rsub(r"-\d{2}:\d{2}", "", output_date).replace("T", " ")
@@ -1634,8 +1632,7 @@ from .organizations import *
 from .procedures import *
 from .submissions import *
 
-__all__ = ["LogMixin", "ConfigItem",
-    "AuditLog",
+__all__ = ["LogMixin", "ConfigItem", "AuditLog",
     "ReagentRole", "Reagent", "ReagentLot", "Discount", "SubmissionType", "ProcedureType", "Procedure", "ProcedureTypeReagentRoleAssociation",
     "ProcedureReagentLotAssociation", "EquipmentRole", "Equipment", "EquipmentRoleEquipmentAssociation", "Process", "ProcessVersion",
     "Tips", "TipsLot", "ProcedureEquipmentAssociation",

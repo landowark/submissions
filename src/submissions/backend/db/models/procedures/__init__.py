@@ -22,7 +22,7 @@ from sqlalchemy.orm import relationship, Query, object_session
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.mutable import MutableList
 from datetime import date, datetime, timedelta
-from tools import TimeFill, check_authorization, iterable_enforcer, setup_lookup, flatten_list, timezone, ResultsMode
+from tools import TimeFill, check_authorization, iterable_enforcer, list_names, setup_lookup, flatten_list, timezone, ResultsMode
 from typing import Any, Dict, Generator, List, TYPE_CHECKING, Literal, Optional, Tuple
 from .. import BaseClass, Base, ClientLab
 from sqlalchemy.exc import OperationalError as AlcOperationalError, IntegrityError as AlcIntegrityError
@@ -1133,7 +1133,8 @@ class ProcedureType(BaseClass):
             else:
                 logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._submissiontype")
         # NOTE: Ensure this has access to "Default SubmissionType"
-        check_subtypes = [st.name for st in list_]
+        # check_subtypes = [st.name for st in list_]
+        check_subtypes = list_names(list_)
         if "Default SubmissionType" not in check_subtypes:
             default, _ = SubmissionType.query_or_create(name="Default SubmissionType")
             list_.append(default)
@@ -1276,7 +1277,7 @@ class ProcedureType(BaseClass):
                 sample = assoc.to_PydProcedureSampleAssociation(procedure=Procedure())  # or a dummy PydProcedure
                 if isinstance(sample, PydProcedureSampleAssociation):
                     if sample.row < 1 or sample.column < 1:
-                        row, column = self.ranked_plate.get(sample.procedure_rank or iii, iii)
+                        row, column = self.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
                         sample.row = row
                         sample.column = column
                     sample.procedure_rank = getattr(assoc, "run_rank", iii)
@@ -1379,6 +1380,8 @@ class ProcedureType(BaseClass):
         if resultstype:
             assoc = [rt for rt in self.proceduretyperesultstypeassociation if rt.resultstype.name == resultstype]
         # mode is an Enum, so we can use its value to access the corresponding attribute
+        
+
         output = [thing for thing in [getattr(item, mode.value, None) for item in assoc] if thing]
         return output
 
@@ -2566,9 +2569,9 @@ class Procedure(BaseClass):
         kwargs = dict(resultstype=resultstype_name) if "resultstype" in signature(results_manager).parameters else {}
         rs = results_manager(procedure=self.to_pydantic(), parent=obj, ui=ui, **kwargs)
         # The general results info, like the run info from an exported Diomni PCR xlsx file.
-        procedure_results = rs.procedure_to_pydantic()
+        procedure_results = rs.procedure_to_pydantic
         # Actual per sample results.
-        samples_results: Generator[PydResults] = rs.samples_to_pydantic()
+        samples_results: Generator[PydResults] = rs.samples_as_pydantic
         if procedure_results:
             procedure_sql = procedure_results.to_sql()
         else:

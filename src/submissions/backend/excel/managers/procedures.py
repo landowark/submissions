@@ -13,7 +13,7 @@ from backend.excel.parsers import procedure_parsers, DefaultParser
 from backend.excel.writers import DefaultTableWriter, DefaultInfoWriter
 if TYPE_CHECKING:
     from backend.db.models import ProcedureType
-    from backend.validators.pydant import PydProcedureType
+    from backend.validators.pydant import PydProcedureType, PydProcedure
     from backend.db.models import BaseClass
     from backend.validators.pydant import PydBaseClass
 
@@ -57,54 +57,6 @@ class DefaultProcedureManager(DefaultManager):
                 self.pyd.sample = [sample.to_pydantic() for sample in input_object.sample]
                 self.pyd.results = [result.to_pydantic() for result in input_object.results]
 
-    # @property
-    # def reagent_exclude(self) -> List[str]:
-    #     return self.pyd.reagent_exclude
-
-    # @property
-    # def reagent_order(self) -> List[str]:
-    #     return self.pyd.reagent_order
-
-    # @property
-    # def equipment_exclude(self) -> List[str]:
-    #     return self.pyd.equipment_exclude
-
-    # @property
-    # def equipment_order(self) -> List[str]:
-    #     return self.pyd.equipment_order
-
-    # def _order_names(self, field: str, active: bool) -> list[str]:
-    #     """
-    #     Names from the procedure type's stored order list (info_exclude_order / sample_exclude_order).
-    #     active=False gives the excluded names; active=True gives the kept names in their saved order.
-    #     """
-    #     items = getattr(self.proceduretype, field, None) or []
-    #     chosen = [item for item in items if bool(item.get("active")) == active]
-    #     if active:
-    #         chosen = sorted(chosen, key=lambda item: item.get("index", 0))
-    #     return [item["name"] for item in chosen]
-
-    # # NOTE: Override DefaultManager's versions, which read self.pyd: PydProcedure has no info_exclude etc.
-    # @property
-    # def info_exclude(self) -> list[str]:
-    #     return self._order_names("info_exclude_order", active=False)
-
-    # @property
-    # def info_order(self) -> list[str]:
-    #     return self._order_names("info_exclude_order", active=True)
-
-    # @property
-    # def sample_exclude(self) -> list[str]:
-    #     return self._order_names("sample_exclude_order", active=False)
-
-    # @property
-    # def sample_order(self) -> list[str]:
-    #     return self._order_names("sample_exclude_order", active=True)
-
-    # @property
-    # def _pyd_object(self):
-    #     from backend.validators.pydant import PydProcedure
-    #     return PydProcedure
 
     def _resolve_operator(self, operation: Literal['parse', 'write'], role: str) -> type:
         """
@@ -129,7 +81,13 @@ class DefaultProcedureManager(DefaultManager):
                     cls = DefaultParser
         return cls
     
-    def parse(self):
+    def parse(self) -> PydProcedure:
+        """
+        Parses the input worksheet to extract information, reagents, equipment, and samples, creating a PydProcedure object.
+
+        :returns: A PydProcedure object containing the parsed information, reagents, equipment, and samples.
+        :rtype: PydProcedure
+        """
         self.info_parser      = self._resolve_operator("parse", "info")(worksheet=self.input_object)
         self.reagent_parser   = self._resolve_operator("parse", "reagent")(worksheet=self.input_object, start_row=self.info_parser.end_row)
         self.equipment_parser = self._resolve_operator("parse","equipment")(worksheet=self.input_object, start_row=self.reagent_parser.end_row)
@@ -141,6 +99,14 @@ class DefaultProcedureManager(DefaultManager):
         return self.procedure
 
     def write(self, workbook: Workbook) -> Workbook:
+        """
+        Writes the procedure information, reagents, equipment, and samples to the provided workbook.
+        
+        :param workbook: The workbook to which to write the procedure information.
+        :type workbook: Workbook
+        :returns: The updated workbook.
+        :rtype: Workbook
+        """
         from backend.db import Results
         from backend.validators.pydant import PydResults
         sheet = f"{self.proceduretype.name[:20]} Quality"

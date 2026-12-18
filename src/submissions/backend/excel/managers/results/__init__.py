@@ -6,10 +6,7 @@ import csv
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from .. import DefaultManager
-# from backend.db.models import Procedure
-# from frontend.widgets import select_open_file
 from pathlib import Path
-# from frontend.widgets import ExcelSheetSelector
 from openpyxl import Workbook, load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
@@ -33,12 +30,6 @@ class DefaultResultsManager(DefaultManager):
             raise FileNotFoundError("No results file selected.")
         if input_object.suffix == ".csv":
             input_object, _ = self.csv2xlsx(input_object)
-            # ws = wb.active
-            # with open(input_object, 'r', encoding='utf-8') as f:
-            #     reader = csv.reader(f)
-            #     for row in reader:
-            #         ws.append(row)
-            # input_object = wb
         wb = load_workbook(input_object) if isinstance(input_object, (str, Path)) else input_object
         wb.file = input_object
         super().__init__(parent=parent, input_object=wb)
@@ -67,11 +58,19 @@ class DefaultResultsManager(DefaultManager):
                 result[key] = value
         return result
 
-    def procedure_to_pydantic(self) -> PydResults:
+    @property
+    def procedure_as_pydantic(self) -> PydResults:
+        """
+        Converts the procedure information to a Pydantic object.
+        
+        :return: Pydantic object representing the procedure information.
+        :rtype: PydResults
+        """
         procedure = self.procedure.name.value if hasattr(self.procedure.name, "value") else self.procedure.name
         return self._pyd_object(result={k: v for k, v in self.info.items()}, resultstype=self.resultstype, date_analyzed=self.info_parser.date_analyzed, procedure=procedure, is_sample=False)
 
-    def samples_to_pydantic(self) -> Generator[PydResults, None, None]:
+    @property
+    def samples_as_pydantic(self) -> Generator[PydResults, None, None]:
         """
         Samples must be in the format List[dict], where each dict has a single key which is the sample name, 
         and the value is a dict with keys 'result', 'resultstype', and 'date_analyzed'. 

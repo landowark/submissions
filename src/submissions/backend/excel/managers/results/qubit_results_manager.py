@@ -5,13 +5,9 @@ from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from pathlib import Path
-# from backend.db.models import 
 from backend.validators.pydant import PydProcedure
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
-# from frontend.widgets.results_sample_matcher import ResultsSampleMatcher
-# from tools import get_application_from_parent
-# from frontend.widgets.functions import select_open_file
 from backend.excel.parsers.results_parsers.qubit_results_parser import QubitSampleParser, QubitInfoParser
 from . import DefaultResultsManager
 
@@ -37,7 +33,8 @@ class QubitManager(DefaultResultsManager):
                                               results_var_name="original_sample_conc.", results_type="Qubit"):
             result.save()
 
-    def procedure_to_pydantic(self) -> None:
+    @property
+    def procedure_as_pydantic(self) -> None:
         """
         Qubit doesn't produce procedure-level results, so this method returns None.
         """

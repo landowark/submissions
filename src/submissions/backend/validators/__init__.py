@@ -61,7 +61,8 @@ class ClientSubmissionNamer(DefaultNamer):
         """
         Gets submissiontype from the input file.
 
-        Returns
+        :returns: The parsed submissiontype.
+        :rtype: SubmissionType
         """
         from backend.db.models import SubmissionType
         # NOTE: Attempt 1, get from form properties:
@@ -85,8 +86,8 @@ class ClientSubmissionNamer(DefaultNamer):
         """
         Uses Regex of file name to get submissiontype.
 
-        Returns:
-            SubmissionType
+        :returns: parsed submissiontype.
+        :rtype: SubmissionType
         """
         from backend.db.models import SubmissionType
         regex = SubmissionType.regexes
@@ -105,8 +106,8 @@ class ClientSubmissionNamer(DefaultNamer):
         """
         Uses pre-parse of Client Info sheet to get submissiontype.
 
-        Returns:
-            SubmissionType
+        :returns: parsed submissiontype
+        :rtype: SubmissionType
         """
         from backend.db.models import SubmissionType
         from backend.excel.parsers import DefaultKEYVALUEParser
@@ -121,8 +122,8 @@ class ClientSubmissionNamer(DefaultNamer):
         """
         Uses Excel file properties to get submissiontype
 
-        Returns:
-            SubmissionType
+        :returns: parsed submissiontype
+        :rtype: SubmissionType
         """
         from backend.db.models import SubmissionType
         # NOTE: Gets first category in the metadata.
@@ -166,11 +167,10 @@ class RSLNamer(object):
         """
         Make a brand-new plate name from procedure data.
 
-        Args:
-            data (dict): incoming procedure data
-
-        Returns:
-            str: Output filename
+        :param data: incoming procedure data
+        :type data: dict
+        :returns: Output filename
+        :rtype: str
         """
         from backend.db.models import Run
         submitted_date = data.get("submitted_date", None)
@@ -203,11 +203,10 @@ class RSLNamer(object):
         """
         Make export file name from jinja template.
 
-        Args:
-            template (jinja2.Template): Template stored in BasicRun
-
-        Returns:
-            str: output file name.
+        :param template: Template stored in BasicRun
+        :type: jinja2.Template
+        :returns: output file name.
+        :rtype: str
         """
         output = {}
         for k, v in kwargs.items():

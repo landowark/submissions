@@ -3,18 +3,19 @@ Module for manager of ClientSubmission object
 """
 from __future__ import annotations
 from logging import getLogger
-from openpyxl import load_workbook
 logger = getLogger(f"submissions.{__name__}")
 from typing import TYPE_CHECKING, Generator
+from openpyxl import load_workbook
 from pathlib import Path
 from openpyxl.workbook import Workbook
 from backend.validators import ClientSubmissionNamer
 from backend.excel.managers import DefaultManager
 from backend.excel.parsers import clientsubmission_parser
 from backend.excel.writers import DefaultInfoWriter, DefaultTableWriter
+from tools import list_names
 if TYPE_CHECKING:
-    from backend.db.models import SubmissionType, ClientSubmission
-    from backend.validators.pydant import PydProcedure, PydProcedure, PydRun
+    from backend.db.models import ClientSubmission
+    from backend.validators.pydant import PydProcedure, PydProcedure, PydRun, PydClientSubmission
 
 
 class DefaultClientSubmissionManager(DefaultManager):
@@ -73,6 +74,13 @@ class DefaultClientSubmissionManager(DefaultManager):
                     self.clientsubmission.run.append(run)
 
     def set_sheets(self):
+        """
+        Sets the sheets to be used for parsing based on the submission type. It creates a dictionary with two keys: 
+        'info' and 'sample', each containing a list of sheet names relevant to the submission type.
+
+        :returns: A dictionary with keys 'info' and 'sample', each containing a list of sheet names.
+        :rtype: dict
+        """
         return dict(
             info = [item for item in self.submissiontype.info_sheets],
             sample = [item for item in self.submissiontype.sample_sheets]
@@ -80,10 +88,24 @@ class DefaultClientSubmissionManager(DefaultManager):
 
     @property
     def _pyd_object(self):
+        """
+        Gets the Pydantic model class for ClientSubmission.
+
+        :returns: The Pydantic model class for ClientSubmission.
+        :rtype: Type[PydClientSubmission]
+        """
         from backend.validators.pydant import PydClientSubmission
         return PydClientSubmission
 
     def construct_run(self, procedure: PydProcedure) -> PydRun:
+        """
+        Creates a PydRun object from a given PydProcedure and associates it with the current client submission.
+
+        :param procedure: The PydProcedure object from which to construct the PydRun.
+        :type procedure: PydProcedure
+        :returns: A PydRun object associated with the current client submission.
+        :rtype: PydRun
+        """
         from backend.validators.pydant import PydRun
         return PydRun(
             rsl_plate_number = procedure.run,
@@ -94,6 +116,14 @@ class DefaultClientSubmissionManager(DefaultManager):
 
     @property
     def scraped_procedures(self) -> Generator[PydProcedure, None, None]:
+        """
+        Generates PydProcedure objects for each found procedure in the input workbook. 
+        It iterates through the found procedures, retrieves the corresponding worksheet, 
+        and uses the DefaultProcedureManager to parse the worksheet into a PydProcedure object.
+
+        :yields: PydProcedure objects for each found procedure.
+        :rtype: Generator[PydProcedure, None, None]
+        """
         from backend.db.models import ProcedureType
         from backend.excel.managers.procedures import DefaultProcedureManager
         for procedure in self.found_procedures:
@@ -108,6 +138,14 @@ class DefaultClientSubmissionManager(DefaultManager):
             
     @property
     def found_procedures(self) -> Generator[str, None, None]:
+        """
+        Procedures that are found in the input workbook. 
+        It checks each sheet name against the known procedure types 
+        and yields the matching sheet names.
+
+        :yields: Sheet names that match known procedure types.
+        :rtype: Generator[str, None, None]
+        """
         # At this point strings should be parsed into path
         from backend.db.models import ProcedureType
         if not isinstance(self.input_object, Workbook):
@@ -120,7 +158,13 @@ class DefaultClientSubmissionManager(DefaultManager):
                     if pt.startswith(sheet.removesuffix(' Quality')):
                         yield sheet
                 
-    def parse(self):
+    def parse(self) -> PydClientSubmission:
+        """
+        Parses the input workbook to extract information and samples, creating a PydClientSubmission object.
+
+        :returns: A PydClientSubmission object containing the parsed information and samples.
+        :rtype: PydClientSubmission
+        """
         from backend.validators.pydant import PydClientSubmissionSampleAssociation
         try:
             info_parser = getattr(clientsubmission_parser, f"{self.submissiontype.name}InfoParser")
@@ -158,6 +202,12 @@ class DefaultClientSubmissionManager(DefaultManager):
         return self.clientsubmission
     
     def write(self, workbook: Workbook) -> Workbook:
+        """
+        Writes the client submission information and samples to the provided workbook.
+
+        :param workbook: The workbook to which the client submission information and samples will be written.
+        :type workbook: Workbook
+        """
         sheet = self.pyd.class_config.write_sheet
         self.info_writer = DefaultInfoWriter(self.pyd.export_info(caller="writer"), sheet=sheet, title="Submitter Info")
         workbook = self.info_writer.write_to_workbook(workbook)

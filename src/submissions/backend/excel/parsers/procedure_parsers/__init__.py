@@ -28,6 +28,12 @@ class ProcedureInfoParser(DefaultKEYVALUEParser):
 
     @property
     def parsed_info(self) -> Generator[tuple, None, None]:
+        """
+        Information parsed from the worksheet. Yields tuples of key-value pairs, with special handling for the "procedure_type" key.
+
+        :yield: Tuples of key-value pairs from the parsed information.
+        :rtype: Generator[tuple, None, None]
+        """
         for item in super().parsed_info:
             if item[0] == "procedure_type":
                 yield ("proceduretype", item[1])
@@ -44,6 +50,12 @@ class ProcedureSampleParser(DefaultTABLEParser):
 
     @property
     def parsed_info(self) -> Generator[dict, None, None]:
+        """
+        Information parsed from the worksheet. Yields dictionaries of sample information, with an added "rank" key indicating the order of the samples.
+        
+        :yield: Dictionaries of sample information.
+        :rtype: Generator[dict, None, None]
+        """
         for ii, sample in enumerate(super().parsed_info, start=1):
             sample['rank'] = ii
             yield sample
@@ -58,6 +70,12 @@ class ProcedureReagentParser(DefaultTABLEParser):
 
     @property
     def parsed_info(self):
+        """
+        Information parsed from the worksheet. Yields dictionaries of reagent information, with special handling for missing "lot" values and renaming of certain keys.
+        
+        :yield: Dictionaries of reagent information.
+        :rtype: Generator[dict, None, None]
+        """
         output = super().parsed_info
         for item in output:
             if item.get('lot', None) is None:
@@ -76,6 +94,12 @@ class ProcedureEquipmentParser(DefaultTABLEParser):
 
     @property
     def parsed_info(self):
+        """
+        Information parsed from the worksheet. Yields dictionaries of equipment information, with additional details fetched from the database based on the equipment name.
+        
+        :yield: Dictionaries of equipment information.
+        :rtype: Generator[dict, None, None]
+        """
         from backend.db.models import Equipment
         output = super().parsed_info
         for item in output:

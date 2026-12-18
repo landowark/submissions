@@ -25,9 +25,10 @@ class ReportArchetype(object):
         """
         Writes info to files.
 
-        Args:
-            filename (Path | str): Basename of output file
-            obj (Any | None, optional): Parent object. Defaults to None.
+        :filename (Path | str): Basename of output file
+        :type filename: Path | str
+        :param obj (Any | None, optional): Parent object. Defaults to None.
+        :type obj: Any | None
         """
         if isinstance(filename, str):
             filename = Path(filename)
@@ -57,8 +58,8 @@ class ReportMaker(object):
         """
         create the dataframe for a report
 
-        Returns:
-            DataFrame: output dataframe
+        :returns: Tuple of detailed and summary dataframes
+        :rtype: Tuple[DataFrame, DataFrame]
         """
         if not self.procedures:
             return DataFrame(), DataFrame()
@@ -81,13 +82,14 @@ class ReportMaker(object):
         """
         generates html from the report dataframe
 
-        Args:
-            df (DataFrame): input dataframe generated from 'make_report_xlsx' above
-            start_date (date): starting date of the report period
-            end_date (date): ending date of the report period
-
-        Returns:
-            str: html string
+        :param df (DataFrame): input dataframe generated from 'make_report_xlsx' above
+        :type df: DataFrame
+        :param start_date (date): starting date of the report period
+        :type start_date: date
+        :param end_date (date): ending date of the report period
+        :type end_date: date
+        :returns: html string
+        :rtype: str
         """
         from webui.components import _plain
         old_lab = ""
@@ -133,9 +135,10 @@ class ReportMaker(object):
         """
         Writes info to files.
 
-        Args:
-            filename (Path | str): Basename of output file
-            obj (QWidget | None, optional): Parent object. Defaults to None.
+        :param filename (Path | str): Basename of output file
+        :type filename: Path | str
+        :param obj (QWidget | None, optional): Parent object. Defaults to None.
+        :type obj: QWidget | None
         """
         if isinstance(filename, str):
             filename = Path(filename)
@@ -190,11 +193,10 @@ class TurnaroundMaker(ReportArchetype):
         """
         Build a turnaround dictionary from a procedure
 
-        Args:
-            sub (ClientSubmission): The procedure to be processed.
-
-        Returns:
-
+        :param sub (ClientSubmission): The procedure to be processed.
+        :type sub: ClientSubmission
+        :returns: A dictionary containing the turnaround information.
+        :rtype: dict
         """
         return dict(name=str(sub.submitter_plate_id), days=sub.turnaround_time, submitted_date=sub.submitted_date,
                     completed_date=sub.completed_date, acceptable=sub.met_turnaround_time)
@@ -220,6 +222,14 @@ class ResultsMaker(ReportArchetype):
 
     @classmethod
     def build_record(cls, results: Results) -> Generator[dict, None, None]:
+        """
+        Build a results dictionary from a procedure.
+
+        :param results (Results): The results to be processed.
+        :type results: Results
+        :returns: A generator yielding dictionaries containing the results information.
+        :rtype: Generator[dict, None, None]
+        """
         sample = results.sampleprocedureassociation.sample
         match sample.is_control:
             case 1:
@@ -260,6 +270,16 @@ class PCRMaker(ResultsMaker):
     
     @classmethod
     def build_record(cls, results: Results, target_key: str="cq") -> Generator[dict, None, None]:
+        """
+        Build a PCR results dictionary from a procedure.
+
+        :param results (Results): The results to be processed.
+        :type results: Results
+        :param target_key (str): The key to extract from the results for PCR data. Defaults to "cq".
+        :type target_key: str
+        :returns: A generator yielding dictionaries containing the PCR results information.
+        :rtype: Generator[dict, None, None]
+        """
         output = super().build_record(results)
         for item in output:
             targets = find_paths_to_value(target_key=target_key, data=item)

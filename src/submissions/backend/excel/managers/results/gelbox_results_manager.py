@@ -38,7 +38,8 @@ class GelManager(DefaultImageManager):
             self.input_object.save(buffer, format="PNG")
             self.image_png = buffer.getvalue()
 
-    def procedure_to_pydantic(self) -> PydResults | None:
+    @property
+    def procedure_as_pydantic(self) -> PydResults | None:
         """
         Gel results belong to the procedure as a whole. None if the form was cancelled.
         """
@@ -48,7 +49,8 @@ class GelManager(DefaultImageManager):
         return PydResults(resultstype=self.resultstype, result=self.result, image=self.image_png,
                         procedure=procedure, date_analyzed=datetime.now(), is_sample=False)
 
-    def samples_to_pydantic(self):
+    @property
+    def samples_as_pydantic(self):
         yield from ()
 
 # NOTE: add_results looks managers up as f"{results type name without spaces}Manager", i.e. GelBoxManager.

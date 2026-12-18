@@ -5,15 +5,15 @@ from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from openpyxl import Workbook
-from backend.excel.writers import DefaultKEYVALUEWriter, DefaultTABLEWriter
+from backend.excel.writers import DefaultInfoWriter, DefaultTableWriter
 from typing import TYPE_CHECKING, List
 if TYPE_CHECKING:
     from backend.validators.pydant import PydResults
 
 
-class DefaultResultsInfoWriter(DefaultKEYVALUEWriter):
+class DefaultResultsInfoWriter(DefaultInfoWriter):
     """
-    Derived from DefaultKEYVALUEWriter to write results info as Key | Value pairs into Excel.
+    Derived from DefaultInfoWriter to write results info as Key | Value pairs into Excel.
 
     :cvar exclude: Keys to exclude from writing. 
     :type exclude: List[str]
@@ -46,7 +46,7 @@ class DefaultResultsInfoWriter(DefaultKEYVALUEWriter):
         return workbook
 
 
-class DefaultResultsSampleWriter(DefaultTABLEWriter):
+class DefaultResultsSampleWriter(DefaultTableWriter):
     """
     Derived from DefaultTableWriter to write sample results info as rows into Excel.
     

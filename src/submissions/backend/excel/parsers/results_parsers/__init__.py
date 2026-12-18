@@ -90,8 +90,6 @@ class DefaultResultsSampleParser(DefaultTABLEParser):
         self._pyd_object = PydResults
 
 
-
-
 from .diomni_pcr_results_parser import *
 from .qubit_results_parser import *
 

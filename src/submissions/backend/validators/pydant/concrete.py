@@ -24,7 +24,7 @@ from tools import (
     convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, handle_keys, is_power_user
 )
 if TYPE_CHECKING:
-    from backend.db.models.submissions import Run
+    from backend.db.models.submissions import Run, ClientSubmission
 
 
 class PydResults(PydConcrete, arbitrary_types_allowed=True):
@@ -64,6 +64,12 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def improved_dict(self) -> dict:
+        """
+        Creates a dict for this result, with sample_id first (if any), then the result dict, prioritized by the results type's sample_key_order (if any) or info_key_order (if no sample).
+
+        :return: dict with sample_id (if any) and result dict, prioritized by results type's key order.
+        :rtype: dict
+        """
         output = super().improved_dict
         if self.sample:
             output['sample_id'] = self.sample.name if isinstance(self.sample, PydSample) else self.sample
@@ -74,9 +80,15 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def write_sheet_name(self) -> str:
+        """
+        Returns the name of the sheet to which this result should be written in an Excel workbook. If the result has an associated sample, the sheet name is derived from the sample's name; otherwise, it is derived from the results type's name.
+        
+        :returns: The name of the sheet for writing this result.
+        :rtype: str
+        """
         return self.sql_instance.write_sheet_name
 
-        # NOTE: The procedure manager writes one sheet per results type: export_info of the procedure-level result (if
+    # NOTE: The procedure manager writes one sheet per results type: export_info of the procedure-level result (if
     #  any) as Key | Value rows, then each table from export_tables(sample-level results). Types with their own layout
     #  register functions under their name with register_export (see Qubit and Diomni PCR below the class); the
     #  rest use the defaults. Replaces the results writers (DefaultResultsInfoWriter / DefaultResultsSampleWriter...).
@@ -111,10 +123,22 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def resultstype_name(self) -> str:
+        """
+        Returns the name of the results type associated with this result. If the results type is a PydResultsType object, its name attribute is returned; otherwise, the string representation of the results type is returned.
+        
+        :returns: The name of the results type.
+        :rtype: str
+        """
         return self.resultstype.name if isinstance(self.resultstype, PydResultsType) else str(self.resultstype)
 
     @property
     def export_sample_id(self) -> str | None:
+        """
+        Gets the sample ID associated with this result. If the result has an associated sample, its name is returned; otherwise, None is returned.
+
+        :returns: The sample ID if available, otherwise None.
+        :rtype: str | None
+        """
         return self.sample.name if isinstance(self.sample, PydSample) else self.sample
 
     @property
@@ -122,6 +146,9 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         """
         The Key | Value rows for this (procedure-level) result: by default the result dict, less export_info_exclude.
         None means no info block.
+
+        :returns: A dictionary containing the Key | Value pairs for this result, or None if no info block is present.
+        :rtype: dict | None
         """
         custom = self._export_info_by_type.get(self.resultstype_name)
         if custom is not None:
@@ -134,6 +161,15 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         """
         data less the keys in exclude, with order's keys first (in that order), then the rest as they were. Keys in
         neither list are kept: they're new fields, shown until the type's list is changed (see order_items).
+
+        :param data: The dictionary to arrange.
+        :type data: dict
+        :param exclude: List of keys to exclude from the output dictionary.
+        :type exclude: List[str] | None
+        :param order: List of keys to prioritize in the output dictionary, in the specified order.
+        :type order: List[str] | None
+        :return: A new dictionary with the specified keys excluded and the remaining keys arranged according to the specified order.
+        :rtype: dict
         """
         exclude = set(exclude or [])
         order = [key for key in (order or []) if key in data and key not in exclude]
@@ -144,6 +180,15 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     def arrange_columns(df: DataFrame, exclude: List[str] | None = None, order: List[str] | None = None) -> DataFrame:
         """
         arrange() for a table's (raw, not yet display-named) columns.
+
+        :param df: The DataFrame whose columns are to be arranged.
+        :type df: DataFrame
+        :param exclude: List of column names to exclude from the output DataFrame.
+        :type exclude: List[str] | None
+        :param order: List of column names to prioritize in the output DataFrame, in the specified order.
+        :type order: List[str] | None
+        :return: A new DataFrame with the specified columns excluded and the remaining columns arranged according to the specified order.
+        :rtype: DataFrame
         """
         columns = list(PydResults.arrange(dict.fromkeys(df.columns), exclude=exclude, order=order))
         return df[columns]
@@ -151,6 +196,13 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
     def arranged_info(self, exclude: List[str] | None = None, order: List[str] | None = None) -> dict | None:
         """
         export_info with a results type's info list applied (Procedure.results_info_exclude / _order). None: no block.
+
+        :param exclude: List of keys to exclude from the output dictionary.
+        :type exclude: List[str] | None
+        :param order: List of keys to prioritize in the output dictionary, in the specified order.
+        :type order: List[str] | None
+        :return: A new dictionary with the specified keys excluded and the remaining keys arranged according to the specified order, or None if no info block is present.
+        :rtype: dict | None
         """
         info = self.export_info
         return None if info is None else self.arrange(info, exclude=exclude, order=order)
@@ -165,6 +217,13 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         Lines for a sample's plate map tooltip from its results of one type: the given fields (the type's saved sample
         list, ticked for details), in that order. By default "field: value" per result; types with their own layout
         register a function (register_export(tooltip=...)).
+
+        :param results: List of PydResults objects for a sample's results of one type.
+        :type results: List[PydResults]
+        :param fields: List of field names to include in the tooltip lines.
+        :type fields: List[str]
+        :return: A list of strings representing the tooltip lines for the sample's results.
+        :rtype: List[str]
         """
         results, fields = list(results or []), list(fields or [])
         if not results or not fields:
@@ -184,6 +243,11 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         """
         The raw column names (before display names) of the tables export_tables would make for these sample-level
         results: what a results type's sample order list offers. Types with their own tables register their own.
+
+        :param results: List of PydResults objects for a sample's results of one type.
+        :type results: List[PydResults]
+        :return: A list of strings representing the raw column names for the sample-level results tables.
+        :rtype: List[str]
         """
         results = list(results or [])
         if not results:
@@ -195,7 +259,6 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         columns = list(dict.fromkeys(key for result in results for key in result.export_record if key not in excluded))
         return [key for key in cls.export_sample_order if key in columns] + [key for key in columns if key not in cls.export_sample_order]
     
-
     @classmethod
     def export_tables(cls, results: List[PydResults], exclude: List[str] | None = None,
                         order: List[str] | None = None) -> List[tuple[str | None, DataFrame]]:
@@ -203,6 +266,15 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         The tables for a results type's sample-level results, as (caption, DataFrame) pairs: by default one table, a
         row per result, sample_id first, less export_sample_exclude. (The writers' exclude lists were never applied,
         so the old sheets also had Excluded / Name / Procedure / raw Result / Results Type... columns.)
+
+        :param results: List of PydResults objects for a sample's results of one type.
+        :type results: List[PydResults]
+        :param exclude: List of column names to exclude from the output DataFrames.
+        :type exclude: List[str] | None
+        :param order: List of column names to prioritize in the output DataFrames, in the specified order.
+        :type order: List[str] | None
+        :return: A list of tuples, each containing a caption (sheet name) and a DataFrame representing the sample-level results tables.
+        :rtype: List[tuple[str | None, DataFrame]]
         """
         results = list(results or [])
         if not results:
@@ -215,7 +287,16 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         return [(None, cls._table(results, exclude=list(cls.export_sample_exclude) + list(exclude or []),
                                     order=order or cls.export_sample_order))]
 
-    def result_as_list(self, dict_level: dict | None = None) -> list:
+    def result_as_list(self, dict_level: dict | None = None) -> List[dict]:
+        """
+        Results dict as a list of dicts with name / value keys, recursively descending into nested dicts. Used for
+        export_tables when a results type's sample list has no order (or the result has keys not in it).
+
+        :param dict_level: The dictionary level to convert to a list of dicts. If None, the top-level result dict is used.
+        :type dict_level: dict | None
+        :return: A list of dictionaries, each containing 'name' and 'value' keys representing the flattened structure of the input dictionary.
+        :rtype: List[dict]
+        """
         if not dict_level:
             dict_level = self.result
         output = []
@@ -230,7 +311,13 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             output.append(dict(name=k, value=value))
         return output
 
-    def to_sql(self):
+    def to_sql(self) -> Tuple[Any, None]:
+        """
+        Convert the result to a SQL model instance.
+
+        :return: A tuple containing the SQL model instance and None (for compatibility with the base class).
+        :rtype: tuple[Results, None]
+        """
         from backend.db.models import Results
         lookup = dict(resultstype=self.resultstype, result=self.result)
         if self.id is not None:
@@ -255,6 +342,10 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
 def _qubit_export_info(result: PydResults) -> None:
     """
     Qubit results have no info block on their sheet (was QubitInfoWriter).
+    (Keep this function around so the type's export_info is None, not the default result dict.)
+
+    :param result: The PydResults object representing the Qubit result.
+    :type result: PydResults
     """
     return None
 
@@ -262,6 +353,15 @@ def _diomni_pcr_export_tables(results: List[PydResults], exclude=None, order=Non
     """
     One table per sheet of the Diomni workbook (the keys of each result), captioned with the sheet's name: a row per
     sample and target. Port of DiomniPCRSampleWriter.create_results_dataframes.
+
+    :param result: The PydResults object representing the Qubit result.
+    :type result: PydResults
+    :param exclude: List of column names to exclude from the output DataFrames.
+    :type exclude: List[str] | None
+    :param order: List of column names to prioritize in the output DataFrames, in the specified order.
+    :type order: List[str] | None
+    :return: A list of tuples, each containing a caption (sheet name) and a DataFrame representing the sample-level results tables for Diomni PCR.
+    :rtype: List[tuple[str | None, DataFrame]]
     """
     # NOTE: Sheets in the order the results have them (the writer used a set, so their order changed between runs).
     sheets = list(dict.fromkeys(key for result in results if isinstance(result.result, dict) for key in result.result))
@@ -286,6 +386,11 @@ PydResults.register_export("Qubit", info=_qubit_export_info)
 def _diomni_pcr_export_columns(results: List[PydResults]) -> List[str]:
     """
     Every column the Diomni tables can have (one list for all its sheets): Sample ID, Target, then the targets' keys.
+
+    :param results: List of PydResults objects for a sample's results of one type.
+    :type results: List[PydResults]
+    :return: A list of strings representing the raw column names for the Diomni PCR sample-level results tables.
+    :rtype: List[str]
     """
     keys = dict.fromkeys(["Sample ID", "Target"])
     for result in results:
@@ -298,6 +403,13 @@ def _diomni_pcr_tooltip(results: List[PydResults], fields: List[str]) -> List[st
     """
     A sample's Diomni lines: one per target, "N1: ct 33.95, call Detected", with the sheet's name after the target
     for every sheet but the first, e.g. "N1 (Melt Curve): tm 78.4".
+
+    :param results: List of PydResults objects for a sample's results of one type.
+    :type results: List[PydResults]
+    :param fields: List of field names to include in the tooltip lines.
+    :type fields: List[str]
+    :return: A list of strings representing the tooltip lines for the sample's Diomni PCR results.
+    :rtype: List[str]
     """
     lines = []
     for result in results:
@@ -336,6 +448,12 @@ class PydReagentLot(PydConcrete):
     
     @property
     def constructed_name(self) -> str:
+        """
+        Creates a constructed name for the reagent lot by combining the reagent name and lot number. If the reagent is a PydReagent object, its name is used; otherwise, the reagent string or "Unassigned Reagent" is used. If the lot number is not provided, "Unassigned Lot" is used.
+
+        :return: A string representing the constructed name of the reagent lot.
+        :rtype: str
+        """
         match self.reagent:
             case PydReagent():
                 reagent = self.reagent.name
@@ -343,21 +461,6 @@ class PydReagentLot(PydConcrete):
                 reagent = self.reagent or "Unassigned Reagent"
         lot = self.lot or "Unassigned Lot"
         return f"{reagent} - {lot}"
-
-    # @field_validator("active", mode="before")
-    # @classmethod
-    # def active_bool(cls, value):
-    #     match value:
-    #         case str():
-    #             if value.lower() in ["on", "true"," yes"]:
-    #                 value = True
-    #             elif value.lower() in ["off", "false", "no"]:
-    #                 value = False
-    #             else:
-    #                 raise ValueError(f"Unparsable string given to 'active' on {cls.__name__}: {value}")
-    #         case _:
-    #             pass
-    #     return bool(value)
 
     # TODO: Move to shared along with PydTipsLot
     @field_validator("expiry", mode="before")
@@ -368,6 +471,12 @@ class PydReagentLot(PydConcrete):
     @computed_field
     @property
     def name(self) -> str:
+        """
+        Constructs a name for the reagent lot by combining the reagent name and lot number. If the reagent is a PydReagent object, its name is used; otherwise, the reagent string is used. If the lot number is not provided, "Unknown Lot" is used.
+
+        :return: A string representing the constructed name of the reagent lot.
+        :rtype: str
+        """
         match self.reagent:
             case PydReagent():
                 reagent = self.reagent.name
@@ -378,7 +487,15 @@ class PydReagentLot(PydConcrete):
         except AttributeError:
             return f"{reagent} - Unknown Lot"
 
-    def to_sql(self, update: bool = True):
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts the PydReagentLot instance to a SQL model instance. If the update flag is set to True, the active status of the SQL instance is updated to match the active status of the PydReagentLot instance.
+
+        :param update: A boolean flag indicating whether to update the active status of the SQL instance. Defaults to True.
+        :type update: bool
+        :return: The SQL model instance corresponding to the PydReagentLot instance.
+        :rtype: Tuple[ReagentLot, None]
+        """
         output = super().to_sql(update)
         logger.debug(f"Initial SQL.active = {output.active}, PYD.active = {int(self.active)} for {self.constructed_name}")
         if update:
@@ -397,6 +514,9 @@ class PydDiscount(PydConcrete):
 
 
 class PydSample(PydConcrete):
+
+    # NOTE: Set while building the procedure form / plate map; derived, so never stored (see PydBaseClass.stored_extras).
+    transient_extras: ClassVar[frozenset] = frozenset({"tooltip", "control_type", "run", "submission_rank"})
 
     model_config = ConfigDict(
         json_schema_extra = {"excluded": ['excluded', 'id', 'misc_info', 'rank', 'enabled', 'results', 'comment',
@@ -460,6 +580,16 @@ class PydSample(PydConcrete):
 
     @classmethod
     def get_self_control_status(cls, sample_id: str, to_str: bool = False) -> Union[int, str]:
+        """
+        Determines the control status of a sample based on its sample_id. If the sample_id starts with "en", "neg", "negative", or "nc", it is considered a negative control (-1). If it starts with "pos", "positive", or "pc", it is considered a positive control (1). Otherwise, it is considered neither (0).
+
+        :param sample_id: The sample ID to evaluate.
+        :type sample_id: str
+        :param to_str: If True, returns the control status as a string; otherwise, returns it as an integer.
+        :type to_str: bool
+        :return: The control status of the sample as an integer (-1, 0, 1) or string ("-1", "0", "1").
+        :rtype: Union[int, str]
+        """
         if not sample_id or not isinstance(sample_id, str):
             return "0" if to_str else 0
         clean_id = sample_id.strip().lower()
@@ -511,21 +641,47 @@ class PydSample(PydConcrete):
     @computed_field
     @property
     def name(self) -> str:
+        """
+        Gets the name of the sample, which is derived from the sample_id. If the sample_id is not provided, it returns an empty string.
+
+        :return: The name of the sample.
+        :rtype: str
+        """
         return self.sample_id
 
     @computed_field
     @property
     def sample_type(self) -> str:
+        """
+        Determines the control status of the sample based on its sample_id and returns it as a string. The control status can be one of three values: "-1" for negative controls, "0" for neither, and "1" for positive controls.
+        
+        :return: The control status of the sample as a string.
+        :rtype: str
+        """
         return self.translate_control(self.is_control, to_str=True)
     
     @property
     def improved_dict(self) -> dict:
+        """
+        Creates an improved dictionary representation of the PydSample instance, including the sample's name and control status. The control status is translated to a string representation using the translate_control method.
+
+        :return: A dictionary containing the sample's name and control status.
+        :rtype: dict
+        """
         output = super().improved_dict
         output['name'] = self.name
         output['is_control'] = self.translate_control(self.is_control)
         return output
 
-    def to_sql(self, update: bool=True):
+    def to_sql(self, update: bool=True) -> Tuple[Any, None]:
+        """
+        Converts the PydSample instance to a SQL model instance. If the update flag is set to True, it attempts to resolve an existing SQL Sample by sample_id. If an existing Sample is found, it updates its control status and returns it. If no existing Sample is found, it ensures that the blank sql_instance has the sample_id set and returns it.
+
+        :param update: A boolean flag indicating whether to update the SQL instance or not. Defaults to True.
+        :type update: bool
+        :return: A tuple containing the SQL model instance and None (for compatibility with the base class).
+        :rtype: Tuple[Sample, None]
+        """
         # Ensure we return a SQL Sample instance that has a valid sample_id
         # When update=False callers expect a resolved SQL instance but we
         # shouldn't blindly return a blank sql_instance (which has no
@@ -578,6 +734,14 @@ class PydSample(PydConcrete):
 
     @staticmethod
     def is_sample_id_valid(sample) -> bool:
+        """
+        Determines if the provided sample ID is valid. A valid sample ID is one that does not start with "blank" (case-insensitive) and is not in the list of invalid identifiers such as "", "na", "none", or "void".
+
+        :param sample: The sample ID to validate. It can be of type PydSample, dict, str, PydProcedureSampleAssociation, or PydClientSubmissionSampleAssociation.
+        :type sample: PydSample | dict | str | PydProcedureSampleAssociation | PydClientSubmissionSampleAssociation
+        :return: True if the sample ID is valid, False otherwise.
+        :rtype: bool
+        """
         match sample:
             case PydSample():
                 sample = sample.sample_id
@@ -605,13 +769,30 @@ class PydSample(PydConcrete):
         return True
 
     @classmethod
-    def translate_control(cls, value: int, to_str:bool = False) -> str:
+    def translate_control(cls, value: int, to_str:bool = False) -> Union[int, str]:
+        """
+        Converts the control status value to an integer or string representation. 
+        If the value is -1, it represents a negative control; if it is 1, 
+        it represents a positive control; otherwise, it represents neither.
+
+        :param value: The control status value to translate. It can be an integer (-1, 0, 1) or a string representation of the control status.
+        :type value: int
+        :param to_str: If True, returns the control status as a string; otherwise, returns it as an integer.
+        :type to_str: bool
+        :return: The translated control status as an integer (-1, 0, 1) or string ("Negative", "Sample", "Positive").
+        :rtype: Union[int, str]
+        """
         return cls._sql_class.translate_control(value, to_str=to_str)
 
     @property
     def abbreviation_name(self, obj=None):
         """
         Returns a string abbreviation for this object, if applicable.
+
+        :param obj: An optional object to get the abbreviation name for. If not provided, the method will use the current instance.
+        :type obj: Any
+        :return: A string representing the abbreviation name of the object, or None if not applicable
+        :rtype: str | None
         """
         if issubclass(type(obj), PydConcrete):
             obj = obj._sql_instance
@@ -621,10 +802,15 @@ class PydSample(PydConcrete):
             logger.error(f"Object {self} has no abbreviation_name property.")
             return None
 
-    def _body_html(self, is_child: bool = False, *args, **kwargs):
+    def _body_html(self, is_child: bool = False, *args, **kwargs) -> h.Element:
         """
         Generic details page for types without their own htpy _body_html yet: a heading and the object's fields.
         NOTE: Always a <body> (or a <div> for a child), so DetailsApi can put its toolbar in and the page isn't blank.
+
+        :param is_child: A boolean flag indicating whether the HTML should be rendered as a child element (div) or as a body element. Defaults to False.
+        :type is_child: bool
+        :return: An HTML element representing the details page for the object, including a heading and the object's fields.
+        :rtype: h.Element
         """
         from tools import handle_results, handle_keys
         from webui.components import _tab
@@ -716,14 +902,34 @@ class PydProcessVersion(PydConcrete, extra="allow", arbitrary_types_allowed=True
 
     @property
     def name(self) -> str:
+        """
+        Creates a name for the process version by combining the process name and version number. If the process is not provided, it defaults to "Unassigned". The version number is converted to a string and prefixed with "v".
+
+        :return: A string representing the name of the process version.
+        :rtype: str
+        """
         process = self.process or "Unassigned"
         return f"{process} - v{str(self.version)}"
 
     @property
     def improved_dict(self) -> dict:
+        """
+        Converts the PydProcessVersion instance to an improved dictionary representation, excluding certain fields that are not relevant for display or export.
+
+        :return: A dictionary representation of the PydProcessVersion instance, excluding specified fields.
+        :rtype: dict
+        """
         return {k: v for k, v in super().improved_dict.items() if k not in ["procedure", "procedureequipmentassociation"]}
     
-    def to_sql(self, update: bool = True):
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts the PydProcessVersion instance to a SQL model instance. If the update flag is set to True, the active status of the SQL instance is updated to match the active status of the PydProcessVersion instance.
+
+        :param update: A boolean flag indicating whether to update the active status of the SQL instance. Defaults to True.
+        :type update: bool
+        :return: The SQL model instance corresponding to the PydProcessVersion instance.
+        :rtype: Tuple[ProcessVersion, None]
+        """
         output = super().to_sql(update)
         if update:
             output.active = self.active
@@ -823,6 +1029,13 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def name(self) -> SourcedField:
+        """
+        Constructs a name for the procedure by combining the run identifier, procedure type name, and started date. 
+        If any of these components are missing, it uses default values to indicate that they are unassigned.
+
+        :return: A SourcedField containing the constructed name of the procedure.
+        :rtype: SourcedField
+        """
         pt_name = getattr(self.proceduretype, "name", str(self.proceduretype)) if self.proceduretype else "Unassigned ProcedureType"
         if isinstance(pt_name, dict):
             pt_name = pt_name.get("value", "Unassigned ProcedureType")
@@ -871,6 +1084,12 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def rows_columns_count(self) -> Tuple[int, int]:
+        """
+        Gets the number of rows and columns for the procedure's plate based on its associated ProcedureType. If the ProcedureType is not available, it logs an exception and returns (0, 0).
+
+        :return: A tuple containing the number of rows and columns for the procedure's plate.
+        :rtype: Tuple[int, int]
+        """
         from backend.db.models import ProcedureType
         try:
             proc: ProcedureType = self.sql_instance.proceduretype
@@ -881,6 +1100,14 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def max_sample_rank(self) -> int:
+        """
+        Gets the maximum sample rank for the procedure based on its associated ProcedureType and samples. 
+        If the ProcedureType is not available, it logs an exception and returns the maximum rank from 
+        the samples or the length of the sample list.
+
+        :return: The maximum sample rank for the procedure.
+        :rtype: int
+        """
         rows, columns = self.rows_columns_count
         output = rows * columns
         if output > 0:
@@ -892,6 +1119,17 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 return len(self.sample)
 
     def pick_sample_association(self, sample_id: str):
+        """
+        Gets a sample association from the procedure's sample list based on the provided sample_id. 
+        If a matching sample association is found, it is returned; otherwise, 
+        a StopIteration exception is raised.
+
+        :param sample_id: The sample ID to search for in the procedure's sample list.
+        :type sample_id: str
+        :return: The matching sample association.
+        :rtype: PydProcedureSampleAssociation
+        :raises StopIteration: If no matching sample association is found for the provided sample_id.
+        """
         for assoc in self.sample:
             match assoc.sample:
                 case PydSample():
@@ -910,12 +1148,31 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
 
     @property
     def ranked_plate(self) -> Dict[int, Tuple[int, int]]:
+        """
+        Gets the ranks of the wells in the parent proceduretype as a
+        {rank: (row, column)} dictionary.
+
+        :returns: self.proceduretype.make_ranked_plate()
+        :rtype: Dict[int, Tuple[int, int]]:
+        """
         return self.proceduretype.make_ranked_plate()
 
     def get_rank(self, index: int) -> Tuple[int, int]:
+        """
+        Gets the row, column of an rank in the ranked plate.
+
+        :returns: self.ranked_plate.get(index, (0, 0))
+        :rtype: Tuple[int, int] 
+        """
         return self.ranked_plate.get(index, (0, 0))
 
     def update_samples(self, sample_list: List[dict]):
+        """
+        Rearranges sample order.
+
+        :param sample_list: Input order of samples.
+        :type sample_list: List[dict]
+        """
         # Coming into this method, samples are dicts and 'is_control' is intact.
         # Build a new ordered list of samples matching the sample_list order.
         new_samples: List[PydProcedureSampleAssociation] = []
@@ -939,14 +1196,36 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         # sample_list by appending them after the ordered ones (so they are not lost).
         remaining = []#[s for s in self.sample if s not in new_samples]
         self.sample = sorted(new_samples + remaining, key=lambda x: (x.column, x.row))
-        # As of here, samples are fine.
+        
         
     def get_last_used(self, reagentrole: str):
+        """
+        Gets the last lot used for a reagent role.
+
+        :param reagentrole: Name of the reagentrole.
+        :type reagentrole: str
+        :returns: Reference to the last used lot in this reagentrole.
+        :rtype: ReagentLot
+        """
         from backend.db.models import ProcedureTypeReagentRoleAssociation
         q = ProcedureTypeReagentRoleAssociation.query(proceduretype=self.proceduretype, reagentrole=reagentrole, limit=1)
         return q._last_used
 
     def update_equipment(self, equipmentrole: str, equipment: str, processversion: str, tips: str, checked: bool=True):
+        """
+        Updates the equipment used in this procedure.
+
+        :param equipmentrole: Name of the role to update.
+        :type equipmentrole: str
+        :param equipment: Name of the equipment filling equipmentrole.
+        :type equipment: str
+        :param processversion: Name of the process version used in the equipmentrole.
+        :type processversion: str
+        :param tips: Name of the tipslot used in the equipmentrole.
+        :type tips: str
+        :param checked: Whether the equipmentrole is checked (i.e. active) in the ui.
+        :type checked: bool
+        """
         from backend.db.models import Equipment, ProcessVersion, TipsLot
         equipment_of_interest: PydProcedureEquipmentAssociation = next((item for item in self.equipment if item.equipmentrole == equipmentrole), None)
         equipment_name = equipment
@@ -959,7 +1238,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             eoi.equipment = equipment.to_pydantic()
         else:
             eoi = PydProcedureEquipmentAssociation(equipment=equipment.to_pydantic(), equipmentrole=equipmentrole, procedure=self)
-        logger.debug(f"Attempting to query processversion with name {processversion}")
         found = ProcessVersion.query(name=processversion, limit=1) if processversion else None
         if found is None:
             # NOTE: Happens when the equipment has no process versions, or before the process list has loaded.
@@ -978,12 +1256,15 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         if checked:
             self.equipment.append(eoi)
         
-    @classmethod
-    def update_new_reagents(cls, reagent: PydReagent):
-        reg = reagent.to_sql()
-        reg.save()
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts this procedure to its sql object equivalent for storage.
 
-    def to_sql(self, update: bool = True):
+        :param update: This is an existing procedure being altered if true. Defaults to True
+        :type update: bool
+        :returns: A tuple of the new SQL object and whether it is new.
+        :rtype: Tuple[Procedure, None]
+        """
         def normalize_dict_field(field_name, value):
             if isinstance(value, SourcedField):
                 return value.value
@@ -1006,7 +1287,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             # save over it, or, with a new start date, create a row with no procedure type (improved_dict then fails).
             self.sql_instance.run = getattr(self.run, "sql_instance", None) or self.sql_instance.run
             self.sql_instance.proceduretype = getattr(self.proceduretype, "sql_instance", None) or self.sql_instance.proceduretype
-            self.sql_instance.misc_info = {k: v for k, v in self.model_extra.items()}
+            self.sql_instance.misc_info = self.stored_extras()
             object.__setattr__(self, "new", False)   # resolved: skip the base class's name lookup
         self.sql_instance: Procedure = super().to_sql(update=update)  # sets sample/reagentlot/equipment once
         assert self.run is not None
@@ -1027,11 +1308,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         Determines which reagents in a run are expired. Should be moved to Procedure.
 
-        Args:
-            exempt (List[PydReagent]): List of reagents that won't be checked.
-
-        Returns:
-            Report: A Report instance.
+        :param exempt: List of reagents that won't be checked.
+        :type exempt: List[PydReagent]
+        :returns: A Report instance.
+        :rtype: Report
         """
         from backend.db.models import ProcedureReagentLotAssociation
         report = Report()
@@ -1041,6 +1321,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 assoc = ProcedureReagentLotAssociation.query(reagentlot=procedurereagentlotassociation, procedure=self.name['value'], limit=1)
             else:
                 assoc = procedurereagentlotassociation.sql_instance
+            if assoc.reagentlot.reagent.name in exempt:
+                continue
             reagentlot = assoc.reagentlot
             role_eol = reagentlot.reagent.eol_ext
             if datetime.now() > reagentlot.expiry + role_eol:
@@ -1055,6 +1337,12 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     
     @property
     def improved_dict(self) -> dict:
+        """
+        Creates a dictionary of relevant fields for this procedure.
+
+        :returns: Dictionary including a platemap and sorted reagentroles.
+        :rtype: dict
+        """
         output = super().improved_dict
         try:
             del output['results']
@@ -1081,6 +1369,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         The details page's Results section: {results type: [result fields]}, each with that type's info list applied
         for the details page (Procedure.results_info_exclude / _order with caller "details").
         NOTE: Was read from improved_dict['results'], which improved_dict deletes, so the section never showed.
+
+        :param info_results: Raw results info section.
+        :type info_results: dict | None
+        :returns: Filtered and sorted results info sections.
         """
         sql = getattr(self, "sql_instance", None)
         output = {}
@@ -1095,6 +1387,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         Each sample's plate map tooltip lines: {sample id: {results type: [lines]}}. Only fields in a results type's
         saved sample list with details ticked are shown (Procedure.results_sample_order(type, "details")); a type with
         none shows nothing. Replaces detail_kwargs["tooltip_results_fields"].
+
+        :returns: Nested dictionary containing constructed tooltips.
+        :rtype: Dict[str, Dict[str, List[str]]]
         """
         sql = getattr(self, "sql_instance", None)
         if sql is None:
@@ -1154,7 +1449,17 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return html
 
     def load_resultstype_settings(self, resultstype: str | PydResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> dict:
-        
+        """
+        Loads settings for proceduretyperesultstypeassocation. Currently only handles parsing as details, write have been 
+        moved to the exclude_order paradigm.
+
+        :param resultstype: The association's resultstype. Defaults to None
+        :type resultstype: str | PydResultsType | None
+        :param mode: The mod eto get settings for. Currently only PARSE will have any effect. Defaults to ResultsMode.PARSE
+        :type mode: ResultsMode
+        :returns: A dictionary of kwargs to pass to downstream methods.
+        :rtype: dict
+        """
         resultstype = resultstype.name if isinstance(resultstype, PydResultsType) else resultstype
         if self.sql_instance:
             return self.sql_instance.load_results_settings(resultstype=resultstype, mode=mode)
@@ -1165,6 +1470,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         Names of the procedures this one could be a repeat of: the run's other procedures of the same type that aren't
         repeats themselves (names ending in R<digit>). Was 'previous' in reorder_proceduretype_by_procedure.
+
+        :returns: List of procedure names this one could be a repeat of.
+        :rtype: List[str]
         """
         run = getattr(self.run, "sql_instance", None)
         proceduretype = getattr(self.proceduretype, "name", self.proceduretype)
@@ -1176,32 +1484,99 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return [item.name for item in run.procedure
                 if item.proceduretype.name == proceduretype and item.id != own_id and not repeat_regex.match(item.name)]
 
-    @property
-    def used_reagentlots(self) -> List[str]:
-        return [item.name for item in self.sql_instance.reagentlot]
+    # @property
+    # def used_reagentlots(self) -> List[str]:
+    #     """
+    #     List of reagentlots associated with this procedure.
+    #     """
+    #     return [item.name for item in self.sql_instance.reagentlot]
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.info_exclude(caller=caller)
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.info_order(caller = caller)
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.sample_exclude(caller = caller)
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.sample_order(caller = caller)
 
     def reagent_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.reagent_exclude(caller = caller)
 
     def reagent_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.reagent_order(caller = caller)
 
     def equipment_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.equipment_exclude(caller = caller)
 
     def equipment_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.equipment_order(caller = caller)
 
     def export_info(self, caller: Literal["details", "writer"] = "details") -> dict:
@@ -1214,26 +1589,79 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return output
 
     def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.resultstype_info_exclude(caller=caller).get(resultstype_name, [])
 
     def results_info_order(self, resultstype_name: str) -> List[str]:
-            return self.sql_instance.resultstype_info_order.get(resultstype_name, [])
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.sql_instance.resultstype_info_order.get(resultstype_name, [])
 
     def results_sample_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.sql_instance.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.sql_instance.resultstype_sample_exclude(caller=caller).get(resultstype_name, [])
     
     def results_sample_order(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
-            return self.sql_instance.resultstype_sample_order(caller=caller).get(resultstype_name, [])
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.sql_instance.resultstype_sample_order(caller=caller).get(resultstype_name, [])
 
     def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+        """
+        Constructs a dataframe using PydProcedure._table and the exluce/order lists for this association.
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
+        """
         return self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
 
     def equipment_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+        """
+        Constructs a dataframe using PydProcedure._table and the exluce/order lists for this association.
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
+        """
         return self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
 
     def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         The procedure's samples only (the details page uses this when there's no plate map). See padded_sample_table.
+        
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
         """
         return self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
@@ -1241,6 +1669,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         One row per well of the plate (or per rank, for a procedure type without a plate), empty ones blank: the
         export's sample table.
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
         """
         return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
@@ -1249,6 +1682,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         The procedure's sample associations, with blank ones filling the empty wells (or ranks).
         Port of ProcedureSampleWriter.pad_procedure_samples_to_length.
+
+        :returns: A list of associations including blanks.
+        :rtype: List[PydProcedureSampleAssociation]
         """
         def as_association(item, rank: int) -> PydProcedureSampleAssociation:
             # NOTE: self.sample normally holds associations already; the writer wrapped them again as if they were
@@ -1290,6 +1726,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
     def _body_html(self, is_child: bool = False):
         """
         Details html body
+        
+        :param is_child: Whether this is to be inserted in another object's details pane. Defaults to False
+        :type is_child: bool
         """
         dict_ = self.improved_dict
         if is_child:
@@ -1339,6 +1778,12 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return body
 
     def procedure_creation_form(self, edit: bool = False):
+        """
+        The html form for entering procedure information.
+
+        :param edit: Whether this is an existing procedure to be altered. Defaults to False.
+        :type edit: bool
+        """
         from webui.components import default_head
         verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
         title = f"{verb} for {handle_results(self.run.rsl_plate_number)}"
@@ -1436,7 +1881,6 @@ class PydClientSubmission(PydConcrete):
     submitted_date:    SourcedField[datetime] = Field(default_factory=lambda: SourcedField(value=datetime.now(), missing=True))
     clientlab: Annotated[SourcedField[str], RelationshipField(uselist=False)]      = Field(default_factory=lambda: SourcedField(value=None, missing=True))
     sample_count: SourcedField[int] = Field(default_factory=lambda: SourcedField(value=0, missing=True))
-    # full_batch_size: int | dict = Field(default=0)
     submission_category: SourcedField[str] = Field(default_factory=lambda: SourcedField(value=None, missing=True))
     comment: list | None = Field(default_factory=list, repr=False, validate_default=True)
     cost_centre: SourcedField[str]      = Field(default_factory=lambda: SourcedField(value=None, missing=True))
@@ -1600,10 +2044,24 @@ class PydClientSubmission(PydConcrete):
         return self
 
     @property
-    def name(self):
+    def name(self) -> str:
+        """
+        Constructs the name field for this object.
+
+        :returns: self.submitter_plate_id.value
+        :rtype: str 
+        """
         return self.submitter_plate_id.value
 
-    def to_sql(self, update: bool = True):
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts this object to its sql object equivalent for storage.
+
+        :param update: This is an existing procedure being altered if true. Defaults to True
+        :type update: bool
+        :returns: A tuple of the new SQL object and whether it is new.
+        :rtype: Tuple[ClientSubmission, bool]
+        """
         from backend.db.models import ClientSubmission
         self.sql_instance: ClientSubmission = super().to_sql(update)
          # Relationship fields that expect a name-string or {name} dict
@@ -1620,19 +2078,16 @@ class PydClientSubmission(PydConcrete):
         self.sql_instance.run    = self.run
         return self.sql_instance, None
     
-    # @property
-    # def max_sample_rank(self) -> int:
-    #     output: int = self.full_batch_size
-    #     if output > 0:
-    #         return output
-    #     else:
-    #         try:
-    #             return max([getattr(item, "submission_rank", None) or getattr(item, "rank", None) for item in self.sample])
-    #         except TypeError:
-    #             return max([getattr(item, "submission_rank", None) for item in self.sql_instance.clientsubmissionsampleassociation])
-
     @property
     def improved_dict(self) -> dict:
+        
+        """
+        Creates a dictionary of relevant fields for this submission.
+
+        :returns: Dictionary including a contact email.
+        :rtype: dict
+        """
+        
         output = {k: v for k, v in super().improved_dict.items()}
         output['run'] = [item.to_pydantic().improved_dict for item in self.sql_instance.run]
         try:
@@ -1642,31 +2097,22 @@ class PydClientSubmission(PydConcrete):
         return output
 
     @property
-    def filename_template(self):
+    def filename_template(self) -> str:
+        """
+        Gets the saved Jinja2 filename template.
+
+        :returns: self.sql_instance.submissiontype.file_name_template
+        :rtype: str 
+        """
         return self.sql_instance.submissiontype.file_name_template
     
-    def export_csv(self, filename: Path | str):
-        try:
-            worksheet = self.csv
-        except AttributeError:
-            logger.error("No csv found.")
-            return
-        if isinstance(filename, str):
-            filename = Path(filename)
-        with open(filename, 'w', newline="") as f:
-            c = csvwriter(f)
-            for r in worksheet.rows:
-                c.writerow([cell.value for cell in r])
-
-    # def to_html(self, **kwargs):
-    #     details = self.improved_dict_expand_fields(fields=[{"run": "sample"}, "sample"])
-    #     details['sample'] = [sample.sample_id for sample in self.sql_instance.sample]
-    #     details['run'] = [run.to_pydantic().improved_dict_expand_fields(fields=[{"procedure":["sample"]}, "sample"], include_procedures=True) for run in self.sql_instance.run]
-    #     # Up to this point, the samples are fine.
-    #     output = super().to_html(**details)
-    #     return output
-
     def add_run_comments(self, run: PydRun):
+        """
+        Add a child run's comments to this object for output purposes.
+
+        :param run: The child run.
+        :type run: PydRun
+        """
         if isinstance(run.comment, SourcedField):
             value = run.comment.value
         for comment in value:
@@ -1676,28 +2122,68 @@ class PydClientSubmission(PydConcrete):
             self.comment.append(comment)
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.info_exclude(caller = caller)
 
     def info_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.info_order(caller = caller)
 
     def sample_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.sample_exclude(caller = caller)
 
     def sample_order(self, caller: Literal["details", "writer"] = "details") -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
         return self.sql_instance.sample_order(caller = caller)
 
-    # @property
-    # def info_dict(self) -> dict:
-    #     """
-    #     The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
-    #     fields, but the export has always listed it last).
-    #     """
-    #     output = super().info_dict
-    #     output['comment'] = self.comment_text(self.comment)
-    #     return output
+    @property
+    def info_dict(self) -> dict:
+        """
+        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+        fields, but the export has always listed it last).
+        """
+        output = super().info_dict
+        output['comment'] = self.comment_text(self.comment)
+        return output
 
     def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+        """
+        Constructs a dataframe using PydProcedure._table and the exluce/order lists for this association.
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
+        """
         samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
         return self._table(samples, exclude=self.sample_exclude(caller = caller), order=self.sample_order(caller = caller))
    
@@ -1705,6 +2191,11 @@ class PydClientSubmission(PydConcrete):
         """
         The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
         fields, but the export has always listed it last).
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dictionary with ordered columns not excluded.
+        :rtype: dict
         """
         output = self.info_dict(caller = caller)
         output['comment'] = self.comment_text(self.comment)
@@ -1713,6 +2204,11 @@ class PydClientSubmission(PydConcrete):
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         One row per rank from 1 to max_sample_rank, empty ones blank: the export's sample table.
+
+        :param caller: Which output is asking for this table. Defaulst to "details.
+        :type caller: Literal["details", "writer"] = "details"
+        :returns: Dataframe with ordered columns not excluded.
+        :rtype: DataFrame
         """
         return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
@@ -1733,6 +2229,12 @@ class PydClientSubmission(PydConcrete):
         return sorted(output_samples, key=lambda x: x.submission_rank)
    
     def _body_html(self, is_child: bool = False):
+        """
+        Details html body
+        
+        :param is_child: Whether this is to be inserted in another object's details pane. Defaults to False
+        :type is_child: bool
+        """
         dict_ = self.improved_dict
         if is_child:
             element = h.div
@@ -1774,7 +2276,12 @@ class PydRun(PydConcrete):
     )
 
     @property
-    def sample_count(self):
+    def sample_count(self) -> int:
+        """
+        Gets the number of samples used in this run.
+
+        :returns: len(list(self.sample)) 
+        """
         v = list(self.sample)
         return len(v)
 
@@ -1851,6 +2358,11 @@ class PydRun(PydConcrete):
 
     @cached_property
     def namer(self) -> RSLNamer:
+        """
+        Assigns a namer to this run.
+
+        :returns: The RSLNamer object with submission_type set.
+        """
         try:
             submission_type = self.sql_instance.clientsubmission.submissiontype
         except AttributeError:
@@ -1893,8 +2405,8 @@ class PydRun(PydConcrete):
         """
         Creates filename for this instance
 
-        Returns:
-            str: Output filename
+        :returns: Output filename
+        :rtype: str
         """
         try:
             template = self.sql_instance.clientsubmission.submissiontype.file_name_template
@@ -1906,17 +2418,24 @@ class PydRun(PydConcrete):
 
     @property
     def improved_dict(self) -> dict:
+        """
+        Creates a dictionary of relevant fields for this run.
+
+        :returns: Dictionary including procedures and sample_count.
+        :rtype: dict
+        """
         output = super().improved_dict
         output['procedure'] = [item.to_pydantic().improved_dict for item in self.sql_instance.procedure]
         output['sample_count'] = self.sample_count
         return output
 
-    # def to_html(self, **kwargs):
-    #     details = self.improved_dict_expand_fields(fields=['procedure', 'sample'])
-    #     output = super().to_html(**details)
-    #     return output
+    def add_samples(self, samples: List[str | PydSample | PydProcedureSampleAssociation]):
+        """
+        Add samples into this run. Used when creating runs for scraped procedures.
 
-    def add_samples(self, samples):
+        :param samples: Incoming samples from a procedure.
+        :type samples: List[str | PydSample | PydProcedureSampleAssociation]
+        """
         if not isinstance(samples, list):
             samples = [samples]
         for sample in samples:
@@ -1924,9 +2443,14 @@ class PydRun(PydConcrete):
                 self.sample.append(sample)
 
     def _body_html(self, is_child: bool = False):
+        """
+        Details html body
+        
+        :param is_child: Whether this is to be inserted in another object's details pane. Defaults to False
+        :type is_child: bool
+        """
         dict_ = self.improved_dict
         permission = is_power_user()
-        # permission = permission.get("value", False) if isinstance(permission, dict) else permission
         approved = self.model_extra.get("approved", False)
         approved = approved.get("value", False) if isinstance(approved, dict) else approved
         if is_child:
@@ -1979,6 +2503,12 @@ class PydTipsLot(PydConcrete):
 
     @property
     def name(self) -> str:
+        """
+        Constructs the name for this object.
+
+        :returns: "{self.sql_instance.tips.manufacturer} - {self.sql_instance.tips.ref} - {self.lot}"
+        :rtype: str
+        """
         try:
             manufacturer = self.sql_instance.tips.manufacturer
         except AttributeError:
@@ -1989,7 +2519,15 @@ class PydTipsLot(PydConcrete):
             ref = "Unassigned manufacturer"
         return f"{manufacturer} - {ref} - {self.lot}"
 
-    def to_sql(self, update: bool = True):
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts this object to its sql object equivalent for storage.
+
+        :param update: This is an existing tipslot being altered if true. Defaults to True
+        :type update: bool
+        :returns: A tuple of the new SQL object and whether it is new.
+        :rtype: Tuple[TipsLot, None]
+        """
         output = super().to_sql(update)
         if update:
             output.active = self.active
@@ -1998,6 +2536,9 @@ class PydTipsLot(PydConcrete):
 
 
 class PydProcedureSampleAssociation(PydConcrete):
+
+    # NOTE: Set while building the procedure form / plate map; derived, so never stored (see PydBaseClass.stored_extras).
+    transient_extras: ClassVar[frozenset] = frozenset({"tooltip", "control_type", "run", "submission_rank"})
 
     export_link: ClassVar[tuple[str, str] | None] = ('sample', 'Sample')
 
@@ -2058,6 +2599,12 @@ class PydProcedureSampleAssociation(PydConcrete):
     
     @property
     def improved_dict(self) -> dict:
+        """
+        Creates a dictionary of relevant fields for this ProcedureSampleAssociation.
+
+        :returns: Dictionary including a sample_id, procedure, is_control and well.
+        :rtype: dict
+        """
         output = super().improved_dict
         output['sample_id'] = self.sample.sample_id if isinstance(self.sample, PydSample) else self.sample
         output['procedure'] = self.procedure.name if isinstance(self.procedure, PydProcedure) else self.procedure
@@ -2066,33 +2613,66 @@ class PydProcedureSampleAssociation(PydConcrete):
         return output
 
     @property
-    def well(self):
+    def well(self) -> str:
+        """
+        Constructs a well location (alphanumeric)
+
+        :returns: Well location of sample in this procedure
+        :rtype: str
+        """
         return convert_row_column_to_well(self.row, self.column)
     
     @staticmethod
-    def translate_control(value: int, to_str:bool = False) -> str:
+    def translate_control(value: int, to_str:bool = False) -> Union[str | int]:
+        """
+        Converts the control status value to an integer or string representation. 
+        If the value is -1, it represents a negative control; if it is 1, 
+        it represents a positive control; otherwise, it represents neither.
+
+        :param value: The control status value to translate. It can be an integer (-1, 0, 1) or a string representation of the control status.
+        :type value: int
+        :param to_str: If True, returns the control status as a string; otherwise, returns it as an integer.
+        :type to_str: bool
+        :return: The translated control status as an integer (-1, 0, 1) or string ("Negative", "Sample", "Positive").
+        :rtype: Union[int, str]
+        """
         from backend.db import Sample
         return Sample.translate_control(value, to_str=to_str)
 
     @property
-    def sample_id(self):
+    def sample_id(self) -> str:
+        """
+        Gets the sample id from the associated sample.
+
+        :returns: self.sample.sample_id if isinstance(self.sample, PydSample) else self.sample
+        :rtype: str
+        """
         return self.sample.sample_id if isinstance(self.sample, PydSample) else self.sample
 
     @property
     def abbreviation_name(self):
+        """
+        Gets the abbreviated name of the sample associated with this procedure, which is based on the client submission abbreviation.
+
+        :returns:  f"RSL-{procedure.run.clientsubmission.abbreviation}-{sample.sample_id}"
+        :rtype: str
+        """
         return self.sql_instance.abbreviation_name
 
-    def construct_tooltip(self, lines_by_type: Dict[str, List[str]] | None = None) -> None:
+    def construct_tooltip(self, lines_by_type: Dict[str, List[str]] | None = None) -> str:
         """
         Sets this well's tooltip: the sample, then a heading and the lines for each results type (from
         PydProcedure.sample_tooltip_lines: the types' sample lists, details ticked).
+
+        :param lines_by_type: Input information. Defaults to None.
+        :type lines_by_type: Dict[str, List[str]] | None
         """
         if isinstance(self.sample, PydSample):
             sample_txt = self.sample.sample_id
         else:
             sample_txt = self.sample
         # NOTE: An HTML string: it goes in the plate map well's title, which details_page_js shows as a rich tooltip.
-        self.tooltip = _plain(h.fragment[
+        self.tooltip = Markup(h.fragment[
             h.b["Sample:"], f" {sample_txt}", h.br,
             ([h.br, h.b[name], h.br, ([_tab(2), line, h.br] for line in lines)]
             for name, lines in (lines_by_type or {}).items()),
@@ -2140,6 +2720,12 @@ class PydProcedureEquipmentAssociation(PydConcrete):
 
     @property
     def constructed_name(self) -> str:
+        """
+        Creates a name for this association.
+
+        :returns: f"{procedure}->{equipment}"
+        :rtype: str
+        """
         match self.procedure:
             case str():
                 procedure = self.procedure
@@ -2160,7 +2746,15 @@ class PydProcedureEquipmentAssociation(PydConcrete):
                 equipment = "Unassigned Equipment"
         return f"{procedure}->{equipment}"
 
-    def to_sql(self, update: bool = True):
+    def to_sql(self, update: bool = True) -> Tuple[Any, None]:
+        """
+        Converts this object to its sql object equivalent for storage.
+
+        :param update: This is an existing procedure being altered if true. Defaults to True
+        :type update: bool
+        :returns: A tuple of the new SQL object and whether it is new.
+        :rtype: Tuple[ProcedureEquipmentAssociation, None]
+        """
         from backend.db.models import ProcedureEquipmentAssociation
         self.sql_instance: ProcedureEquipmentAssociation = super().to_sql(update=update)
         if not update:
@@ -2199,6 +2793,12 @@ class PydProcedureReagentLotAssociation(PydConcrete):
 
     @property
     def constructed_name(self) -> str:
+        """
+        Creates a name for this association.
+
+        :returns: f"{procedure}->{reagentlot}"
+        :rtype: str
+        """
         match self.procedure:
             case str():
                 procedure = self.procedure
@@ -2246,17 +2846,31 @@ class PydClientSubmissionSampleAssociation(PydConcrete):
 
     @staticmethod
     def translate_control(value: int, to_str:bool = True) -> str:
+        """
+        Converts the control status value to an integer or string representation. 
+        If the value is -1, it represents a negative control; if it is 1, 
+        it represents a positive control; otherwise, it represents neither.
+
+        :param value: The control status value to translate. It can be an integer (-1, 0, 1) or a string representation of the control status.
+        :type value: int
+        :param to_str: If True, returns the control status as a string; otherwise, returns it as an integer.
+        :type to_str: bool
+        :return: The translated control status as an integer (-1, 0, 1) or string ("Negative", "Sample", "Positive").
+        :rtype: Union[int, str]
+        """
         from backend.db import Sample
         return Sample.translate_control(value, to_str=to_str)
 
     @property
     def abbreviation_name(self):
+        """
+        Gets the abbreviated name of the sample associated with this procedure, which is based on the client submission abbreviation.
+
+        :returns:  f"RSL-{clientsubmission.abbreviation}-{sample.sample_id}"
+        :rtype: str
+        """
         return self.sql_instance.abbreviation_name
 
-
-# class PydRunSampleAssociation(PydConcrete):
-
-#     row: int
 
 __all__ = ["PydResults", "PydReagentLot", "PydDiscount", "PydSample", "PydEquipment", "PydContact", "PydClientLab", 
            "PydProcessVersion", "PydClientSubmission", "PydProcedure", "PydRun", "PydTipsLot", "PydProcedureSampleAssociation",

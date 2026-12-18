@@ -11,6 +11,14 @@ from backend.excel.managers import DefaultManager
 class DefaultRunManager(DefaultManager):
 
     def write(self, workbook: Workbook | None = None) -> Workbook:
+        """
+        Write the Run object to an Excel workbook.
+
+        :param workbook: An optional Workbook object to write to. If not provided, a new Workbook will be created.
+        :type workbook: Workbook or None
+        :return: The Workbook object with the Run data written to it.
+        :rtype: Workbook
+        """
         from backend.excel.managers import DefaultClientSubmissionManager, DefaultProcedureManager
         logger.info(f"Initializing write")
         clientsubmission = self.pyd.sql_instance.clientsubmission

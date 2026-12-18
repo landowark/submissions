@@ -3,10 +3,6 @@ Module for manager defaults.
 """
 from __future__ import annotations
 from logging import getLogger
-from typing import List
-
-import webview
-
 logger = getLogger(f"submissions.{__name__}")
 from pathlib import Path
 from backend.validators import pydant
@@ -15,6 +11,8 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL.ImageFile import ImageFile
 from csv import reader as csvreader
+from typing import List, Tuple
+import webview
 
 
 class DefaultManager(object):
@@ -50,12 +48,26 @@ class DefaultManager(object):
         self.set_pyd()
 
     def set_sheets(self) -> List[dict]:
+        """
+        Sets the sheets attribute for the manager. If the subclass has a sheets attribute, it will use that. 
+        Otherwise, it will default to a single sheet called "Client Info" starting at row 1.
+        
+        :return: List of dictionaries containing sheet information.
+        :rtype: List[dict]
+        """
         try:
             return self.__class__.sheets
         except AttributeError:
             return [dict(sheet="Client Info", start_row=1)]
 
     def set_pyd(self, _depth: int=0):
+        """
+        Sets the pyd attribute for the manager. If the input_object is a Workbook, Worksheet, or ImageFile, it will parse it.
+        If the input_object is a pydantic object, it will set pyd to that
+
+        :param _depth: The current depth of recursion. Used to prevent infinite recursion.
+        :type _depth: int
+        """
         if _depth > 2:
             raise RecursionError("set_pyd called too many times; could not resolve input_object.")
         match self.input_object:
@@ -79,7 +91,13 @@ class DefaultManager(object):
         raise NotImplementedError("Parse only implemented in subclasses.")
 
     @property
-    def _pyd_object(self):
+    def _pyd_object(self) -> type[pydant.PydBaseClass] | None:
+        """
+        Gets the pydantic object class corresponding to the manager class. If the pydantic object class cannot be found, it will log an exception and return None.
+
+        :return: The pydantic object class corresponding to the manager class.
+        :rtype: type[pydant.PydBaseClass] | None
+        """
         try:
             return getattr(pydant, f"Pyd{self.__class__.__name__.replace('Manager', '').replace('Default', '')}")
         except AttributeError as e:
@@ -92,7 +110,15 @@ class DefaultManager(object):
                 return None
         
     @classmethod
-    def csv2xlsx(cls, filepath):
+    def csv2xlsx(cls, filepath) -> Tuple[Workbook, Worksheet]:
+        """
+        Converts a CSV file to an XLSX workbook. Returns the workbook and worksheet objects.
+
+        :param filepath: Path to the CSV file.
+        :type filepath: str | Path
+        :return: Tuple containing the workbook and worksheet objects.
+        :rtype: Tuple[Workbook, Worksheet]
+        """
         wb = Workbook()
         ws = wb.active
         with open(filepath, "r") as f:
@@ -102,9 +128,24 @@ class DefaultManager(object):
         return wb, ws
 
     def to_pydantic(self):
+        """
+        Returns the pydantic object corresponding to the manager's input object. If the input object is not a valid type, it will raise a TypeError.
+
+        :return: The pydantic object corresponding to the manager's input object.
+        :rtype: pydant.PydBaseClass
+        """
         return self.pyd
 
     def get_worksheet(self, sheet: Worksheet | str | int = 0):
+        """
+        Gets the worksheet corresponding to the given identifier.
+
+        :param sheet: Identifier for the worksheet to retrieve.
+        :type sheet: Worksheet | str | int
+        :return: The worksheet corresponding to the given identifier.
+        :rtype: Worksheet
+        """
+
         match sheet:
             case Worksheet():
                 return sheet
@@ -132,8 +173,6 @@ class DefaultManager(object):
             return worksheet.max_row + 1
         else:
             return worksheet.max_row + 2
-
-    
 
 
 from .clientsubmissions import *
