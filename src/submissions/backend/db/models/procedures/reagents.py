@@ -101,8 +101,9 @@ class ReagentRole(BaseClass):
         :param value: List of input objects.
         :type value: List[str | dict | ProcedureType | ProcedureTypeReagentRoleAssociation]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -147,8 +148,9 @@ class ReagentRole(BaseClass):
         :param value: The list of input objects.
         :type value: List[str | dict | ReagentRoleReagentAssociation | Reagent]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -270,9 +272,10 @@ class ReagentRole(BaseClass):
         # expects a scoped, historically-used subset.
         used_reagents: list[Reagent] = []
         # Query associations for this reagent role and gather reagents used
-        assocs = ProcedureReagentLotAssociation.query(reagentrole=self, limit=0) or []
-        if not isinstance(assocs, list):
-            assocs = [assocs]
+        assocs = iterable_enforcer(ProcedureReagentLotAssociation.query(reagentrole=self, limit=0))
+        # if not isinstance(assocs, list):
+        #     assocs = [assocs]
+        
         for a in assocs:
             try:
                 if getattr(a.procedure, 'proceduretype', None) == proceduretype:
@@ -379,8 +382,9 @@ class Reagent(BaseClass, LogMixin):
         :param value: The list of input objects.
         :type value: List[str | dict | ReagentRoleReagentAssociation | ReagentRole]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -452,8 +456,7 @@ class Reagent(BaseClass, LogMixin):
         :type value: List[str | dict | PydReagentLot | ReagentLot]
         """
         from backend.validators.pydant import PydReagentLot
-        if not isinstance(value, list):
-            value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -641,8 +644,9 @@ class ReagentLot(BaseClass):
         :type value: List[str | dict | Procedure | PydProcedure | ProcedureReagentLotAssociation]
         """
         from backend.validators.pydant import PydProcedure
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:

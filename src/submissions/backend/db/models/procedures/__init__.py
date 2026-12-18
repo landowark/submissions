@@ -404,8 +404,9 @@ class SubmissionType(BaseClass):
         from backend.db.models.submissions import ClientSubmission
         if value is None:
             return
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -450,8 +451,9 @@ class SubmissionType(BaseClass):
         from backend.validators.pydant import PydProcedureType
         if value is None:
             return
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -954,8 +956,9 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | EquipmentRole | PydEquipmentRole | ProcedureTypeEquipmentRoleAssociation]
         """
         from backend.validators.pydant import PydEquipmentRole
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1003,8 +1006,9 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | ReagentRole | PydReagentRole | ProcedureTypeReagentRoleAssociation]
         """
         from backend.validators.pydant import PydReagentRole
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1052,10 +1056,11 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | ResultsType | PydResultsType | ProcedureTypeResultsTypeAssociation]
         """
         from backend.validators.pydant import PydResultsType
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1108,10 +1113,11 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | SubmissionType | PydSubmissionType]
         """
         from backend.validators.pydant import PydSubmissionType
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1159,8 +1165,9 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | Procedure | PydProcedure]
         """
         from backend.validators.pydant import PydProcedure
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1202,8 +1209,9 @@ class ProcedureType(BaseClass):
         :param value: List of input discount objects.
         :type value: List[dict | Discount]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1948,8 +1956,9 @@ class Procedure(BaseClass):
         :type value: List[str | PydProcedureReagentLotAssociation | dict | ReagentLot | ProcedureReagentLotAssociation]
         """
         from backend.validators.pydant import PydProcedureReagentLotAssociation
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         built = []  # Clear existing associations to prevent duplicates when resetting reagent lots
         # NOTE: No autoflush while building: each item's to_sql() queries, and a flush part-way would try to save
         # half-built associations ("not in session" warnings), as happened with the sample setter.
@@ -2004,8 +2013,9 @@ class Procedure(BaseClass):
         :type value: List[str | Equipment | PydEquipment | dict | ProcedureEquipmentAssociation | PydProcedureEquipmentAssociation]
         """
         from backend.validators.pydant import PydEquipment, PydProcedureEquipmentAssociation
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         built = []                                   # build into a temp list...
         # NOTE: No autoflush while building: each item's to_sql() queries, and a flush part-way would try to save
           # half-built associations ("not in session" warnings), as happened with the sample setter.
@@ -2066,7 +2076,7 @@ class Procedure(BaseClass):
         """
         from ..submissions import ProcedureSampleAssociation, Sample
         from backend.validators.pydant import PydSample, PydProcedureSampleAssociation
-        value = iterable_enforcer(value)
+        value = iterable_enforcer(value, pass_dict=False)
         # NOTE: Build the new list first and assign it once at the end, as the reagentlot/equipment setters do. This used
         # to empty proceduresampleassociation first and re-add as it went; if anything flushed in between (e.g. after
         # the procedure form committed a new reagent lot), the emptied-out associations were deleted as orphans, could
@@ -2255,10 +2265,11 @@ class Procedure(BaseClass):
         :type value: List[str | dict | PydResults | Results]
         """
         from backend.validators.pydant import PydResults
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -3657,10 +3668,10 @@ class ProcedureTypeResultsTypeAssociation(BaseClass):
         """
         from backend.validators.pydant import PydResults
         start = date.today() - timedelta(days=days if days is not None else self.discovery_days)
-        procedures = Procedure.query(start_date=start, proceduretype=self.proceduretype.name)
+        procedures = iterable_enforcer(Procedure.query(start_date=start, proceduretype=self.proceduretype.name))
         # NOTE: query returns None when nothing matches, or the object itself when exactly one does.
-        if not isinstance(procedures, list):
-            procedures = [procedures] if procedures is not None else []
+        # if not isinstance(procedures, list):
+        #     procedures = [procedures] if procedures is not None else []
         name = self.resultstype.name
         found = {}
         for procedure in procedures:
@@ -3835,10 +3846,11 @@ class ResultsType(BaseClass):
         :type value: str | dict | PydProcedureType | ProcedureType | ProcedureTypeResultsTypeAssociation
         """
         from backend.validators.pydant import PydProcedureType
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -3888,10 +3900,11 @@ class ResultsType(BaseClass):
         """
         from backend.validators.pydant import PydResults
         from backend.db.models import Results
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:

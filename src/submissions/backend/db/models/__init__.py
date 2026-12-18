@@ -19,7 +19,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.exc import ArgumentError, IntegrityError, OperationalError, StatementError
 from typing import Any, Generator, List, ClassVar, Tuple, TYPE_CHECKING
 from pathlib import Path
-from tools import TimeFill, list_names, report_result, Report, Alert, ctx, is_internal_attr_key
+from tools import TimeFill, iterable_enforcer, list_names, report_result, Report, Alert, ctx, is_internal_attr_key
 if TYPE_CHECKING:
     from pydantic import BaseModel
     from backend.validators import PydSample
@@ -529,8 +529,9 @@ class BaseClass(Base):
                 objects = cls.query()
             except AttributeError:
                 objects = cls.query(page_size=0)
-        if not isinstance(objects, list):
-            objects = [objects] if objects is not None else []
+        # if not isinstance(objects, list):
+        #     objects = [objects] if objects is not None else []
+        objects = iterable_enforcer(objects)
         records = []
         for obj in objects:
             dicto = obj.details_dict

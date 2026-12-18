@@ -10,7 +10,7 @@ from typing import Generator, List, TYPE_CHECKING, Literal, Annotated, Dict
 from pydantic import field_validator, Field
 from backend.validators.pydant import PydAbstract, RelationshipField, OrderInputField, is_backref_key
 from backend.validators.shared import coerce_none_to_na, booleanize
-from tools import convert_well_to_row_column, IndexDirection, flatten_list, ResultsMode
+from tools import convert_well_to_row_column, IndexDirection, flatten_list, ResultsMode, iterable_enforcer
 import htpy as h
 if TYPE_CHECKING:
     from .concrete import PydSample, PydProcedureSampleAssociation
@@ -242,10 +242,9 @@ class PydSubmissionType(PydAbstract):
         """
         from backend.db.models import ClientSubmission
         start_ = date.today() - timedelta(days=30)
-        submissions = ClientSubmission.query(start_date=start_, submissiontype=self.name)
-        if not isinstance(submissions, list):
-            submissions = [submissions] if submissions is not None else []
-
+        submissions = iterable_enforcer(ClientSubmission.query(start_date=start_, submissiontype=self.name))
+        # if not isinstance(submissions, list):
+        #     submissions = [submissions] if submissions is not None else []
         def data_keys(objects) -> set[str]:
             # NOTE: Only the free-form data keys (misc_info). The model's own fields come from the validators above;
             # improved_dict would also add every relationship (procedure, run, sampleprocedureassociation, ...).
@@ -532,10 +531,11 @@ class PydProcedureType(PydAbstract):
         """
         from backend.db.models import Procedure
         start_ = date.today() - timedelta(days=30)
-        procedures = Procedure.query(start_date=start_, proceduretype=self.name)
+        procedures = iterable_enforcer(Procedure.query(start_date=start_, proceduretype=self.name))
         # NOTE: query returns None when nothing matches (always, for a new procedure type), or one object.
-        if not isinstance(procedures, list):
-            procedures = [procedures] if procedures else []
+        # if not isinstance(procedures, list):
+        #     procedures = [procedures] if procedures else []
+        
         for d in super().form_dictionary:
             match d['field']:
                 case "info_exclude_order":

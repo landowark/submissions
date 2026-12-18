@@ -12,7 +12,7 @@ from sqlalchemy.orm import relationship, Query
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.mutable import MutableList
 from datetime import date, datetime
-from tools import check_authorization, setup_lookup, timezone, TimeFill, Report
+from tools import check_authorization, iterable_enforcer, setup_lookup, timezone, TimeFill, Report
 from backend.validators.shared import parse_optional_datetime, booleanize, Booleanize, parse_expiry, vet_comment
 from typing import List, TYPE_CHECKING
 from .. import BaseClass, Base, LogMixin
@@ -136,8 +136,9 @@ class EquipmentRole(BaseClass):
         :param value: List of input objects.
         :type value: List[Equipment | str | dict]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -185,8 +186,9 @@ class EquipmentRole(BaseClass):
         :param value: List of input objects.
         :type value: List[str | dict | ProcedureType | ProcedureTypeEquipmentRoleAssociation]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -357,8 +359,9 @@ class Equipment(BaseClass, LogMixin):
         :param value: The list of input objects.
         :type value: List[dict | str | EquipmentRole | EquipmentRoleEquipmentAssociation]
         """
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -398,8 +401,9 @@ class Equipment(BaseClass, LogMixin):
 
     @procedure.setter
     def procedure(self, value: List[str | dict | Procedure | ProcedureEquipmentAssociation]):
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -749,8 +753,9 @@ class EquipmentRoleEquipmentAssociation(BaseClass):
         :type value: List[str | dict | PydProcess | Process]
         """
         from backend.validators.pydant import PydProcess
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -912,10 +917,11 @@ class Process(BaseClass):
         :param value: List of input objects.
         :type value: dict | EquipmentRoleEquipmentAssociation
         """
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -954,10 +960,11 @@ class Process(BaseClass):
         :type value: List[str | dict | PydProcessVersion | ProcessVersion]
         """
         from backend.validators.pydant import PydProcessVersion
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -999,10 +1006,11 @@ class Process(BaseClass):
         :type value: List[str | dict | PydTips | Tips]
         """
         from backend.validators.pydant import PydTips
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1472,10 +1480,11 @@ class Tips(BaseClass):
         :return: None
         """
         from backend.validators.pydant import PydProcess
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1520,8 +1529,9 @@ class Tips(BaseClass):
         :return: None
         """
         from backend.validators.pydant import PydTipsLot
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1780,10 +1790,11 @@ class TipsLot(BaseClass, LogMixin):
         :type value: List[dict | ProcedureEquipmentTipslotAssociation | ProcedureEquipmentAssociation]
         :return: None
         """
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -2300,8 +2311,9 @@ class ProcedureEquipmentAssociation(BaseClass):
         :return: None
         """
         from backend.validators.pydant.concrete import PydTipsLot
-        if not isinstance(value, list):
-            value = [value]
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:

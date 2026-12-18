@@ -29,6 +29,7 @@ from dateutil.easter import easter
 from jinja2 import Environment
 from pathlib import Path
 from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy.ext.associationproxy import _AssociationList
 from contextlib import contextmanager
 from sqlalchemy import create_engine, text, inspect as sqla_inspect
 from pydantic import ValidationError, field_validator, BaseModel, Field
@@ -994,8 +995,9 @@ def list_names(result) -> list[str]:
     """
     if result is None:
         return []
-    if not isinstance(result, list):
-        result = [result]
+    result = iterable_enforcer(result, pass_dict=False)
+    # if not isinstance(result, list):
+    #     result = [result]
     return [item.name for item in result]
 
 def lookup_first(class_, name) -> List[str]:
@@ -1098,7 +1100,17 @@ def handle_results(value: dict | bool | str | datetime | date | None, html: bool
     return output
 
 
-def iterable_enforcer(value, pass_dict: bool = True) -> list | dict:
+def iterable_enforcer(value, pass_dict: bool = True) -> list | dict | _AssociationList:
+    """
+    Converts none iterable values into lists.
+
+    :param value: Input value.
+    :type value: Any
+    :param pass_dict: If True will allow dicts to be returned, else dicts converted to [dict]
+    :type pass_dict: bool
+    :returns: value as iterable.
+    :rtype: list | dict
+    """
     if value is None:
         return []
     if isinstance(value, Iterable):
@@ -1108,28 +1120,26 @@ def iterable_enforcer(value, pass_dict: bool = True) -> list | dict:
                     return value
                 else:
                     return [value]
-            case list():
+            case list() | _AssociationList():
                 return value
+            # NOTE: Using list(str) will procedure a list of characters in that string.
             case _ if not isinstance(value, str):
                 return list(value)
             case _:
                 pass
     return [value]
-    #     if isinstance(value, dict) and pass_dict:
-    #         pass
-    #     elif not isinstance(value, str):
-    #         return list(value)
-    #     else:
-    #         pass
-    # return [value]
 
-
-def is_internal_attr_key(key) -> bool:
+def is_internal_attr_key(key: str) -> bool:
     """
     True if `key` looks like SQLAlchemy/ORM-internal bookkeeping rather than
     real data - e.g. association_proxy's per-instance cache attributes like
     "_AssociationProxy_<target>_<id>". SQLAlchemy setattr()'s these directly;
     they must never be captured into _misc_info.
+
+    :params key: Name of attribute in question.
+    :type key: str
+    :returns: If this looks like an iternal ORM attribute
+    :rtype: bool
     """
     return isinstance(key, str) and key.startswith("_") and any(m in key for m in ("AssociationProxy", "sa_instance_state", "_sa_"))
 
@@ -1140,18 +1150,19 @@ class DictMode(Enum):
     INDEX = "index"    
 
 
-def find_first_matching_dict(list_of_dicts, key, value_to_match, mode: DictMode = DictMode.POP) -> dict | Tuple[int, dict]:
+def find_first_matching_dict(list_of_dicts: List[dict], key: str, value_to_match: Any, mode: DictMode = DictMode.POP) -> dict | Tuple[int, dict]:
     """
     Removes and returns the first dictionary in the list where
     the specified key's value matches the value_to_match.
 
-    Args:
-        list_of_dicts: The list of dictionaries to search.
-        key: The dictionary key to check the value against.
-        value_to_match: The value to match for the given key.
-
-    Returns:
-        The popped dictionary, or None if no match is found.
+    :param list_of_dicts: The list of dictionaries to search.
+    :type list_of_dicts: List[dict]
+    :param key: The dictionary key to check the value against.
+    :type key: str
+    :param value_to_match: The value to match for the given key.
+    :type value_to_match: Any
+    :returns: The popped dictionary, or None if no match is found.
+    :rtype: dict | Tuple[int, dict]
     """
     from backend.validators.pydant import PydBaseClass
     from backend.db.models import BaseClass
@@ -1183,18 +1194,19 @@ def find_first_matching_dict(list_of_dicts, key, value_to_match, mode: DictMode 
     raise StopIteration(f"Could not find {key} value")
 
 
-def bubble_to_top_of_list(list_: list, value_to_match, key: str | None = None):
+def bubble_to_top_of_list(list_: list, value_to_match: Any, key: str | None = None) -> list:
     """
     Moves the first primitive or dictionary in the list where the specified key's value matches
     the value_to_match to the top of the list.
 
-    Args:
-        list_: The list of objects to search.
-        key: The dictionary key to check the value against.
-        value_to_match: The value to match for the given key.
-
-    Returns:
-        None. The list is modified in place.
+    :param list_: The list of objects to search.
+    :type list_: list
+    :param key: The dictionary key to check the value against.
+    :type key: str
+    :param value_to_match: The value to match for the given key.
+    :type value_to_match: Any
+    :returns: The sorted list.
+    :rtype: list
     """
     if value_to_match is None:
         return list_
@@ -1230,13 +1242,21 @@ class ResultsMode(Enum):
     DETAIL = "detail_kwargs"
 
 
-def ensure_list(v: Any) -> List:
-    if isinstance(v, (Generator, filter, map)):
-        return list(v)
-    return v
+# def ensure_list(v: Any) -> List:
+#     if isinstance(v, (Generator, filter, map)):
+#         return list(v)
+#     return v
 
 
-def merge_dicts(dict_list):
+def merge_dicts(dict_list: List[dict]) -> dict:
+    """
+    Merges multiple dictionaries into a single dictionary.
+
+    :param dict_list: Input dictionaries
+    :type dict_list: List[dict]
+    :returns: Merged dictionary.
+    :rtype: dict
+    """
     merged = {}
     for d in dict_list:
         if not isinstance(d, dict):
@@ -1259,14 +1279,12 @@ def replace_or_prepend_prefix(s: str, old_prefix: str, new_prefix: str, flags: i
     input, and if it matches replace the matched prefix with `new_prefix`.
     If `old_prefix` is empty or doesn't match, simply prepend `new_prefix`.
 
-    Args:
-        s: original string
-        old_prefix: raw regex string (will be compiled as r'^{old_prefix}')
-        new_prefix: replacement or prefix to prepend
-        flags: optional `re` flags (e.g. `re.IGNORECASE`)
-
-    Returns:
-        Modified string with prefix replaced or prepended.
+    :param s: original string
+    :param old_prefix: raw regex string (will be compiled as r'^{old_prefix}')
+    :param new_prefix: replacement or prefix to prepend
+    :param flags: optional `re` flags (e.g. `re.IGNORECASE`)
+    :returns: Modified string with prefix replaced or prepended.
+    :rtype: str
     """
     if not isinstance(s, str):
         return s
@@ -1284,7 +1302,10 @@ def replace_or_prepend_prefix(s: str, old_prefix: str, new_prefix: str, flags: i
     return new_prefix + s
 
 
-def sort_by_attr_or_key(items, field_path, reverse=False):
+def sort_by_attr_or_key(items: list, field_path: str, reverse=False):
+    """
+    Sorts a list of objects or dicts by attributes or keys.
+    """
     def resolve(item, path):
         current = item
         for part in path.split("."):
@@ -1297,11 +1318,7 @@ def sort_by_attr_or_key(items, field_path, reverse=False):
                 if current is None:
                     return None
         return current
-
     return sorted(items, key=lambda item: resolve(item, field_path), reverse=reverse)
-
-
-
 
 
 class classproperty(property):
@@ -1560,15 +1577,6 @@ class Settings(BaseSettings, extra="allow"):
                           )
         else:
             session = self.database.session
-            # metadata = MetaData()
-            # try:
-            #     metadata.reflect(bind=self.database.engine)
-            # except AttributeError as e:
-            #     print(f"Error getting tables: {e}")
-            #     return
-            # if "_configitem" not in metadata.tables.keys():
-            #     print(f"Couldn't find _configitems in {metadata.tables.keys()}.")
-            #     return
             try:
                 has_config = sqla_inspect(self.database.engine).has_table("_configitem")
             except AttributeError as e:
@@ -1600,7 +1608,6 @@ class Settings(BaseSettings, extra="allow"):
         if p.__str__() not in sys.path:
             sys.path.append(p.__str__())
         # NOTE: Get all .py files that don't have __ in them.
-        # modules = p.glob("[!__]*.py")
         wanted = set()
         for attr in ("startup_scripts", "teardown_scripts"):
             try:

@@ -12,6 +12,7 @@ from jinja2 import Environment
 from dateutil.parser import parse
 from datetime import date, datetime
 from typing import TYPE_CHECKING
+from tools import iterable_enforcer
 if TYPE_CHECKING:
     from backend.db.models import SubmissionType
     from jinja2 import Template
@@ -192,9 +193,10 @@ class RSLNamer(object):
                     submitted_date = datetime.now()
         previous = Run.query(start_date=submitted_date, end_date=submitted_date, submissiontype_name=data['submissiontype'])
         if previous:
-            if not isinstance(previous, list):
-                previous = [previous]
-        previous = previous or []
+            # if not isinstance(previous, list):
+            #     previous = [previous]
+            previous = iterable_enforcer(previous)
+        # previous = previous or []
         plate_number = len(previous) + 1
         return f"RSL-{data['abbreviation']}-{submitted_date.year}{str(submitted_date.month).zfill(2)}{str(submitted_date.day).zfill(2)}-{plate_number}"
 
@@ -217,6 +219,5 @@ class RSLNamer(object):
             else: continue
         template = Environment().from_string(source=template)
         return template.render(**output)
-
 
 from .pydant import *

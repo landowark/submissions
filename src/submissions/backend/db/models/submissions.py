@@ -268,10 +268,11 @@ class ClientSubmission(BaseClass, LogMixin):
         :type value: List[str | dict | PydRun | Run]
         """
         from backend.validators.pydant import PydRun
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         for item in value:
             match item:
                 case str():
@@ -351,8 +352,9 @@ class ClientSubmission(BaseClass, LogMixin):
         :type value: List[str | dict | PydSample | Sample | ClientSubmissionSampleAssociation]
         """
         from backend.validators.pydant.concrete import PydSample, PydClientSubmissionSampleAssociation
-        if not isinstance(value, list) and not isinstance(value, _AssociationList):
-            value = [value]
+        # if not isinstance(value, list) and not isinstance(value, _AssociationList):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         samples = []
         for item in value:
             if item is None:
@@ -1060,10 +1062,11 @@ class Run(BaseClass, LogMixin):
         :type value: List[str | dict | PydProcedure | Procedure]
         """
         from backend.validators.pydant import PydProcedure
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1820,7 +1823,7 @@ class Sample(BaseClass, LogMixin):
         :param value: List of client submission identifiers or objects.
         :type value: List[str | dict | ClientSubmissionSampleAssociation | ClientSubmission]
         """
-        value = iterable_enforcer(value)
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1866,7 +1869,7 @@ class Sample(BaseClass, LogMixin):
         :type value: List[str | dict | RunSampleAssociation | Run]
         """
         from backend.db.models import Run
-        value = iterable_enforcer(value)
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -1911,7 +1914,7 @@ class Sample(BaseClass, LogMixin):
         :param value: List of procedure identifiers or objects.
         :type value: List[str | dict | ProcedureSampleAssociation | Procedure]
         """
-        value = iterable_enforcer(value)
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -3197,7 +3200,7 @@ class ProcedureSampleAssociation(BaseClass):
         """
         from backend.validators.pydant import PydResults
         from backend.db.models import Results
-        value = iterable_enforcer(value)
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:

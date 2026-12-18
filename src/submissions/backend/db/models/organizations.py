@@ -16,7 +16,7 @@ from sqlalchemy import Column, String, INTEGER, ForeignKey, Table, func
 from sqlalchemy.orm import relationship, Query
 from sqlalchemy.ext.hybrid import hybrid_property
 from . import BaseClass, Base
-from tools import check_authorization, setup_lookup
+from tools import check_authorization, iterable_enforcer, setup_lookup
 from typing import List, TYPE_CHECKING
 if TYPE_CHECKING:
     from backend.db.models import ClientSubmission
@@ -126,10 +126,11 @@ class ClientLab(BaseClass):
         """
         from backend.validators.pydant import PydProcedure
         from backend.db.models import ClientSubmission
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         for item in value:
             match item:
                 case str():
@@ -172,10 +173,11 @@ class ClientLab(BaseClass):
         :raises ValueError: If value cannot be resolved to a valid Contact
         """
         from backend.validators.pydant import PydContact
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -341,10 +343,11 @@ class Contact(BaseClass):
         :raises ValueError: If value cannot be resolved to a valid ClientLab
         """
         from backend.validators.pydant import PydClientLab
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:
@@ -393,10 +396,11 @@ class Contact(BaseClass):
         """
         from backend.validators.pydant import PydProcedure
         from backend.db.models import ClientSubmission
-        if value is None:
-            value = []
-        if not isinstance(value, list):
-            value = [value]
+        # if value is None:
+        #     value = []
+        # if not isinstance(value, list):
+        #     value = [value]
+        value = iterable_enforcer(value, pass_dict=False)
         for item in value:
             match item:
                 case str():

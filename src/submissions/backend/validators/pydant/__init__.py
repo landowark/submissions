@@ -27,6 +27,7 @@ from sqlalchemy.ext.associationproxy import _AssociationList
 from numpy import nan as npnan
 from pandas import DataFrame
 import htpy as h
+from webui.p_scripts.rich_tooltip_js import RICH_TOOLTIP_JS
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
 
 T = TypeVar("T")
@@ -1048,7 +1049,6 @@ class PydBaseClass(BaseModel):
                 excluded = None
             tooltip = self.__class__.model_fields[field].description
             value = data.get(field, None)
-            logger.debug(type_name)
             if isinstance(value, list) and type_name.upper() != "ORDERINPUTSCALAR":
                 value = [value['name'] if isinstance(value, dict) and 'name' in value.keys() else value for value in value]
             if type_name is not None:
@@ -1174,7 +1174,8 @@ class PydBaseClass(BaseModel):
         page = h.html[
             h.head[h.meta(charset="utf-8"), h.style[Markup(css)]],
             self._body_html,
-            h.script[Markup(DETAILS_PAGE_JS)]
+            h.script[Markup(DETAILS_PAGE_JS)],
+            h.script[Markup(RICH_TOOLTIP_JS)]
         ]
         return _plain(page)
 

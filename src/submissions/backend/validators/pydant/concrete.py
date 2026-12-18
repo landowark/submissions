@@ -17,6 +17,7 @@ from pandas import DataFrame
 from markupsafe import Markup
 import htpy as h
 from webui.components import *
+from webui.p_scripts.rich_tooltip_js import RICH_TOOLTIP_JS
 from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
@@ -1868,7 +1869,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                 ],
                 h.script[Markup(PROCEDURE_FORM_JS)],
-                h.script[Markup(PLATE_MAP_JS)]
+                h.script[Markup(PLATE_MAP_JS)],
+                h.script[Markup(RICH_TOOLTIP_JS)]
             ]
         ]
         return page
@@ -2436,8 +2438,9 @@ class PydRun(PydConcrete):
         :param samples: Incoming samples from a procedure.
         :type samples: List[str | PydSample | PydProcedureSampleAssociation]
         """
-        if not isinstance(samples, list):
-            samples = [samples]
+        # if not isinstance(samples, list):
+        #     samples = [samples]
+        samples = iterable_enforcer(samples)
         for sample in samples:
             if sample not in self.sample:
                 self.sample.append(sample)
