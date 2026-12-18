@@ -964,7 +964,7 @@ class Process(BaseClass):
         #     value = []
         # if not isinstance(value, list):
         #     value = [value]
-        value iterable_enforcer(value, pass_dict=False)
+        value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
             match item:

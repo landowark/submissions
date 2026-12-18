@@ -1327,6 +1327,7 @@ class classproperty(property):
     """
     def __init__(self, f):
         self.f = f
+
     def __get__(self, obj, cls=None):
         if cls is None:
             cls = type(obj)
@@ -1392,6 +1393,9 @@ class Settings(BaseSettings, extra="allow"):
 
     @classproperty
     def main_aux_dir(cls):
+        """
+        The path of the main directory used by the program.
+        """
         if system() == "Windows":
             os_config_dir = "AppData/local"
         else:
@@ -1400,14 +1404,23 @@ class Settings(BaseSettings, extra="allow"):
 
     @classproperty
     def configdir(cls):
+        """
+        Path of the config directory. (appended onto main_aux_dir)
+        """
         return cls.main_aux_dir.joinpath("config")
 
     @classproperty
     def logdir(cls):
+        """
+        Path of the log directory. (appended onto main_aux_dir)
+        """
         return cls.main_aux_dir.joinpath("logs")
 
     @classproperty
     def jinja_env(cls):
+        """
+        The main jinja2 environment (largely depreciated).
+        """
         return Environment()
 
     def __new__(cls, *args, **kwargs):
@@ -1529,6 +1542,9 @@ class Settings(BaseSettings, extra="allow"):
 
     @contextmanager
     def db_session(self):
+        """
+        Handles db session operations
+        """
         session = self.database.session()
         try:
             yield session
@@ -1540,7 +1556,9 @@ class Settings(BaseSettings, extra="allow"):
             self.database.session.remove()
 
     def close_database(self):
-        """Close the active database session and dispose the engine."""
+        """
+        Close the active database session and dispose the engine.
+        """
         engine = self.database.engine
         if engine is None and self.database.session is not None:
             try:
@@ -1562,13 +1580,24 @@ class Settings(BaseSettings, extra="allow"):
             finally:
                 self.database.engine = None
 
-    def load_css_file(self, filepath: Path | None = None):
+    def load_css_file(self, filepath: Path | None = None) -> str:
+        """
+        Loads css from a file.
+
+        :param filepath: Path of the css file. Defaults to None.
+        :type filepath: Path | None
+        :returns: Contents of css file (self.static.joinpath("app.css" if filepath was None).
+        :rtype: str
+        """
         if filepath is None:
             filepath = self.static.joinpath("app.css")
         with open(filepath, "r") as f:
             return f.read()
 
     def set_from_db(self):
+        """
+        Retrieves settings from database.
+        """
         if 'pytest' in sys.modules:
             output = dict(power_users=['lwark', 'styson', 'ruwang'],
                           super_users=['lwark'],
@@ -1682,14 +1711,14 @@ class Settings(BaseSettings, extra="allow"):
     def get_alembic_db_path(cls, alembic_path, mode:AlembicModes = AlembicModes.PATH) -> Path | str | None:
         """
         Retrieves database variables from alembic.ini file.
-        Currently uused, but will keep it around.
+        Currently unused, but will keep it around.
 
-        Args:
-            alembic_path (Any): Path of the alembic.ini file.
-            mode (Literal['path', 'schema', 'user', 'pass']): Variable of interest.
-
-        Returns:
-            Path | str
+        :param alembic_path: Path of the alembic.ini file.
+        :type alembic_path: Any
+        :param mode: Variable of interest.
+        :type mode: Literal['path', 'schema', 'user', 'pass']
+        :returns: Path of the alembic file.
+        :rtype: Path | str | None
         """
         c = ConfigParser()
         c.read(alembic_path)
@@ -1717,6 +1746,9 @@ class Settings(BaseSettings, extra="allow"):
                     return None
 
     def save(self):
+        """
+        Saves setting file.
+        """
         if not self.configdir.joinpath("config.yml").exists():
             try:
                 self.configdir.mkdir(parents=True)

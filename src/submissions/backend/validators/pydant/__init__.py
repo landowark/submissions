@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_va
 from pydantic_core import core_schema
 from pydantic.fields import FieldInfo
 from datetime import date, datetime
+from getpass import getuser
 from typing import Any, Callable, Generator, List, Generic, Literal, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
 from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, get_prioritized_dict_prefix
@@ -696,6 +697,12 @@ class PydBaseClass(BaseModel):
         lines = []
         for comment in comments or []:
             if isinstance(comment, dict):
+                if "missing" in comment.keys():
+                    if comment.get('value', None) is None:
+                        continue
+                    comment['text'] = comment.get('value', "")
+                    comment['time'] = datetime.now()
+                    comment['user'] = getuser()
                 time = comment.get("time")
                 if isinstance(time, str):
                     # NOTE: Stored as an ISO string with microseconds; parsed so it's shown to the minute.
