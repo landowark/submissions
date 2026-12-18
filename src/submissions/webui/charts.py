@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 from tools import list_names
+from .pdf import PdfApi, save_pdf_button
 
 TITLES = {"irida":"Irida Controls", "pcr": "PCR Controls", "concentrations": "Concentrations", "turnaround": "Turnaround Times", "cost": "Cost Report"}
 # NOTE: Results type behind each control-chart tab (InfoPane.results_type in the Qt app).
@@ -18,11 +19,12 @@ RESULTS_TYPES = {"pcr": "Diomni PCR", "concentrations": "Qubit"}
 
 PRINT_BAR = _plain(h.fragment[
     h.div(id="print-bar", style="padding: 6px 0 10px;")[
-            h.button(type="button", onclick="window.print()")["Save PDF / Print"]
+            h.button(type="button", onclick="window.print()")["Print"], " ",
+            save_pdf_button(),
         ],
         h.style["@media print { #print-bar { display: none; } }"]
     ])
-
+     
 
 class ChartMaker(object):
 
@@ -41,7 +43,7 @@ def _dates(filters: dict) -> tuple[datetime, datetime]:
 
 def _months(start: datetime, end: datetime) -> int:
     # NOTE: Same as InfoPane.diff_month.
-    return abs((start.year - end.year) * 12 + start.month - end.month)
+    return abs((start.year - end.year) * + start.month - end.month)
 
 
 # def _names(result) -> list[str]:
@@ -207,4 +209,6 @@ def open_report_window(filters: dict) -> None:
     maker, _ = _maker("cost", filters)
     html = maker.html
     html = html.replace("<body>", "<body>" + PRINT_BAR, 1) if "<body>" in html else PRINT_BAR + html
-    webview.create_window("Cost Report", html=html, width=1000, height=800)
+    start, end = _dates(filters)
+    api = PdfApi(f"{TITLES['cost']} {start:%Y%m%d} - {end:%Y%m%d}")
+    api._window = webview.create_window("Cost Report", html=html, js_api=api, width=1000, height=800)

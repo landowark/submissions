@@ -10,6 +10,7 @@ from getpass import getuser
 import htpy as h
 import webview
 from . import db_call
+from .pdf import save_pdf_button, save_pdf
 
 
 class DetailsApi(object):
@@ -34,9 +35,10 @@ class DetailsApi(object):
         return h.fragment[
             h.div(id="details-toolbar", style="padding: 6px 0 10px; display: flex; gap: 8px;")[
                 h.button(type="button", id="details-back", disabled=not self._history)["Back"],
-                h.button(type="button", onclick="window.print()")["Export PDF"],
+                h.button(type="button", onclick="window.print()")["Print"],
+                save_pdf_button(),
             ],
-            h.style["@media print { #details-toolbar { display: none; } }"],
+            h.style["@media print { #details-toolbar { display: none !important; } }"],
         ]
 
     def _page(self, obj) -> tuple[str, str]:
@@ -48,7 +50,15 @@ class DetailsApi(object):
         pyd = obj.to_pydantic()
         html = pyd.to_html(creation=False)
         html = html.replace("<body>", "<body>" + _plain(self._toolbar()), 1)
-        return f"{pyd.__class__.__name__} Details - {getattr(pyd.name, 'value', pyd.name)}", html
+        self._pdf_name = str(getattr(pyd.name, 'value', pyd.name))
+        return f"{pyd.__class__.__name__} Details - {self._pdf_name}", html
+
+    def save_pdf(self) -> dict:
+        """
+        Saves the page shown as a PDF (webui.pdf: the print dialog's own PDF options don't work in pywebview).
+        """
+        return save_pdf(self._window, self._pdf_name)
+     
 
     def _show(self, obj, push: bool = True) -> dict:
         if push and self._current is not None:

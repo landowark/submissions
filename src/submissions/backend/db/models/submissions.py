@@ -378,7 +378,10 @@ class ClientSubmission(BaseClass, LogMixin):
                     extra = item.model_extra or {}
                     sample = item.sample
                     if sample in (None, "", "NA"):
-                        sample = PydSample(sample_id=extra.get("sample_id"), is_control=item.is_control)
+                        sample = PydSample(
+                            sample_id=extra.get("sample_id"), 
+                            is_control=item.is_control,
+                            **{key: value for key, value in extra.items() if key not in ("sample_id", "is_control")})
                     sample_id = sample.sample_id if isinstance(sample, (PydSample, Sample)) else sample
                     rank = extra.get("rank") or item.submission_rank
                     output = next((assoc for assoc in self.clientsubmissionsampleassociation
