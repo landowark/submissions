@@ -2199,7 +2199,9 @@ class PydClientSubmission(PydConcrete):
         :rtype: dict
         """
         output = self.info_dict(caller = caller)
-        output['comment'] = self.comment_text(self.comment)
+        # NOTE: Unless unticked in the type's info list (PydSubmissionType.form_dictionary offers it).
+        if "comment" not in self.info_exclude(caller=caller):
+            output['comment'] = self.comment_text(self.comment)
         return output
 
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:

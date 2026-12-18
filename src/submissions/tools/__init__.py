@@ -594,18 +594,18 @@ def get_prioritized_dict_prefix(data: dict, target_prefixes: List[str]) -> dict:
     return new_dict
 
 
-# def sort_dict_by_list(dictionary: dict, order_list: list) -> dict:
-#     output = OrderedDict()
-#     for item in order_list:
-#         try:
-#             output[item] = dictionary[item]
-#         except KeyError:
-#             continue
-#     for k, v in dictionary.items():
-#         if k in output:
-#             continue
-#         output[k] = v
-#     return output
+def sort_dict_by_list(dictionary: dict, order_list: list) -> dict:
+    output = OrderedDict()
+    for item in order_list:
+        try:
+            output[item] = dictionary[item]
+        except KeyError:
+            continue
+    for k, v in dictionary.items():
+        if k in output:
+            continue
+        output[k] = v
+    return output
 
 
 def setup_lookup(func):

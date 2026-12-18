@@ -241,8 +241,18 @@ class PydSubmissionType(PydAbstract):
         :rtype: Generator[dict, None, None]
         """
         from backend.db.models import ClientSubmission
+        from .concrete import PydClientSubmission
         start_ = date.today() - timedelta(days=30)
         submissions = iterable_enforcer(ClientSubmission.query(start_date=start_, submissiontype=self.name))
+        # NOTE: The lists offer exactly what the export can write, so every column in it can be unticked or moved:
+        #  - added: keys the export computes (info: completed_date, met_turnaround_time; samples: abbreviation_name,
+        #    name, run, procedure, from improved_dict / export_record), read from the newest few submissions because
+        #    to_pydantic is slow;
+        #  - left out: bookkeeping, and info fields in PydClientSubmission's `excluded` (info_dict never writes them,
+        #    ticked or not). comment is the exception: export_info adds it unless it's unticked.
+        recent = sorted(submissions, key=lambda sub: sub.id, reverse=True)[:3]
+        bookkeeping = {"sql_instance", "new", "excluded"}
+        never_info = (set(PydClientSubmission.model_config.get('json_schema_extra', {}).get('excluded', [])) - {"comment"}) | bookkeeping
         # if not isinstance(submissions, list):
         #     submissions = [submissions] if submissions is not None else []
         def data_keys(objects) -> set[str]:
@@ -252,24 +262,31 @@ class PydSubmissionType(PydAbstract):
             for obj in objects:
                 for key in (obj.misc_info or {}):
                     if not key.startswith("_") and key.count("_") <= 4:
-                        keys.add(key)
-            return keys
-
+                                                    keys.add(key)
+                return keys
         for d in super().form_dictionary:
             match d['field']:
                 case "info_exclude_order":
                     found = data_keys(submissions)
+                    for sub in recent:
+                        found |= set(sub.to_pydantic().improved_dict)
+                    never = never_info
                 case "sample_exclude_order":
                     assoc = flatten_list([sub.clientsubmissionsampleassociation for sub in submissions])
                     sample = flatten_list([sub.sample for sub in submissions])
                     found = data_keys(assoc) | data_keys(sample)
+                    for sub in recent:
+                        for item in sub.clientsubmissionsampleassociation[:10]:
+                            found |= set(item.to_pydantic().export_record)
+                    never = bookkeeping
                 case _:
                     yield d
                     continue
             seen = set()
             # NOTE: Collapse names saved more than once (first one wins, in its stored place), then add new keys.
-            d['value'] = [item for item in d['value'] if not (item['name'] in seen or seen.add(item['name']))]
-            d['value'] += [dict(name=name, details=True, writer=True) for name in sorted(found - seen)]
+            d['value'] = [item for item in d['value']
+                            if item['name'] not in never and not (item['name'] in seen or seen.add(item['name']))]
+            d['value'] += [dict(name=name, details=True, writer=True) for name in sorted(found - seen - never)]
             for ii, value in enumerate(d['value']):
                 value['index'] = ii
             yield _without_backrefs(d)

@@ -16,7 +16,7 @@ from datetime import date, datetime
 from getpass import getuser
 from typing import Any, Callable, Generator, List, Generic, Literal, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, get_prioritized_dict_prefix
+from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, get_prioritized_dict_prefix, sort_dict_by_list
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass
@@ -684,8 +684,8 @@ class PydBaseClass(BaseModel):
         # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
         excluded |= {"sql_instance", "new", "excluded"}
         output = {key: value for key, value in self.improved_dict.items() if key not in excluded}
-        # return dict(sort_dict_by_list(output, stored('info_order')))
-        return dict(get_prioritized_dict_prefix(output, stored('info_order')))
+        return dict(sort_dict_by_list(output, stored('info_order')))
+        # return dict(get_prioritized_dict_prefix(output, stored('info_order')))
 
     @staticmethod
     def comment_text(comments) -> str:
