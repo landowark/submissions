@@ -7,6 +7,7 @@ logger = getLogger(f"submissions.{__name__}")
 from markupsafe import Markup
 from webui.components import _plain
 from re import sub as rsub
+from json import dumps as jdumps
 from inspect import signature, getmembers, getattr_static
 from string import ascii_lowercase
 from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_validator, ConfigDict, field_validator
@@ -1198,14 +1199,15 @@ class PydBaseClass(BaseModel):
         """
         from tools import handle_results, handle_keys
         from webui.components import _tab
-        dict_ = self.improved_dict
-        excluded = list(dict_.get("excluded") or []) + ["excluded"]
+        dict_ = self.info_dict()
+        # excluded = list(dict_.get("excluded") or []) + ["excluded"]
+        logger.debug(pformat(info_dict))
         element = h.div if is_child else h.body
         kind = self.__class__.__name__.replace("Pyd", "")
         return element[
-            h.h2[h.u[f"{handle_keys(kind)} Details for {handle_results(dict_.get('name'))}"]],
-            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(handle_results(value) or ""), h.br]
-                for key, value in dict_.items() if key not in excluded)],
+            h.h2[h.u[f"{self.handle_keys(kind)} Details for {self.handle_results(dict_.get('name'))}"]],
+            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(self.handle_results(value) or ""), h.br]
+                for key, value in dict_.items())],
         ]
 
     def create_manager_form(self) -> str:
@@ -1387,6 +1389,77 @@ class PydBaseClass(BaseModel):
                     return None
         return output
 
+    @classmethod
+    def handle_keys(cls, key:str, caller: Literal["details", "writer"] = "details") -> str:
+        """
+        Performs custom replacements and formatting for exported and details keys.
+
+        :param key: The input key.
+        :type key: str
+        :returns: Properly (hopefully) formatted key.
+        :rtype: str
+        """
+        # These will be in lowercase.
+        initial_filters = ("type", "role", "version", "lot", "lab")
+        for filter in initial_filters:
+            key = key.replace(filter, f" {filter}").strip()
+        key = key.replace("_", " ")
+        key = key.title()
+        # Acronyms that will be improperly formatted 
+        post_title_filters = (" Id", "Ww", "Rsl", "Pcr")
+        for filter in post_title_filters:
+            key = key.replace(filter, filter.capitalize())
+        key = " ".join(key.split())
+        return key
+
+    @classmethod
+    def handle_results(cls, value: dict | bool | str | datetime | date | None, caller: Literal["details", "writer"] = "details") -> str | None:
+        """
+        For formating various output types into a more html friendly format.
+
+        :param input_value: The input object.
+        :type input_value: dict | bool | str | datetime | date | None
+        """
+        from backend.validators import SourcedField
+        # If input is a dictionary, attempt to get value.
+        # If value not found it will be picked up by jsondump below in case _.
+        if isinstance(value, dict):
+            value = value.get("value", value)
+        if isinstance(value, (h.Element, h.Fragment)): 
+            return value
+        match value:
+            case SourcedField():
+                output = cls.handle_results(value=value.value, caller=caller)
+            case list():
+                # NOTE: html and keep_iso must be passed on: without them, html=False (Excel) still got <br>, <pre> and
+                #  escaped text inside list and SourcedField values.
+                # output = ("<br>" if html else "\n").join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
+                output = "\n".join(cls.handle_results(item, caller=caller) or "" for item in value)
+            case bool():
+                output = str(value).title()
+            case str() | int() | float():
+                output = str(value)
+                # if html:
+                #     output = Markup(output)
+            case datetime() | date():
+                if isinstance(value, date) and not isinstance(value, datetime):
+                    value = datetime.combine(value, datetime.min.time())
+                output = value.replace(tzinfo=None).isoformat(timespec='minutes')
+            # case _ if value == npnan:
+            #     output = "NA"
+            case None:
+                output = "NA"
+            case _:
+                logger.warning(f"\n\nGot unusual input_value: {value} of type {type(value)}\n\n")
+                if value is None:
+                    return None
+                try:
+                    output = jdumps(value, indent=4)
+                except (TypeError, ValueError):
+                    logger.error(f"Could not convert {value} to json for display. Displaying as string instead.")
+                    output = str(value)
+        output = rsub(r'[{}]|&quot;|,', '', output)
+        return output
     
 class PydAbstract(PydBaseClass):
 
@@ -1509,7 +1582,7 @@ class PydConcrete(PydBaseClass):
         excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
         headers = []
         for record in records:
-            headers += [key for key in record if key not in headers]
+            headers += [cls.handle_keys(key) for key in record if key not in headers]
         # NOTE: Back-references (<E2><80><A6>association) are never columns, whether or not a type's list mentions them.
         excluded |= {header for header in headers if is_backref_key(header)}
         kept = [header for header in headers if header not in excluded]
@@ -1520,8 +1593,8 @@ class PydConcrete(PydBaseClass):
         columns = ordered + sorted(header for header in kept if header not in ordered)
         return cls.format_dataframe(DataFrame(records, columns=columns))
 
-    @staticmethod
-    def format_dataframe(df) -> DataFrame:
+    @classmethod
+    def format_dataframe(cls, df) -> DataFrame:
         """
         Formats a DataFrame by replacing empty strings with NaN, serializing list-valued columns, dropping all-zero columns, and renaming columns for display.
         
@@ -1537,6 +1610,8 @@ class PydConcrete(PydBaseClass):
                 df[column] = df[column].apply(
                     lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
                 )
+            # df[column] = df[column].apply(cls.handle_results)
+        
         # Identify columns where ALL values are zero
         is_all_zero = (df == 0).all()
         # Drop columns where the data is empty

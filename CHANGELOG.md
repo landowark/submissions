@@ -1,3 +1,8 @@
+# 202612.9
+
+- Updates/bug fixes to Manager functioning.
+- Improvements to auto-generating names in a hierarchical manner.
+
 # 202612.6
 
 - Pywebview version is now the main version.

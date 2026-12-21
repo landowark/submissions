@@ -235,7 +235,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         lines = []
         for result in results:
             record = result.export_record
-            lines += [f"{field}: {handle_results(record[field], html=False)}" for field in fields
+            lines += [f"{field}: {cls.handle_results(record[field])}" for field in fields
                         if record.get(field) not in (None, "")]
         return lines
     
@@ -421,7 +421,7 @@ def _diomni_pcr_tooltip(results: List[PydResults], fields: List[str]) -> List[st
                 continue
             for target, data in targets.items():
                 data = data if isinstance(data, dict) else {"value": data}
-                parts = [f"{field} {handle_results(data[field], html=False)}" for field in fields if field in data]
+                parts = [f"{field} {result.handle_results(data[field])}" for field in fields if field in data]
                 if parts:
                     label = target if position == 0 else f"{target} ({sheet})"
                     lines.append(f"{label}: {', '.join(parts)}")
@@ -815,14 +815,14 @@ class PydSample(PydConcrete):
         """
         from tools import handle_results, handle_keys
         from webui.components import _tab
-        dict_ = self.improved_dict
-        excluded = list(dict_.get("excluded") or []) + ["excluded"]
+        dict_ = self.info_dict()
+        # excluded = list(dict_.get("excluded") or []) + ["excluded"]
         element = h.div if is_child else h.body
         kind = self.__class__.__name__.replace("Pyd", "")
         return element[
-            h.h2[h.u[f"{handle_keys(kind)} Details for {Markup(handle_results(dict_.get('name')))}"]],
-            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(handle_results(value) or ""), h.br]
-                for key, value in dict_.items() if key not in excluded)],
+            h.h2[h.u[f"{self.handle_keys(kind)} Details for {Markup(self.handle_results(dict_.get('name')))}"]],
+            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(self.handle_results(value) or ""), h.br]
+                for key, value in dict_.items())],
             h.div(class_="info_results")[
                             h.button(type="button")[h.h3[h.u["Results:"]]],
                             (
@@ -830,13 +830,35 @@ class PydSample(PydConcrete):
                                     h.u[h.h4[f"{result.name}:"]],
                                     h.div(class_="info_result_container", style="border: 1px double black;")[
                                         h.br,
-                                        (h.p[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(handle_results(v))] for k, v in result.result.items())
+                                        (h.p[_tab(4), h.b[f"{self.handle_keys(k)}:"], " ", Markup(self.handle_results(v))] for k, v in result.result.items())
                                     ],
                                     h.br,
                                 ) for result in getattr(self, "results", [])
                             )    
                         ] if getattr(self, "results") else ""
         ]
+
+    def info_exclude(self, *args, **kwargs) -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.sql_instance.info_exclude()
+
+    def info_order(self, *args, **kwargs) -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return self.sql_instance.info_order()
 
 
 class PydEquipment(PydConcrete):
@@ -1724,13 +1746,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :type is_child: bool
         """
         dict_ = self.improved_dict
-        if is_child:
-            element = h.div
-        else:
-            element = h.body
-        body = element[
-            h.h2[h.u[f"Procedure Details for { handle_results(dict_['name']) }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
+        
+        main_body = h.fragment[
+            
+            h.p[([_tab(4), h.b[f"{ self.handle_keys(key) }:  "], Markup(self.handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
             h.details(open=True, id=f"{dict_['name']}_comments")[
                 h.summary[h.button(type="button")[h.h3[h.u["Comments:"]]]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -1747,12 +1766,12 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 h.summary[h.button(type="button")[h.h3[h.u["Results:"]]]],
                 (
                     [
-                        h.u[h.h4[f"{handle_keys(key)}:"]],
+                        h.u[h.h4[f"{self.handle_keys(key)}:"]],
                         h.div(class_="info_result_container", style="border: 1px double black;")[
                             h.br,
                             (
                                 [
-                                    [[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(handle_results(v)), h.br] for k, v in result.items()],
+                                    [[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(self.handle_results(v)), h.br] for k, v in result.items()],
                                     h.br,
                                 ]
                                 for result in value
@@ -1763,11 +1782,23 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     for key, value in self.details_info_results(dict_.get("info_results")).items()
                 ),
             ] if dict_.get("info_results") else "", h.br,
-            h.div(id=f"{dict_['name']}_samples")[
-                h.summary[h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
-                self.make_procedure_platemap(creation=False)]
-            ] if dict_.get('sample') else ""
+            h.details(open=True, id=f"{dict_['name']}_samples")[
+                h.summary[h.button(type="button")[h.h3[h.u["Samples:"]]]],
+                self.make_procedure_platemap(creation=False)
+                ] if dict_.get('sample') else "", 
+            h.br
         ]
+        
+        if is_child:
+            body = h.details(open=True, id=f"{dict_['name']}_details")[
+                h.summary[h.button(type="button")[h.h3[h.u[f"Procedure Details for { self.handle_results(dict_['name']) }:"]]]],
+                main_body
+            ]
+        else:
+            body = h.body[
+                h.h2[h.u[f"Procedure Details for { self.handle_results(dict_['name']) }:"]],
+                main_body
+            ]
         return body
 
     def procedure_creation_form(self, edit: bool = False):
@@ -1779,7 +1810,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         from webui.components import default_head
         verb = f"Edit {self.name}" if edit else f"New {self.proceduretype.name if isinstance(self.proceduretype, PydProcedureType) else self.proceduretype}"
-        title = f"{verb} for {handle_results(self.run.rsl_plate_number)}"
+        title = f"{verb} for {self.handle_results(self.run.rsl_plate_number)}"
         self.proceduretype.expand_field("proceduretypereagentroleassociation")
         platemap = self.make_procedure_platemap(creation = True)
         page = h.html[
@@ -1790,7 +1821,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     h.div(class_="left")[
                         h.form[
                             h.label(for_="technician")["Technician"], h.br,
-                            h.input(type="text", class_="form_text full", id="technician", name="technician", width="100%", value=handle_results(self.technician)), h.br, h.br,
+                            h.input(type="text", class_="form_text full", id="technician", name="technician", width="100%", value=self.handle_results(self.technician)), h.br, h.br,
                             h.label(for_="repeat")["Repeat:"], h.br,
                             h.input(type="checkbox", id="repeat", name="repeat", checked=bool(self.repeat)), h.br,
                             h.select(class_="dropdown hidden_input", id="repeat_of")[
@@ -1799,9 +1830,9 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                                    for name in self.repeat_candidates())
                             ], h.br, h.br,
                             h.label(for_="started_dated")["Started Date:"], h.br,
-                            h.input(type="datetime-local", id="started_date", class_="form_text", value=handle_results(self.started_date, keep_iso=True)), h.br,
+                            h.input(type="datetime-local", id="started_date", class_="form_text", value=self.handle_results(self.started_date, keep_iso=True)), h.br,
                             h.label(for_="completed_dated")["Completed Date:"], h.br,
-                            h.input(type="datetime-local", id="completed_date", class_="form_text", value=handle_results(self.completed_date, keep_iso=True), disabled=not edit), h.br,
+                            h.input(type="datetime-local", id="completed_date", class_="form_text", value=self.handle_results(self.completed_date, keep_iso=True), disabled=not edit), h.br,
                             h.h1[h.u["Reagents"]], h.br,
                             (h.div(class_="reagentrole_container", id=f"{assoc.reagentrole}_container", data_role=assoc.reagentrole)[
                                 h.input(type="checkbox", class_="procedure_checkbox", id=f"{assoc.reagentrole}_check", checked=assoc.always_used), h.label(for_=assoc.reagentrole)[assoc.reagentrole],
@@ -1810,7 +1841,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             ] for assoc in self.proceduretype.proceduretypereagentroleassociation)
                         ]
                     ],
-                    h.div(class_="right", data_plate=handle_results(self.run.rsl_plate_number))[
+                    h.div(class_="right", data_plate=self.handle_results(self.run.rsl_plate_number))[
                         h.h1["Plate Map:"] if platemap else "",
                         platemap if platemap else ""
                     ]
@@ -2047,16 +2078,6 @@ class PydClientSubmission(PydConcrete):
         """
         return self.submitter_plate_id.value
 
-    # @property
-    # def hierarchy_name(self) -> str:
-    #     """
-    #     Constructs the submission-run-procedure order as a string.
-
-    #     :returns: self.name
-    #     :rtype: str
-    #     """
-    #     return self.sql_instance.hierarchy_name
-
     def to_sql(self, update: bool = True) -> Tuple[Any, None]:
         """
         Converts this object to its sql object equivalent for storage.
@@ -2245,9 +2266,18 @@ class PydClientSubmission(PydConcrete):
             element = h.div
         else:
             element = h.body
+        match self.submitter_plate_id:
+            case dict():
+                submitter_plate_id = self.submitter_plate_id.get('value', "Unnamed Submission")
+            case SourcedField():
+                submitter_plate_id = self.submitter_plate_id.value
+            case str():
+                submitter_plate_id = submitter_plate_id
+            case _:
+                submitter_plate_id = "Unnamed Submission"
         body = element[
-            h.h2[h.u[f"Submission Details for { self.submitter_plate_id }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.export_info(caller = "details").items())],
+            h.h2[h.u[f"Submission Details for { submitter_plate_id }"]],
+            h.p[([_tab(4), h.b[f"{ self.handle_keys(key) }:  "], Markup(self.handle_results(value)), h.br ] for key, value in self.export_info(caller = "details").items())],
             h.div(id="clientsubmission_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -2256,7 +2286,7 @@ class PydClientSubmission(PydConcrete):
                 h.summary[h.button(type="button")[h.h3[h.u["Client Submitted Samples:"]]]],
                 h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample)[sample], h.br] for sample in dict_.get("sample", []))]
             ] if dict_.get("sample") else "",
-            [run.to_pydantic()._body_html(is_child=True) for run in self.sql_instance.run]
+            (run.to_pydantic()._body_html(is_child=True) for run in self.sql_instance.run)
         ]
         return body
 
@@ -2458,17 +2488,13 @@ class PydRun(PydConcrete):
         permission = is_power_user()
         approved = self.model_extra.get("approved", False)
         approved = approved.get("value", False) if isinstance(approved, dict) else approved
-        if is_child:
-            element = h.div
-        else:
-            element = h.body
+        
         if permission and not approved:
             hidden = False
         else:
             hidden = True
-        body = element[
-            h.h2[h.u[f"Run Details for { dict_['name'] }"]],
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
+        main_body = h.fragment[
+            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(self.handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
             h.div(id=f"{dict_['name']}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
@@ -2481,6 +2507,16 @@ class PydRun(PydConcrete):
             h.br,
             h.button(type="button", id=f"{dict_['name']}_sign", class_="sign-off", data_run=dict_['name'], hidden=hidden)["Sign Off"]
         ]
+        if is_child:
+            body = h.details(open=True, id=f"{dict_['name']}_details")[
+                h.summary[h.button(type="button")[h.h3[h.u[f"{dict_['name']}:"]]]],
+                main_body
+            ]
+        else:
+            body = h.body[
+                h.h2[h.u[f"Run Details for { dict_['name'] }"]],
+                main_body
+            ]
         return body
 
 

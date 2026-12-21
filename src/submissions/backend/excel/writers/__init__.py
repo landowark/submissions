@@ -224,8 +224,8 @@ class DefaultInfoWriter(DefaultWriter):
         """
         workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
         for ii, (key, value) in enumerate(self.data.items(), start=self.start_row):
-            self.worksheet.cell(column=1, row=ii, value=handle_keys(key))
-            value = handle_results(value, html=False)
+            self.worksheet.cell(column=1, row=ii, value=self.pydant_obj.handle_keys(key, caller="writer"))
+            value = self.pydant_obj.handle_results(value, caller="writer")
             if value is None:
                 continue
             self.worksheet.cell(column=2, row=ii, value=value)
@@ -283,7 +283,7 @@ class DefaultTableWriter(DefaultWriter):
             self.start_row += 1
         for r_idx, row in enumerate(dataframe_to_rows(self.df, index=False, header=True), self.start_row):
             for c_idx, value in enumerate(row, 1):
-                value = handle_results(value, html=False)
+                value = self.pydant_obj.handle_results(value, html=False)
                 if value is None:
                     continue
                 self.worksheet.cell(row=r_idx, column=c_idx, value=value)

@@ -1186,6 +1186,12 @@ class Run(BaseClass, LogMixin):
         """
         return f"{self.clientsubmission.name} - {self.rsl_plate_number}"
 
+    @name.expression
+    def name(cls):
+        return (select(ClientSubmission._submitter_plate_id + " - " + cls._rsl_plate_number)
+                .where(ClientSubmission.id == cls.clientsubmission_id)
+                .scalar_subquery())
+
     @hybrid_property
     def started_date(self) -> datetime:
         """
@@ -1563,7 +1569,8 @@ class Run(BaseClass, LogMixin):
         # NOTE: by rsl number (returns only a single value)
         match name:
             case str():
-                query = query.filter(cls.name == name)
+                # Checks both the name and rsl_plate_number fields for match
+                query = query.filter(or_(cls.name == name, cls._rsl_plate_number == name))
                 limit = 1
             case _:
                 pass
@@ -2173,6 +2180,106 @@ class Sample(BaseClass, LogMixin):
             return
         super().save()                                    
 
+    @property
+    def info_exclude_order(self) -> List[dict]:
+        """
+        Export column order: the stored list, or defaults if none is stored.
+        Currently hardcoded, but possible to make it user mutable like SubmissionType
+
+        NOTE: Kept cheap on purpose. details_dict reads every hybrid, so this runs on every to_pydantic() of this
+        procedure type. Finding extra fields on existing samples is in discover_write_exclude_order().
+        """
+        return [
+            {
+                "details": False,
+                "index": 0,
+                "name": "sql_instance",
+                "writer": False
+            },
+            {
+                "details": True,
+                "index": 1,
+                "name": "new",
+                "writer": True
+            },
+            {
+                "details": True,
+                "index": 2,
+                "name": "sample_id",
+                "writer": True
+            },
+            {
+                "details": True,
+                "index": 3,
+                "name": "rank",
+                "writer": True
+            },
+            {
+                "details": False,
+                "index": 4,
+                "name": "enabled",
+                "writer": False
+            },
+            {
+                "details": False,
+                "index": 5,
+                "name": "row",
+                "writer": False
+            },
+            {
+                "details": False,
+                "index": 6,
+                "name": "column",
+                "writer": False
+            },
+            {
+                "details": True,
+                "index": 7,
+                "name": "results",
+                "writer": True
+            },
+            {
+                "details": False,
+                "index": 8,
+                "name": "sampleclientsubmissionassociation",
+                "writer": False
+            },
+            {
+                "details": False,
+                "index": 9,
+                "name": "samplerunassociation",
+                "writer": False
+            },
+            {
+                "details": False,
+                "index": 10,
+                "name": "sampleprocedureassociation",
+                "writer": False
+            }
+        ]
+        
+
+    def info_exclude(self) -> List[str]:
+        """
+        Gets keys to be excluded from either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return [item['name'] for item in self.info_exclude_order]
+
+    def info_order(self) -> List[str]:
+        """
+        Gets key order for either details or written files.
+
+        :param caller: The type of object to exclude keys from.
+        :type caller: Literal["details", "writer"]. Default "details"
+        :returns: 'name' field for all items in exclude_order.
+        :rtype: List[str]
+        """
+        return [item['name'] for item in  sorted(self.info_exclude_order, key=lambda x: x['index'])]
     
 # NOTE: Submission to Sample Associations
 

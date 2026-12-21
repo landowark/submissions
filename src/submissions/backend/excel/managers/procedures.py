@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 from backend.excel.parsers import procedure_parsers, DefaultParser
 from backend.excel.writers import DefaultTableWriter, DefaultInfoWriter
+from pydantic import ValidationError
 if TYPE_CHECKING:
     from backend.db.models import ProcedureType
     from backend.validators.pydant import PydProcedureType, PydProcedure
@@ -56,7 +57,6 @@ class DefaultProcedureManager(DefaultManager):
             case _ if issubclass(input_object.__class__, BaseClass):
                 self.pyd.sample = [sample.to_pydantic() for sample in input_object.sample]
                 self.pyd.results = [result.to_pydantic() for result in input_object.results]
-
 
     def _resolve_operator(self, operation: Literal['parse', 'write'], role: str) -> type:
         """
