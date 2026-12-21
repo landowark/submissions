@@ -43,7 +43,7 @@ def _dates(filters: dict) -> tuple[datetime, datetime]:
 
 def _months(start: datetime, end: datetime) -> int:
     # NOTE: Same as InfoPane.diff_month.
-    return abs((start.year - end.year) * + start.month - end.month)
+    return abs((start.year - end.year) * 12 + start.month - end.month)
 
 
 # def _names(result) -> list[str]:
