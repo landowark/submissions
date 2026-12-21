@@ -1937,6 +1937,17 @@ class Procedure(BaseClass):
             " - " + \
             func.coalesce(func.strftime("%Y-%m-%dT%H:%M", cls._started_date), "NA")
 
+    # @property
+    # def hierarchy_name(self) -> str:
+    #     """
+    #     Constructs the submission-run-procedure order as a string.
+
+    #     :returns: f"{self.run.hierarchy_name} - {self.name}"
+    #     :rtype: str
+    #     """
+    #     name = " - ".join(self.name.split(" - ")[1:])
+    #     return f"{self.run.hierarchy_name} - {name}"
+
     @hybrid_property
     def reagentlot(self):
         """
@@ -2265,10 +2276,6 @@ class Procedure(BaseClass):
         :type value: List[str | dict | PydResults | Results]
         """
         from backend.validators.pydant import PydResults
-        # if value is None:
-        #     value = []
-        # if not isinstance(value, list):
-        #     value = [value]
         value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:

@@ -1184,7 +1184,7 @@ class Run(BaseClass, LogMixin):
         :return: self.rsl_plate_number
         :rtype: str
         """
-        return self.rsl_plate_number
+        return f"{self.clientsubmission.name} - {self.rsl_plate_number}"
 
     @hybrid_property
     def started_date(self) -> datetime:
@@ -1455,7 +1455,7 @@ class Run(BaseClass, LogMixin):
             match key:
                 case "rsl_plate_number":
                     field_value = dict(value=self.rsl_plate_number, missing=missing)
-                    new_dict['name'] = field_value
+                    # new_dict['name'] = field_value
                 case "id":
                     continue
                 case "clientsubmission" | "client_submission":
@@ -1475,7 +1475,7 @@ class Run(BaseClass, LogMixin):
                         field_value = dict(value="NA", missing=True)
             new_dict[key] = field_value
         new_dict['filepath'] = Path(NamedTemporaryFile().name)
-        new_dict['name'] = self.rsl_plate_number
+        new_dict['name'] = self.name
         new_dict['sql_instance'] = self
         dict_.update(new_dict)
         try:
@@ -1611,8 +1611,7 @@ class Run(BaseClass, LogMixin):
         :return: {item: self.__getattribute__(item.lower().replace(" ", "_")) for item in names}
         :rtype: dict
         """
-        return ["Add Procedure", "Edit", "Export", "Add Comment", "Show Details", "Delete"]
-        
+        return ["Add Procedure", "Edit", "Export", "Add Comment", "Show Details", "Delete"]  
 
     def remove_from_db(self) -> None:
         """

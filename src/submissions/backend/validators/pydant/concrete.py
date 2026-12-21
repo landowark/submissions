@@ -1043,7 +1043,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         elif isinstance(pt_name, SourcedField):
             pt_name = pt_name.get("value", "Unassigned ProcedureType")
         # 2. Resolve Run
-        run_id = getattr(self.run, "rsl_plate_number", str(self.run)) if self.run else "Unassigned Run"
+        run_id = getattr(self.run, "name", "Unassigned Run") if self.run else "Unassigned Run"
         if isinstance(run_id, dict):
             run_id = run_id.get("value", "Unassigned Run")
         elif isinstance(run_id, SourcedField):
@@ -1197,7 +1197,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         # sample_list by appending them after the ordered ones (so they are not lost).
         remaining = []#[s for s in self.sample if s not in new_samples]
         self.sample = sorted(new_samples + remaining, key=lambda x: (x.column, x.row))
-        
         
     def get_last_used(self, reagentrole: str):
         """
@@ -1485,13 +1484,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return [item.name for item in run.procedure
                 if item.proceduretype.name == proceduretype and item.id != own_id and not repeat_regex.match(item.name)]
 
-    # @property
-    # def used_reagentlots(self) -> List[str]:
-    #     """
-    #     List of reagentlots associated with this procedure.
-    #     """
-    #     return [item.name for item in self.sql_instance.reagentlot]
-
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         """
         Gets keys to be excluded from either details or written files.
@@ -1742,17 +1734,17 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             h.details(open=True, id=f"{dict_['name']}_comments")[
                 h.summary[h.button(type="button")[h.h3[h.u["Comments:"]]]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
-            ]  if dict_.get("comments") else "",
+            ]  if dict_.get("comments") else "", h.br,
             h.details(open=True, id=f"{dict_['name']}_reagents")[
                 h.summary[h.button(type="button")[h.h3[h.u["Reagents:"]]]],
-                _render_dataframe(self.reagentlot_table(caller="details")), h.br
-            ] if dict_.get("reagentlot") else "",
+                _render_dataframe(self.reagentlot_table(caller="details"))
+            ] if dict_.get("reagentlot") else "", h.br,
             h.details(open=True, id=f"{dict_['name']}_equipment")[
                 h.summary[h.button(type="button")[h.h3[h.u["Equipment:"]]]],
-                _render_dataframe(self.equipment_table(caller="details")), h.br
-            ] if dict_.get("equipment") else "",
+                _render_dataframe(self.equipment_table(caller="details"))
+            ] if dict_.get("equipment") else "", h.br,
             h.details(open=True, class_="info_results")[
-                h.summary[h.button(type="button")[h.h3[h.u["Results:"]]],
+                h.summary[h.button(type="button")[h.h3[h.u["Results:"]]]],
                 (
                     [
                         h.u[h.h4[f"{handle_keys(key)}:"]],
@@ -1770,7 +1762,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                     ]
                     for key, value in self.details_info_results(dict_.get("info_results")).items()
                 ),
-            ]] if dict_.get("info_results") else "",
+            ] if dict_.get("info_results") else "", h.br,
             h.div(id=f"{dict_['name']}_samples")[
                 h.summary[h.button(type="button")[h.h3[h.u["Samples:"]]], h.br,
                 self.make_procedure_platemap(creation=False)]
@@ -2054,6 +2046,16 @@ class PydClientSubmission(PydConcrete):
         :rtype: str 
         """
         return self.submitter_plate_id.value
+
+    # @property
+    # def hierarchy_name(self) -> str:
+    #     """
+    #     Constructs the submission-run-procedure order as a string.
+
+    #     :returns: self.name
+    #     :rtype: str
+    #     """
+    #     return self.sql_instance.hierarchy_name
 
     def to_sql(self, update: bool = True) -> Tuple[Any, None]:
         """
@@ -2356,7 +2358,6 @@ class PydRun(PydConcrete):
 
         # ── Step 1: a single mode="before" model_validator normalises every
     
- 
     # ── to_sql: normalize_dict_field is gone ────────────────────────────────
 
     @cached_property
