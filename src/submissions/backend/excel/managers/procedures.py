@@ -110,13 +110,13 @@ class DefaultProcedureManager(DefaultManager):
         from backend.db import Results
         from backend.validators.pydant import PydResults
         sheet = f"{self.proceduretype.name[:20]} Quality"
-        self.info_writer = DefaultInfoWriter(self.pyd.export_info(caller="writer"), sheet=sheet)
+        self.info_writer = DefaultInfoWriter(self.pyd.export_info(caller="writer"), sheet=sheet, formatter=self.pyd)
         workbook = self.info_writer.write_to_workbook(workbook)
-        self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table(caller="writer"), sheet=sheet)
+        self.reagent_writer = DefaultTableWriter(self.pyd.reagentlot_table(caller="writer"), sheet=sheet, formatter=self.pyd)
         workbook = self.reagent_writer.write_to_workbook(workbook, start_row=self.info_writer.end_row)
-        self.equipment_writer = DefaultTableWriter(self.pyd.equipment_table(caller="writer"), sheet=sheet)
+        self.equipment_writer = DefaultTableWriter(self.pyd.equipment_table(caller="writer"), sheet=sheet, formatter=self.pyd)
         workbook = self.equipment_writer.write_to_workbook(workbook, start_row=self.reagent_writer.end_row)
-        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table(caller="writer"), sheet=sheet)
+        self.sample_writer = DefaultTableWriter(self.pyd.padded_sample_table(caller="writer"), sheet=sheet, formatter=self.pyd)
         workbook = self.sample_writer.write_to_workbook(workbook, start_row=self.equipment_writer.end_row)
         # # TODO: Find way to group results by result_type.
         self.result_writers = []
@@ -144,14 +144,14 @@ class DefaultProcedureManager(DefaultManager):
             info = info_result.arranged_info(exclude=procedure.results_info_exclude(resulttype_name, "writer"),
                                             order=procedure.results_info_order(resulttype_name, "writer")) if info_result is not None else None
             if info is not None:
-                grouped_writer['info'] = DefaultInfoWriter(info, sheet=sheet)
+                grouped_writer['info'] = DefaultInfoWriter(info, sheet=sheet, formatter=first)
                 workbook = grouped_writer['info'].write_to_workbook(workbook)
                 start_row = grouped_writer['info'].end_row
             grouped_writer['sample'] = []
             for caption, df in PydResults.export_tables(sample_results,
                                                         exclude=procedure.results_sample_exclude(resulttype_name, "writer"),
                                                         order=procedure.results_sample_order(resulttype_name, "writer")):
-                writer = DefaultTableWriter(df, sheet=sheet, caption=caption)
+                writer = DefaultTableWriter(df, sheet=sheet, caption=caption, formatter=first)
                 workbook = writer.write_to_workbook(workbook, start_row=start_row)
                 grouped_writer['sample'].append(writer)
                 start_row = writer.end_row

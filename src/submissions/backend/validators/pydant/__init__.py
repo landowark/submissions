@@ -1413,7 +1413,7 @@ class PydBaseClass(BaseModel):
         return key
 
     @classmethod
-    def handle_results(cls, value: dict | bool | str | datetime | date | None, caller: Literal["details", "writer"] = "details") -> str | None:
+    def handle_results(cls, value: dict | bool | str | datetime | date | None, caller: Literal["details", "writer"] = "details", keep_iso: bool=False) -> str | None:
         """
         For formating various output types into a more html friendly format.
 
@@ -1582,7 +1582,7 @@ class PydConcrete(PydBaseClass):
         excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
         headers = []
         for record in records:
-            headers += [cls.handle_keys(key) for key in record if key not in headers]
+            headers += [key for key in record if key not in headers]
         # NOTE: Back-references (<E2><80><A6>association) are never columns, whether or not a type's list mentions them.
         excluded |= {header for header in headers if is_backref_key(header)}
         kept = [header for header in headers if header not in excluded]
@@ -1618,7 +1618,7 @@ class PydConcrete(PydBaseClass):
         df = df.loc[:, ~is_all_zero]
         df.dropna(axis=1, how='all', inplace=True)
         df.fillna("", inplace=True)
-        df.columns = df.columns.str.replace("_", " ")
+        df.columns = [cls.handle_keys(str(column)) for column in df.columns]
         df = df.rename(columns=handle_keys)
         return df
 

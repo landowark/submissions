@@ -10,7 +10,6 @@ from markupsafe import Markup
 import htpy as h
 from datetime import date, datetime, timedelta
 from pandas import DataFrame
-from tools import handle_results, handle_keys
 from . import css
 
 nbsp = Markup("&nbsp;")
@@ -18,8 +17,6 @@ nbsp = Markup("&nbsp;")
 def _plain(node) -> str:
     # NOTE: htpy renders markupsafe.Markup; WebView2 (via pythonnet) only accepts a plain str.
     return str.__str__(str(node))
-
-
 
 def _tab(spaces:int):
     return nbsp * spaces
@@ -183,12 +180,12 @@ def _render_dataframe(df: DataFrame, index: bool = False):
     """
     return h.table(".pandas-table")[
         h.thead[
-            h.tr[(h.th(style="border: 1px solid black;")[handle_keys(col)] for col in df.columns)]
+            h.tr[(h.th(style="border: 1px solid black;")[col] for col in df.columns)]
         ],
         h.tbody[
             (
                 h.tr[
-                    (h.td(style="border: 1px solid black;")[handle_results(val)] for val in row)
+                    (h.td(style="border: 1px solid black;")[val] for val in row)
                 ]
                 for row in df.itertuples(index=index)
             )

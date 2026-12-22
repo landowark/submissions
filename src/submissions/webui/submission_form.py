@@ -15,7 +15,7 @@ from .modal import ModalApi, add_buttons, exec_window
 from .window_thread import WindowThread, on_window_thread
 from .p_scripts.submission_form_js import SUBMISSION_FORM_JS, CHOICE_JS
 from . import css
-from tools import handle_results, list_names, lookup_first
+from tools import list_names, lookup_first
 
 
 class ChoiceApi(ModalApi):
@@ -115,7 +115,7 @@ class SubmissionFormApi(object):
                 raw = getattr(pyd, key)
             except AttributeError:
                 raw = (pyd.model_extra or {}).get(key, dict(value=None, missing=True))
-            value = handle_results(raw)
+            value = pyd.handle_results(raw)
             field = dict(key=key, title=key.replace('_', ' ').title().replace("Rsl", "RSL").replace("Pcr", "PCR"),
                         status=cls._status(raw), disabled=key in disable)
             match key:

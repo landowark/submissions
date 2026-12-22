@@ -38,9 +38,8 @@ class DefaultWriter(object):
         if isinstance(self.pydant_obj, list):
             self.write_sheet = pydant_obj[0].class_config.write_sheet
         else:
-            self.write_sheet = pydant_obj.class_config.write_sheet
+            self.write_sheet = pydant_obj.class_config.write_sheet    
         
-    
     
     def write_to_workbook(self, workbook: Workbook, sheet: str | None = None,
                           start_row: int | None = None, *args, **kwargs):
@@ -168,7 +167,7 @@ class DefaultInfoWriter(DefaultWriter):
     plain text (handle_results with html=False). Replaces DefaultKEYVALUEWriter: the dict is built by the model.
     """
 
-    def __init__(self, data: dict, sheet: str, title: str | None = None):
+    def __init__(self, data: dict, sheet: str, title: str | None = None, formatter=None):
         """
         :param data: The rows, in order: {field name: value}.
         :param sheet: The worksheet to write to (created if missing).
@@ -177,6 +176,10 @@ class DefaultInfoWriter(DefaultWriter):
         self.data = dict(data or {})
         self.write_sheet = sheet
         self.title = title
+        if formatter is None:
+            from backend.validators.pydant import PydBaseClass
+            formatter = PydBaseClass
+        self.formatter = formatter
 
     def prewrite(self, worksheet: Worksheet, start_row: int = 1, **kwargs) -> Worksheet:
         """
@@ -224,8 +227,8 @@ class DefaultInfoWriter(DefaultWriter):
         """
         workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
         for ii, (key, value) in enumerate(self.data.items(), start=self.start_row):
-            self.worksheet.cell(column=1, row=ii, value=self.pydant_obj.handle_keys(key, caller="writer"))
-            value = self.pydant_obj.handle_results(value, caller="writer")
+            self.worksheet.cell(column=1, row=ii, value=self.formatter.handle_keys(key, caller="writer"))
+            value = self.formatter.handle_results(value, caller="writer")
             if value is None:
                 continue
             self.worksheet.cell(column=2, row=ii, value=value)
@@ -240,7 +243,7 @@ class DefaultTableWriter(DefaultWriter):
     NewDefaultTABLEWriter: the columns, their order, padding and linked fields are all decided by the model.
     """
 
-    def __init__(self, df: DataFrame, sheet: str, blank_zeros: bool = False, caption: str | None = None):
+    def __init__(self, df: DataFrame, sheet: str, blank_zeros: bool = False, caption: str | None = None, formatter=None):
         """
         :param df: The table; its column names are written as the header row.
         :param sheet: The worksheet to write to (created if missing).
@@ -251,6 +254,10 @@ class DefaultTableWriter(DefaultWriter):
         self.write_sheet = sheet
         self.blank_zeros = blank_zeros
         self.caption = caption
+        if formatter is None:
+            from backend.validators.pydant import PydBaseClass
+            formatter = PydBaseClass
+        self.formatter = formatter
 
     def delineate_end_row(self, start_row: int = 1) -> int:
         """
@@ -283,7 +290,7 @@ class DefaultTableWriter(DefaultWriter):
             self.start_row += 1
         for r_idx, row in enumerate(dataframe_to_rows(self.df, index=False, header=True), self.start_row):
             for c_idx, value in enumerate(row, 1):
-                value = self.pydant_obj.handle_results(value, html=False)
+                value = self.formatter.handle_results(value, caller="writer")
                 if value is None:
                     continue
                 self.worksheet.cell(row=r_idx, column=c_idx, value=value)

@@ -8,7 +8,6 @@ from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
 from typing import Callable, TYPE_CHECKING, List
 import webview, htpy as h, json
-from tools import handle_results
 from . import db_call
 from .components import *
 from .p_scripts.sample_checker_js import SAMPLE_CHECKER_JS
@@ -54,7 +53,7 @@ class SampleCheckerApi(object):
         # NOTE: Everything is kept as plain values, with a leading underscore. pywebview exposes every public attribute
         # of a js_api object and walks into it, so a public PydRun (self.obj) made it crawl the whole ORM graph.
         self._submission_id = obj.clientsubmission.sql_instance.id
-        self._rsl_plate_number = handle_results(obj.rsl_plate_number)
+        self._rsl_plate_number = obj.handle_results(obj.rsl_plate_number)
         self._samples = list(obj.sample)
         self._on_done = on_done
         self._edits = {}

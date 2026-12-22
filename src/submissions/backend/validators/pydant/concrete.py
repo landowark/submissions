@@ -4,7 +4,6 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from functools import cached_property
 from re import compile as rcompile
-from csv import writer as csvwriter
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Dict, Generator, List, Literal, Tuple, TYPE_CHECKING, Union, ClassVar
@@ -21,8 +20,8 @@ from webui.p_scripts.rich_tooltip_js import RICH_TOOLTIP_JS
 from webui.p_scripts.procedure_form_js import PROCEDURE_FORM_JS
 from webui.p_scripts.plate_map_js import PLATE_MAP_JS
 from tools import (
-    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, handle_results, iterable_enforcer, 
-    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, handle_keys, is_power_user
+    Alert, AlertStatus, Report, convert_well_to_row_column, get_prioritized_dict_prefix, iterable_enforcer, 
+    convert_row_column_to_well, sort_by_attr_or_key, ResultsMode, is_power_user
 )
 if TYPE_CHECKING:
     from backend.db.models.submissions import Run, ClientSubmission
@@ -208,7 +207,6 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         info = self.export_info
         return None if info is None else self.arrange(info, exclude=exclude, order=order)
     
-
     _export_columns_by_type: ClassVar[dict] = {}
     _tooltip_by_type: ClassVar[dict] = {}
 
@@ -813,7 +811,6 @@ class PydSample(PydConcrete):
         :return: An HTML element representing the details page for the object, including a heading and the object's fields.
         :rtype: h.Element
         """
-        from tools import handle_results, handle_keys
         from webui.components import _tab
         dict_ = self.info_dict()
         # excluded = list(dict_.get("excluded") or []) + ["excluded"]
@@ -821,7 +818,7 @@ class PydSample(PydConcrete):
         kind = self.__class__.__name__.replace("Pyd", "")
         return element[
             h.h2[h.u[f"{self.handle_keys(kind)} Details for {Markup(self.handle_results(dict_.get('name')))}"]],
-            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(self.handle_results(value) or ""), h.br]
+            h.p[([_tab(4), h.b[f"{self.handle_keys(key)}:  "], Markup(self.handle_results(value) or ""), h.br]
                 for key, value in dict_.items())],
             h.div(class_="info_results")[
                             h.button(type="button")[h.h3[h.u["Results:"]]],
@@ -1771,7 +1768,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                             h.br,
                             (
                                 [
-                                    [[_tab(4), h.b[f"{handle_keys(k)}:"], " ", Markup(self.handle_results(v)), h.br] for k, v in result.items()],
+                                    [[_tab(4), h.b[f"{self.handle_keys(k)}:"], " ", Markup(self.handle_results(v)), h.br] for k, v in result.items()],
                                     h.br,
                                 ]
                                 for result in value
@@ -2494,7 +2491,7 @@ class PydRun(PydConcrete):
         else:
             hidden = True
         main_body = h.fragment[
-            h.p[([_tab(4), h.b[f"{ handle_keys(key) }:  "], Markup(self.handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
+            h.p[([_tab(4), h.b[f"{ self.handle_keys(key) }:  "], Markup(self.handle_results(value)), h.br ] for key, value in self.info_dict(caller="details").items())],
             h.div(id=f"{dict_['name']}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
