@@ -98,11 +98,7 @@ def _sheet_page(sheetnames: list) -> str:
         ]
     ]
     return _plain(page)
-    # boxes = "".join(
-    #     f'<label><input type="checkbox" onchange="pywebview.api.toggle('
-    #     f'{html_lib.escape(json.dumps(name))}, this.checked)"> {html_lib.escape(name)}</label><br>'
-    #     for name in sheetnames)
-    # return f'<html><body style="font: 14px \'Segoe UI\', sans-serif;"><p>Select the sheet to import:</p>{boxes}</body></html>'
+    
 
 class GelApi(ModalApi):
 

@@ -369,8 +369,8 @@ class Api(object):
                     from .results import WebResultsUI, WEB_RESULTS_TYPES
                     if option not in WEB_RESULTS_TYPES:
                         return dict(ok=False, message=f"{option} results can't be added from the web UI yet.", refresh=False)
-                    obj.add_results(obj=None, resultstype_name=option, ui=WebResultsUI(self._window))
-                    return dict(ok=True, message=f"{option} results added.", refresh=False)
+                    tally = obj.add_results(obj=None, resultstype_name=option, ui=WebResultsUI(self._window))
+                    return dict(ok=not tally.failed, message=tally.message(option), refresh=False)
                 case "Preprocessing":
                     from .preprocessing import WebSettingsUI
                     method = next((m for m in obj.proceduretype.preprocessing_methods if m.get("name") == option), None)

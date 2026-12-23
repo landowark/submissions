@@ -28,10 +28,12 @@ class QubitManager(DefaultResultsManager):
         self.sample_matcher()
 
     def sample_matcher(self):
+        from backend.db.models import ResultsTally
+        # NOTE: Procedure.add_results reads this tally for its message, since these results never reach its own loop.
+        self.tally = ResultsTally()
         sqli = self.procedure.sql_instance
-        for result in self.ui.match_samples(procedure=sqli, results=list(self.sample_parser.parsed_info),
-                                              results_var_name="original_sample_conc.", results_type="Qubit"):
-            result.save()
+        for result in self.ui.match_samples(procedure=sqli, results=list(self.sample_parser.parsed_info), results_var_name="original_sample_conc.", results_type="Qubit"):
+              self.tally.save(result)
 
     @property
     def procedure_as_pydantic(self) -> None:

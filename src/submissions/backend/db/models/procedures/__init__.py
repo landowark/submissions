@@ -2570,7 +2570,8 @@ class Procedure(BaseClass):
         :type obj: Any
         :param resultstype_name: Name of the result type to add.
         :type resultstype_name: str
-        :return: None
+        :return: What was saved and what was skipped as already stored.
+        :rtype: ResultsTally
         """
         resultstype = resultstype_name.replace(" ", "")
         logger.info(f"Add Results! {resultstype_name}")
@@ -2582,6 +2583,8 @@ class Procedure(BaseClass):
         # are saved under it ("Gel") rather than the manager's default ("Gel Box"), which isn't a ResultsType.
         kwargs = dict(resultstype=resultstype_name) if "resultstype" in signature(results_manager).parameters else {}
         rs = results_manager(procedure=self.to_pydantic(), parent=obj, ui=ui, **kwargs)
+        # NOTE: Managers that save their own results (QubitManager.sample_matcher) keep a tally; others start one here.
+        tally = getattr(rs, "tally", None) or ResultsTally()
         # The general results info, like the run info from an exported Diomni PCR xlsx file.
         procedure_results = rs.procedure_as_pydantic
         # Actual per sample results.
@@ -2589,10 +2592,10 @@ class Procedure(BaseClass):
         if procedure_results:
             procedure_sql = procedure_results.to_sql()
         else:
-            return
+            return tally
         if isinstance(procedure_sql, tuple):
             procedure_sql = procedure_sql[0]
-        procedure_sql.save()
+        tally.save(procedure_sql)
         for sample in samples_results:
             sample_sql = sample.to_sql()
             if isinstance(sample_sql, tuple):
@@ -2611,9 +2614,9 @@ class Procedure(BaseClass):
                     continue
                 else:
                     sample_sql.sampleprocedureassociation = assoc
-            
             sample_sql.is_sample = 1
-            sample_sql.save()
+            tally.save(sample_sql)
+        return tally
 
     def remove_from_db(self) -> None:
         """
@@ -3416,6 +3419,81 @@ class Results(BaseClass):
         """
         self._is_sample = booleanize(value, Booleanize.INTEGER)
 
+    # NOTE: Keys a setter adds to the payload after parsing (ProcedureSampleAssociation.results adds sample_id),
+    #  ignored when comparing payloads so they can't make a re-import look new.
+    _fingerprint_ignore = frozenset({"sample_id"})
+    #: Set by save() when it skipped these results as a duplicate. Plain attribute, not a column.
+    skipped_as_duplicate = False
+   
+    @classmethod
+    def _payload_key(cls, result: dict | None) -> str:
+        """
+        The result payload as a canonical string, for comparing a new payload with a stored (JSON round-tripped) one.
+        """
+        from json import dumps
+        payload = {k: v for k, v in (result or {}).items() if k not in cls._fingerprint_ignore}
+        return dumps(payload, sort_keys=True, default=str)
+
+    def duplicate_of(self) -> "Results | None":
+        """
+        The stored Results this one repeats, if any: the same target (sample association, or the procedure itself
+        for procedure-level results), the same results type and the same payload. date_analyzed is left out on
+        purpose: Qubit and Gel fill it with now() when the file has none, so a re-import would never match on it.
+
+        :return: The existing row, or None.
+        :rtype: Results | None
+        """
+        session = self.__database_session__
+        resultstype = self._resultstype
+        assoc = self._sampleprocedureassociation
+        procedure = self._procedure
+        if resultstype is None or resultstype.id is None:
+            return None
+        # NOTE: no_autoflush, or the query would INSERT this pending row first and then find it.
+        with session.no_autoflush:
+            query = session.query(Results).filter(Results.resultstype_id == resultstype.id)
+            if assoc is not None:
+                if assoc.id is None:
+                    return None
+                query = query.filter(Results.assoc_id == assoc.id)
+            elif procedure is not None and procedure.id is not None:
+                query = query.filter(Results.procedure_id == procedure.id, Results.assoc_id.is_(None))
+            else:
+                return None
+            if self.id is not None:
+                query = query.filter(Results.id != self.id)
+            key = self._payload_key(self.result)
+            return next((row for row in query if self._payload_key(row.result) == key), None)
+   
+    def discard(self) -> None:
+        """
+        Drops this unsaved Results: unhooks it from its procedure, association and results type (the backrefs put
+        it in their collections, and cascade would save it at the next commit), and takes it out of the session.
+        """
+        for parent in (self._procedure, self._sampleprocedureassociation, self._resultstype):
+            if parent is not None and self in parent._results:
+                parent._results.remove(self)
+        session = self.__database_session__
+        if self in session:
+            session.expunge(self)
+
+    def save(self, allow_duplicate: bool = False):
+        """
+        Saves these results unless the same results are already stored (see duplicate_of), in which case this
+        unsaved copy is discarded.
+
+        :param allow_duplicate: Save even if an identical result exists.
+        :return: Report from BaseClass.save, or None if skipped.
+        """
+        if not allow_duplicate and self.id is None:
+            existing = self.duplicate_of()
+            if existing is not None:
+                logger.warning(f"Skipping duplicate of Results {existing.id} ({self.name}, sample: {self.sample_id}).")
+                self.discard()
+                self.skipped_as_duplicate = True
+                return None
+        return super().save()
+
     @property
     def proceduretype(self):
         """
@@ -3454,6 +3532,43 @@ class Results(BaseClass):
                 setattr(output, k, v)
         output.resultstype = self.resultstype.to_pydantic() if hasattr(self.resultstype, "to_pydantic") else self.resultstype
         return output
+
+
+class ResultsTally(object):
+    """
+    Counts what happened to each Results saved during one import, for a single message at the end
+    (one alert per sample would be dozens of pop-ups).
+    """
+
+    def __init__(self):
+        self.saved = 0
+        self.skipped = 0
+        self.failed = 0
+
+    def save(self, result: Results) -> None:
+        """
+        Saves result and counts it as saved, skipped (already stored) or failed.
+        """
+        result.save()
+        if result.skipped_as_duplicate:
+            self.skipped += 1
+        elif result.id is not None:
+            self.saved += 1
+        else:
+            self.failed += 1
+
+    def message(self, resultstype_name: str) -> str:
+        """
+        e.g. "Diomni PCR: 3 results added, 94 already stored and skipped."
+        """
+        if not (self.saved or self.skipped or self.failed):
+            return f"{resultstype_name}: no results added."
+        parts = [f"{self.saved} result{'s' if self.saved != 1 else ''} added"]
+        if self.skipped:
+            parts.append(f"{self.skipped} already stored and skipped")
+        if self.failed:
+            parts.append(f"{self.failed} could not be saved (see the log)")
+        return f"{resultstype_name}: {', '.join(parts)}."
 
 
 class ProcedureTypeResultsTypeAssociation(BaseClass):
@@ -3982,4 +4097,4 @@ __all__ = ["Discount", "SubmissionType", "ProcedureType", "Procedure", "Results"
            "EquipmentRole", "Equipment", "EquipmentRoleEquipmentAssociation", "Process", "ProcessVersion", 
            "Tips", "TipsLot", "ProcedureEquipmentTipslotAssociation", "ProcedureEquipmentAssociation", "ProcedureTypeEquipmentRoleAssociation",
            "equipmentroleequipmentassociation_process", "process_tips",
-           "ReagentRole", "Reagent", "ReagentLot", "ReagentRoleReagentAssociation", "ProcedureTypeReagentRoleAssociation", "ProcedureReagentLotAssociation"]
+           "ReagentRole", "Reagent", "ReagentLot", "ReagentRoleReagentAssociation", "ProcedureTypeReagentRoleAssociation", "ProcedureReagentLotAssociation", "ResultsTally"]
