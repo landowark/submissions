@@ -522,25 +522,27 @@ class PydBaseClass(BaseModel):
             object.__setattr__(self, "new", False)   # bypass validate_assignment to avoid recursion
         return self
 
-    def filter_field(self, key: str, value: Any | None = None) -> Any:
+    @classmethod
+    def parse_sourcefield_or_dict(cls, value):
+        if isinstance(value, SourcedField):
+            return value.value
+        elif isinstance(value, dict):
+            return value.get("value", value)
+        return value
+
+    def filter_field(self, key: str | None, value: Any | None = None) -> Any:
         """
         Attempts to get value from field dictionary
 
-        Args:
+        :
             key (str): name of the field of interest
 
         Returns:
             Any (): Value found.
         """
-        if value is None:
+        if value is None and key is not None:
             value = getattr(self, key)
-        if isinstance(value, SourcedField):
-            return value.value
-        elif isinstance(value, dict):
-            try:
-                return value['value']
-            except KeyError as e:
-                return None
+        value = self.parse_sourcefield_or_dict(value)
         return value
 
     @staticmethod
@@ -640,11 +642,8 @@ class PydBaseClass(BaseModel):
         """
         Adds model_extra to fields.
 
-        Args:
-            dictionaries (bool, optional): Are dictionaries expected as input? i.e. Should key['value'] be retrieved. Defaults to True.
-
-        Returns:
-            dict: This instance as a dictionary
+        :returns: This instance as a dictionary with extras added.
+        :rtype: dict
         """
         fields = list(self.__class__.model_fields.keys()) + list(self.model_extra.keys())
         output = {k: self.filter_field(k) for k in fields}
@@ -684,7 +683,7 @@ class PydBaseClass(BaseModel):
         excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', [])) | set(stored('info_exclude'))
         # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
         excluded |= {"sql_instance", "new", "excluded"}
-        output = {key: value for key, value in self.improved_dict.items() if key not in excluded}
+        output = {self.handle_keys(key, caller=caller): self.handle_results(value, caller=caller) for key, value in self.improved_dict.items() if key not in excluded}
         return dict(sort_dict_by_list(output, stored('info_order')))
         # return dict(get_prioritized_dict_prefix(output, stored('info_order')))
 
@@ -1197,17 +1196,14 @@ class PydBaseClass(BaseModel):
         :returns: HTML element for the body of the details page.
         :rtype: h.Element
         """
-        from tools import handle_results, handle_keys
         from webui.components import _tab
-        dict_ = self.info_dict()
-        # excluded = list(dict_.get("excluded") or []) + ["excluded"]
-        logger.debug(pformat(info_dict))
+        dict_ = self.info_dict(caller="details")
         element = h.div if is_child else h.body
         kind = self.__class__.__name__.replace("Pyd", "")
         return element[
-            h.h2[h.u[f"{self.handle_keys(kind)} Details for {self.handle_results(dict_.get('name'))}"]],
-            h.p[([_tab(4), h.b[f"{handle_keys(key)}:  "], Markup(self.handle_results(value) or ""), h.br]
-                for key, value in dict_.items())],
+            h.h2[h.u[f"{self.handle_keys(kind, caller="details")} Details for {self.handle_results(self.name, caller="details")}"]],
+            h.p[([_tab(4), h.b[f"{self.handle_keys(key, caller="details")}:  "], self.handle_results(value, caller="details" or ""), h.br]
+                for key, value in dict_)],
         ]
 
     def create_manager_form(self) -> str:
@@ -1405,11 +1401,13 @@ class PydBaseClass(BaseModel):
             key = key.replace(filter, f" {filter}").strip()
         key = key.replace("_", " ")
         key = key.title()
-        # Acronyms that will be improperly formatted 
+        # Acronyms/Abbreviations that will be improperly formatted 
         post_title_filters = (" Id", "Ww", "Rsl", "Pcr")
         for filter in post_title_filters:
-            key = key.replace(filter, filter.capitalize())
+            key = key.replace(filter, filter.upper())
         key = " ".join(key.split())
+        if caller == "details":
+            key = Markup(key)
         return key
 
     @classmethod
@@ -1423,8 +1421,7 @@ class PydBaseClass(BaseModel):
         from backend.validators import SourcedField
         # If input is a dictionary, attempt to get value.
         # If value not found it will be picked up by jsondump below in case _.
-        if isinstance(value, dict):
-            value = value.get("value", value)
+        value = cls.parse_sourcefield_or_dict(value)
         if isinstance(value, (h.Element, h.Fragment)): 
             return value
         match value:
@@ -1434,7 +1431,15 @@ class PydBaseClass(BaseModel):
                 # NOTE: html and keep_iso must be passed on: without them, html=False (Excel) still got <br>, <pre> and
                 #  escaped text inside list and SourcedField values.
                 # output = ("<br>" if html else "\n").join(handle_results(item, html=html, keep_iso=keep_iso) or "" for item in value)
-                output = "\n".join(cls.handle_results(item, caller=caller) or "" for item in value)
+                if caller == "writer":
+                    output = "\n".join([cls.handle_results(item, caller=caller) or "" for item in value])
+                else:
+                    # Each item is automatically escaped when formatted into a Markup object
+                    if len(value) > 1:
+                        list_items = Markup("").join(Markup("<li>{}</li>").format(cls.handle_results(item, caller="details")) for item in value)
+                        output = Markup("<ul>\n  {}\n</ul>").format(list_items)
+                    else:
+                        output = "".join([cls.handle_results(item, caller=caller) or "" for item in value])
             case bool():
                 output = str(value).title()
             case str() | int() | float():
@@ -1445,8 +1450,10 @@ class PydBaseClass(BaseModel):
                 if isinstance(value, date) and not isinstance(value, datetime):
                     value = datetime.combine(value, datetime.min.time())
                 output = value.replace(tzinfo=None).isoformat(timespec='minutes')
-            # case _ if value == npnan:
-            #     output = "NA"
+            case _ if issubclass(value.__class__, PydBaseClass):
+                output = cls.handle_results(getattr(value, "name", "Name not available"))
+            case SourcedField():
+                output = value.value
             case None:
                 output = "NA"
             case _:
@@ -1459,7 +1466,26 @@ class PydBaseClass(BaseModel):
                     logger.error(f"Could not convert {value} to json for display. Displaying as string instead.")
                     output = str(value)
         output = rsub(r'[{}]|&quot;|,', '', output)
+        if caller == "details":
+            output = Markup(output)
         return output
+
+    
+    def render_nested_dict(self, data: Any, depth: int = 1) -> h.Node:
+        """Recursively formats a nested dictionary (or list) into htpy elements."""
+        from webui.components import _tab
+        if isinstance(data, dict):
+            if not data:
+                return "{}"
+            return h.fragment[
+                ([
+                    _tab(spaces = depth * 4), h.b[f"{key}: "], h.br if isinstance(value, dict) else '', self.render_nested_dict(value, depth = depth + 1)
+                    ]
+                    for key, value in data.items()
+                )
+            ]
+        else:
+            return h.fragment[self.handle_results(data), h.br]
     
 class PydAbstract(PydBaseClass):
 

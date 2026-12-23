@@ -269,25 +269,25 @@ tbody tr:hover {
 }
 
 .order-list-item {
-        /*display: grid;
-        align-items: center;*/
-        display: flex;
-        border: 1px solid black;
-        width: auto;
-        margin-bottom: 8px;
-        align-items: center;
-        padding: 0.25rem 0.6rem;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 0.75rem;
-        font-weight: 600;
-        line-height: 1;
-        color: #1f2937;
-        background-color: #e5e7eb;
-        border-radius: 6px; /* Use 9999px for a full pill shape */
-        text-decoration: none;
-        user-select: none;
-        cursor: grab;
-        transition: background-color 0.15s ease, transform 0.1s ease;
+    /*display: grid;
+    align-items: center;*/
+    display: flex;
+    border: 1px solid black;
+    width: auto;
+    margin-bottom: 8px;
+    align-items: center;
+    padding: 0.25rem 0.6rem;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #1f2937;
+    background-color: #e5e7eb;
+    border-radius: 6px; /* Use 9999px for a full pill shape */
+    text-decoration: none;
+    user-select: none;
+    cursor: grab;
+    transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
 .order-list-item:active {

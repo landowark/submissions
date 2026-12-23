@@ -956,8 +956,6 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | EquipmentRole | PydEquipmentRole | ProcedureTypeEquipmentRoleAssociation]
         """
         from backend.validators.pydant import PydEquipmentRole
-        # if not isinstance(value, list):
-        #     value = [value]
         value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
@@ -1006,8 +1004,6 @@ class ProcedureType(BaseClass):
         :type value: List[str | dict | ReagentRole | PydReagentRole | ProcedureTypeReagentRoleAssociation]
         """
         from backend.validators.pydant import PydReagentRole
-        # if not isinstance(value, list):
-        #     value = [value]
         value = iterable_enforcer(value, pass_dict=False)
         list_ = []
         for item in value:
@@ -2587,7 +2583,7 @@ class Procedure(BaseClass):
         kwargs = dict(resultstype=resultstype_name) if "resultstype" in signature(results_manager).parameters else {}
         rs = results_manager(procedure=self.to_pydantic(), parent=obj, ui=ui, **kwargs)
         # The general results info, like the run info from an exported Diomni PCR xlsx file.
-        procedure_results = rs.procedure_to_pydantic
+        procedure_results = rs.procedure_as_pydantic
         # Actual per sample results.
         samples_results: Generator[PydResults] = rs.samples_as_pydantic
         if procedure_results:
@@ -2665,8 +2661,8 @@ class Procedure(BaseClass):
         output.run = self.run.to_pydantic()
         output.reagentlot = [item.to_pydantic() for item in self.procedurereagentlotassociation]
         output.equipment = [item.to_pydantic() for item in self.procedureequipmentassociation]
-        output.info_results = self.info_results
-        output.sample_results = self.sample_results
+        output.info_results = [result.to_pydantic() for result in self._results if (not result.is_sample) and (result.assoc_id is None)] 
+        output.sample_results = [result.to_pydantic() for result in self._results if (result.is_sample) and (result.assoc_id is not None)]
         return output
 
     def construct_pyd_procedure_for_creation(self) -> PydProcedure:

@@ -178,6 +178,9 @@ def _render_dataframe(df: DataFrame, index: bool = False):
     """
     Convert a pandas dataframe into htpy elements
     """
+    # if formatter is None:
+    #     from backend.validators.pydant import PydBaseClass
+    #     formatter = PydBaseClass
     return h.table(".pandas-table")[
         h.thead[
             h.tr[(h.th(style="border: 1px solid black;")[col] for col in df.columns)]

@@ -4,6 +4,7 @@ Default Parser archetypes.
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
+from tools import convert_nans_to_nones
 from re import sub as rsub
 from typing import Generator
 from openpyxl.cell import MergedCell
@@ -211,7 +212,7 @@ class DefaultTABLEParser(DefaultParser):
                 if isinstance(key, str):
                     key = self.fix_key(key)
                 if key:    
-                    output[key] = value
+                    output[key] = convert_nans_to_nones(value)
             yield output
 
     def to_pydantic(self, **kwargs):

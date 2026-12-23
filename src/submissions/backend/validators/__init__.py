@@ -191,13 +191,16 @@ class RSLNamer(object):
                     submitted_date = parse(submitted_date.group())
                 except (AttributeError, KeyError):
                     submitted_date = datetime.now()
+        logger.debug(f"Searching for previous runs using {submitted_date} and {data['submissiontype']}")
         previous = Run.query(start_date=submitted_date, end_date=submitted_date, submissiontype_name=data['submissiontype'])
+        logger.debug(f"Found previous runs: {previous}")
         if previous:
             # if not isinstance(previous, list):
             #     previous = [previous]
             previous = iterable_enforcer(previous)
-        # previous = previous or []
-        plate_number = len(previous) + 1
+            plate_number = len(previous) + 1
+        else:
+            plate_number = 1
         return f"RSL-{data['abbreviation']}-{submitted_date.year}{str(submitted_date.month).zfill(2)}{str(submitted_date.day).zfill(2)}-{plate_number}"
 
     @classmethod
