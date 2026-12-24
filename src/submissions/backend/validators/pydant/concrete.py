@@ -63,14 +63,14 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         return f"{assoc}-{resultstype}"
 
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Creates a dict for this result, with sample_id first (if any), then the result dict, prioritized by the results type's sample_key_order (if any) or info_key_order (if no sample).
 
         :return: dict with sample_id (if any) and result dict, prioritized by results type's key order.
         :rtype: dict
         """
-        output = super().improved_dict
+        output = super().raw_pydantic_dict
         if self.sample:
             output['sample_id'] = self.sample.name if isinstance(self.sample, PydSample) else self.sample
             output['result'] = get_prioritized_dict_prefix(self.result, target_prefixes=self.resultstype.sample_key_order)
@@ -382,9 +382,10 @@ def _diomni_pcr_export_tables(results: List[PydResults], exclude=None, order=Non
             df = PydResults.arrange_columns(DataFrame(rows), exclude=exclude, order=order)
             tables.append((sheet, PydResults.format_dataframe(df)))
     return tables
-    
+
     
 PydResults.register_export("Qubit", info=_qubit_export_info)
+
 
 def _diomni_pcr_export_columns(results: List[PydResults]) -> List[str]:
     """
@@ -584,7 +585,9 @@ class PydSample(PydConcrete):
     @classmethod
     def get_self_control_status(cls, sample_id: str, to_str: bool = False) -> Union[int, str]:
         """
-        Determines the control status of a sample based on its sample_id. If the sample_id starts with "en", "neg", "negative", or "nc", it is considered a negative control (-1). If it starts with "pos", "positive", or "pc", it is considered a positive control (1). Otherwise, it is considered neither (0).
+        Determines the control status of a sample based on its sample_id. If the sample_id starts with "en", "neg", "negative", "nc" or "ntc", 
+        it is considered a negative control (-1). If it starts with "pos", "positive", or "pc", it is considered a positive control (1). 
+        Otherwise, it is considered neither (0).
 
         :param sample_id: The sample ID to evaluate.
         :type sample_id: str
@@ -596,7 +599,7 @@ class PydSample(PydConcrete):
         if not sample_id or not isinstance(sample_id, str):
             return "0" if to_str else 0
         clean_id = sample_id.strip().lower()
-        if clean_id.startswith(("en", "neg", "negative", "nc")):
+        if clean_id.startswith(("en", "neg", "negative", "nc", "ntc")):
             return "-1" if to_str else -1
         if clean_id.startswith(("pos", "positive", "pc")):
             return "1" if to_str else 1
@@ -664,14 +667,14 @@ class PydSample(PydConcrete):
         return self.translate_control(self.is_control, to_str=True)
     
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Creates an improved dictionary representation of the PydSample instance, including the sample's name and control status. The control status is translated to a string representation using the translate_control method.
 
         :return: A dictionary containing the sample's name and control status.
         :rtype: dict
         """
-        output = super().improved_dict
+        output = super().raw_pydantic_dict
         output['name'] = self.name
         output['is_control'] = self.translate_control(self.is_control)
         return output
@@ -925,14 +928,14 @@ class PydProcessVersion(PydConcrete, extra="allow", arbitrary_types_allowed=True
         return f"{process} - v{str(self.version)}"
 
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Converts the PydProcessVersion instance to an improved dictionary representation, excluding certain fields that are not relevant for display or export.
 
         :return: A dictionary representation of the PydProcessVersion instance, excluding specified fields.
         :rtype: dict
         """
-        return {k: v for k, v in super().improved_dict.items() if k not in ["procedure", "procedureequipmentassociation"]}
+        return {k: v for k, v in super().raw_pydantic_dict.items() if k not in ["procedure", "procedureequipmentassociation"]}
     
     def to_sql(self, update: bool = True) -> Tuple[Any, None]:
         """
@@ -1349,14 +1352,14 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         return report
     
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Creates a dictionary of relevant fields for this procedure.
 
         :returns: Dictionary including a platemap and sorted reagentroles.
         :rtype: dict
         """
-        output = super().improved_dict
+        output = super().raw_pydantic_dict
         try:
             del output['results']
         except KeyError:
@@ -1459,7 +1462,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         assert all([isinstance(s, PydProcedureSampleAssociation) for s in sample_dicts])
         html = self.proceduretype.construct_plate_map(sample_dicts=sample_dicts, creation=creation, vw_modifier=1.15)
         if isinstance(html, h.VoidElement) and not creation:
-            html = _render_dataframe(self.sample_table(caller="details"), formatter=self)
+            html = self.sample_table(caller="details")
         return html
 
     def load_resultstype_settings(self, resultstype: str | PydResultsType | None = None, mode: ResultsMode = ResultsMode.PARSE) -> dict:
@@ -1639,29 +1642,35 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         return self.sql_instance.resultstype_sample_order(caller=caller).get(resultstype_name, [])
 
-    def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+    def reagentlot_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame | h.Element:
         """
         Constructs a dataframe using PydProcedure._table and the exluce/order lists for this association.
 
-        :param caller: Which output is asking for this table. Defaulst to "details.
+        :param caller: Which output is asking for this table. Defaults to "details".
         :type caller: Literal["details", "writer"] = "details"
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        return self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
+        output = self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
+        if caller == "details":
+            return self._render_dataframe(output)
+        return output
 
-    def equipment_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+    def equipment_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame | h.Element:
         """
         Constructs a dataframe using PydProcedure._table and the exluce/order lists for this association.
 
-        :param caller: Which output is asking for this table. Defaulst to "details.
+        :param caller: Which output is asking for this table. Defaults to "details".
         :type caller: Literal["details", "writer"] = "details"
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        return self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
+        output = self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
+        if caller == "details":
+            return self._render_dataframe(output)
+        return output
 
-    def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
+    def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame | h.Element:
         """
         The procedure's samples only (the details page uses this when there's no plate map). See padded_sample_table.
         
@@ -1670,7 +1679,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        return self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
+        output = self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
+        if caller == "details":
+            return self._render_dataframe(output, formatter=self)
+        return output
 
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
@@ -1730,6 +1742,8 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 iii += 1
         return sorted(output_samples, key=lambda x: (x.column, x.row))
 
+    
+
     def _body_html(self, is_child: bool = False):
         """
         Details html body
@@ -1745,11 +1759,11 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             ]  if self.comment else "", h.br,
             h.details(open=True, id=f"{self.name}_reagents")[
                 h.summary[h.button(type="button")[h.h3[h.u["Reagents:"]]]],
-                _render_dataframe(self.reagentlot_table(caller="details"))
+                self.reagentlot_table(caller="details")
             ] if self.reagentlot else "", h.br,
             h.details(open=True, id=f"{self.name}_equipment")[
                 h.summary[h.button(type="button")[h.h3[h.u["Equipment:"]]]],
-                _render_dataframe(self.equipment_table(caller="details"))
+                self.equipment_table(caller="details")
             ] if self.equipment else "", h.br,
             h.details(open=True, class_="info_results")[
                 h.summary[h.button(type="button")[h.h3[h.u["Results:"]]]],
@@ -2076,7 +2090,7 @@ class PydClientSubmission(PydConcrete):
         return self.sql_instance, None
     
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         
         """
         Creates a dictionary of relevant fields for this submission.
@@ -2085,8 +2099,8 @@ class PydClientSubmission(PydConcrete):
         :rtype: dict
         """
         
-        output = {k: v for k, v in super().improved_dict.items()}
-        output['run'] = [item.to_pydantic().improved_dict for item in self.sql_instance.run]
+        output = {k: v for k, v in super().raw_pydantic_dict.items()}
+        output['run'] = [item.to_pydantic().raw_pydantic_dict for item in self.sql_instance.run]
         try:
             output['contact_email'] = output['contact']['email']
         except TypeError:
@@ -2418,19 +2432,19 @@ class PydRun(PydConcrete):
         except KeyError as e:
             logger.exception(f"Could not fetch template, using fallback.")
             template = "{{ rsl_plate_number }}{% if clientsubmission %}_{{ clientsubmission }}{% endif %}{% if completed_date %}_{{ completed_date }}{% endif %}"
-        render = self.namer.construct_export_name(template=template, **self.improved_dict).replace("/", "")
+        render = self.namer.construct_export_name(template=template, **self.raw_pydantic_dict).replace("/", "")
         return render
 
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Creates a dictionary of relevant fields for this run.
 
         :returns: Dictionary including procedures and sample_count.
         :rtype: dict
         """
-        output = super().improved_dict
-        output['procedure'] = [item.to_pydantic().improved_dict for item in self.sql_instance.procedure]
+        output = super().raw_pydantic_dict
+        output['procedure'] = [item.to_pydantic().raw_pydantic_dict for item in self.sql_instance.procedure]
         output['sample_count'] = self.sample_count
         return output
 
@@ -2455,25 +2469,27 @@ class PydRun(PydConcrete):
         :param is_child: Whether this is to be inserted in another object's details pane. Defaults to False
         :type is_child: bool
         """
-        dict_ = self.info_dict()
+        # dict_ = self.info_dict()
         permission = is_power_user()
         approved = self.model_extra.get("approved", False)
-        approved = approved.get("value", False) if isinstance(approved, dict) else approved
-        
+        # approved = approved.get("value", False) if isinstance(approved, dict) else approved
+        approved = self.parse_sourcefield_or_dict(approved)
         if permission and not approved:
             hidden = False
         else:
             hidden = True
+        comments = self.parse_sourcefield_or_dict(self.comment)
         main_body = h.fragment[
             h.p[([_tab(4), h.b[f"{key}:  "], Markup(value), h.br ] for key, value in self.info_dict(caller="details").items())],
-            h.div(id=f"{dict_['name']}_comments")[
+            h.div(id=f"{self.name}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
-                (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ] for comment in dict_.get('comments', []))
-            ]  if dict_.get("comments") else "",
-            h.details(id=f"{dict_['name']}_samples")[
+                (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ]
+                    for comment in comments)
+            ]  if comments else "",
+            h.details(id=f"{self.name}_samples")[
                 h.summary[h.button(type="button")[h.h3[h.u["Run Samples:"]]]],
-                h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample.sample_id)[sample.sample_id], h.br] for sample in dict_.get("sample", []))]
-            ] if dict_.get("sample", []) else "",
+                h.p[(h.span[_tab(4), h.a(class_="data-link sample", id=sample.sample_id)[sample.sample_id], h.br] for sample in self.sample)]
+            ] if self.sample else "",
             [procedure.to_pydantic()._body_html(is_child=True) for procedure in self.sql_instance.procedure],
             h.br,
             h.button(type="button", id=f"{self.name}_sign", class_="sign-off", data_run=self.name, hidden=hidden)["Sign Off"]
@@ -2610,14 +2626,14 @@ class PydProcedureSampleAssociation(PydConcrete):
         return self.sql_instance, None
     
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Creates a dictionary of relevant fields for this ProcedureSampleAssociation.
 
         :returns: Dictionary including a sample_id, procedure, is_control and well.
         :rtype: dict
         """
-        output = super().improved_dict
+        output = super().raw_pydantic_dict
         output['sample_id'] = self.sample.sample_id if isinstance(self.sample, PydSample) else self.sample
         output['procedure'] = self.procedure.name if isinstance(self.procedure, PydProcedure) else self.procedure
         output['is_control'] = self.translate_control(output['is_control'], to_str=True)

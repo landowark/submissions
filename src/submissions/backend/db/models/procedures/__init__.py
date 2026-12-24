@@ -970,7 +970,7 @@ class ProcedureType(BaseClass):
                 case EquipmentRole():
                     output = ProcedureTypeEquipmentRoleAssociation(equipmentrole=item, proceduretype=self, **{k: v for k, v in item.details_dict.items() if k not in ['equipmentrole', 'proceduretype', 'name']})
                 case PydEquipmentRole():
-                    output = ProcedureTypeEquipmentRoleAssociation(equipmentrole=item, proceduretype=self, **{k: v for k, v in item.improved_dict.items() if k not in ['equipmentrole', 'proceduretype', 'name']})
+                    output = ProcedureTypeEquipmentRoleAssociation(equipmentrole=item, proceduretype=self, **{k: v for k, v in item.raw_pydantic_dict.items() if k not in ['equipmentrole', 'proceduretype', 'name']})
                 case dict():
                     output = ProcedureTypeEquipmentRoleAssociation(equipmentrole=item, proceduretype=self, **{k: v for k, v in item.items() if k not in ['equipmentrole', 'proceduretype', 'name']})
                 case ProcedureTypeEquipmentRoleAssociation():
@@ -1018,7 +1018,7 @@ class ProcedureType(BaseClass):
                 case ReagentRole():
                     output = ProcedureTypeReagentRoleAssociation(reagentrole=item, proceduretype=self, **{k: v for k, v in item.details_dict.items() if k not in ['name', 'proceduretype']})
                 case PydReagentRole():
-                    output = ProcedureTypeReagentRoleAssociation(reagentrole=item, proceduretype=self, **{k: v for k, v in item.improved_dict.items() if k not in ['name', 'proceduretype']})
+                    output = ProcedureTypeReagentRoleAssociation(reagentrole=item, proceduretype=self, **{k: v for k, v in item.raw_pydantic_dict.items() if k not in ['name', 'proceduretype']})
                 case dict():
                     output = ProcedureTypeReagentRoleAssociation(reagentrole=item, proceduretype=self, **{k: v for k, v in item.items() if k not in ['name', 'proceduretype']})
                 case ProcedureTypeReagentRoleAssociation():
@@ -2037,7 +2037,7 @@ class Procedure(BaseClass):
                     case PydEquipment():
                         output = ProcedureEquipmentAssociation(
                             equipment=item,
-                            **{k: v for k, v in item.improved_dict.items()
+                            **{k: v for k, v in item.raw_pydantic_dict.items()
                             if k not in ['name', 'procedure', 'equipment']})
                     case dict():
                         output = ProcedureEquipmentAssociation(
@@ -2104,7 +2104,7 @@ class Procedure(BaseClass):
                     case Sample():
                         output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item._misc_info.get("rank", iii))
                     case PydSample():
-                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=getattr(item, "rank", iii), **{k: v for k, v in item.improved_dict.items() if k not in ['name', 'rank', 'sample', 'procedure']})
+                        output = ProcedureSampleAssociation(sample=item, procedure=self, rank=getattr(item, "rank", iii), **{k: v for k, v in item.raw_pydantic_dict.items() if k not in ['name', 'rank', 'sample', 'procedure']})
                     case dict():
                         output = ProcedureSampleAssociation(sample=item, procedure=self, rank=item.get("rank", iii), **{k: v for k, v in item.items() if k not in ['name', 'rank', 'sample', 'procedure']})
                     case ProcedureSampleAssociation():

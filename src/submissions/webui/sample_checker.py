@@ -3,9 +3,8 @@ Sample checker window for the web UI. Replaces frontend.widgets.sample_checker.S
 """
 from __future__ import annotations
 from logging import getLogger
-
-from markupsafe import Markup
 logger = getLogger(f"submissions.{__name__}")
+from markupsafe import Markup
 from typing import Callable, TYPE_CHECKING, List
 import webview, htpy as h, json
 from . import db_call
@@ -22,7 +21,7 @@ def format_sample_list(samples: list) -> list[dict]:
     seen = set()
     output = []
     for index, sample in enumerate(samples, start=1):
-        s = sample.improved_dict
+        s = sample.raw_pydantic_dict
         s['color'] = "red" if sample.sample_id in seen else "black"
         s['rank'] = getattr(sample, "submission_rank", None) or getattr(sample, "rank", None) or index
         s['index'] = index - 1

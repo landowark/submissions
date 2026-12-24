@@ -569,7 +569,7 @@ class PydBaseClass(BaseModel):
             return [cls._strip_procedure_refs(item) for item in obj]
         return obj
 
-    def improved_dict_expand_fields(self, fields: List[str | dict] | dict | str, include_procedures: bool = False, **kwargs) -> dict:
+    def raw_dict_expand_fields(self, fields: List[str | dict] | dict | str, include_procedures: bool = False, **kwargs) -> dict:
         """
         Expands fields in the improved dict for use in forms.
 
@@ -585,8 +585,8 @@ class PydBaseClass(BaseModel):
         elif isinstance(fields, str):
             fields = [fields]
         if len(fields) == 0:
-            fields = self.improved_dict.keys()
-        dict_ = self.improved_dict
+            fields = self.raw_pydantic_dict.keys()
+        dict_ = self.raw_pydantic_dict
         for field in fields:
             match field:
                 case str():
@@ -638,7 +638,7 @@ class PydBaseClass(BaseModel):
         return get_prioritized_dict_prefix(dict_, self.class_config.key_value_order)
 
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Adds model_extra to fields.
 
@@ -683,7 +683,7 @@ class PydBaseClass(BaseModel):
         excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', [])) | set(stored('info_exclude'))
         # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
         excluded |= {"sql_instance", "new", "excluded"}
-        output = {self.handle_keys(key, caller=caller): self.handle_results(value, caller=caller) for key, value in self.improved_dict.items() if key not in excluded}
+        output = {self.handle_keys(key, caller=caller): self.handle_results(value, caller=caller) for key, value in self.raw_pydantic_dict.items() if key not in excluded}
         return dict(sort_dict_by_list(output, stored('info_order')))
         # return dict(get_prioritized_dict_prefix(output, stored('info_order')))
 
@@ -796,7 +796,7 @@ class PydBaseClass(BaseModel):
         rel_fields   = self.__class__._relationship_fields   # {name: RelationshipField}
         # As of here, sql_instance.run is None, but the pydantic run is correct
         col_fields   = self.__class__._column_fields         # [name, ...]
-        improved     = self.improved_dict
+        improved     = self.raw_pydantic_dict
          # ── Column fields ────────────────────────────────────────────────────
         for k in col_fields:
             v = improved.get(k)
@@ -861,7 +861,7 @@ class PydBaseClass(BaseModel):
         :returns: List of field names.
         """
         output = []
-        for k, v in self.improved_dict.items():
+        for k, v in self.raw_pydantic_dict.items():
             match v:
                 case str() | int() | float() | datetime() | date():
                     pass
@@ -1504,14 +1504,14 @@ class PydAbstract(PydBaseClass):
                 yield class_
 
     @property
-    def improved_dict(self) -> dict:
+    def raw_pydantic_dict(self) -> dict:
         """
         Returns a dictionary representation of the object with procedure references stripped.
 
         :returns: Dictionary representation of the object.
         :rtype: dict
         """
-        return self._strip_procedure_refs(super().improved_dict)
+        return self._strip_procedure_refs(super().raw_pydantic_dict)
 
 
 class PydConcrete(PydBaseClass):
@@ -1571,7 +1571,7 @@ class PydConcrete(PydBaseClass):
         :returns: Dictionary representation of the object with linked object's fields.
         :rtype: dict
         """
-        record = {key: value for key, value in self.improved_dict.items() if key not in ("sql_instance", "new")}
+        record = {key: value for key, value in self.raw_pydantic_dict.items() if key not in ("sql_instance", "new")}
         linked = self._linked_object(record)
         if linked is not None:
             missing = [key for key in linked.pydantic_model().model_fields
@@ -1619,6 +1619,25 @@ class PydConcrete(PydBaseClass):
         columns = ordered + sorted(header for header in kept if header not in ordered)
         return cls.format_dataframe(DataFrame(records, columns=columns))
 
+    @staticmethod
+    def _render_dataframe(df: DataFrame, index: bool = False) -> h.Element:
+        """
+        Convert a pandas dataframe into htpy table
+        """
+        return h.table(".pandas-table")[
+            h.thead[
+                h.tr[(h.th(style="border: 1px solid black;")[col] for col in df.columns)]
+            ],
+            h.tbody[
+                (
+                    h.tr[
+                        (h.td(style="border: 1px solid black;")[val] for val in row)
+                    ]
+                    for row in df.itertuples(index=index)
+                )
+            ],
+        ]
+
     @classmethod
     def format_dataframe(cls, df) -> DataFrame:
         """
@@ -1636,8 +1655,6 @@ class PydConcrete(PydBaseClass):
                 df[column] = df[column].apply(
                     lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
                 )
-            # df[column] = df[column].apply(cls.handle_results)
-        
         # Identify columns where ALL values are zero
         is_all_zero = (df == 0).all()
         # Drop columns where the data is empty

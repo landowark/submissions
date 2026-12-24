@@ -174,28 +174,9 @@ def _control(item: dict):
 
     return None
 
-def _render_dataframe(df: DataFrame, index: bool = False):
-    """
-    Convert a pandas dataframe into htpy elements
-    """
-    # if formatter is None:
-    #     from backend.validators.pydant import PydBaseClass
-    #     formatter = PydBaseClass
-    return h.table(".pandas-table")[
-        h.thead[
-            h.tr[(h.th(style="border: 1px solid black;")[col] for col in df.columns)]
-        ],
-        h.tbody[
-            (
-                h.tr[
-                    (h.td(style="border: 1px solid black;")[val] for val in row)
-                ]
-                for row in df.itertuples(index=index)
-            )
-        ],
-    ]
+
 
 
 __all__ = ["_plain", "_text", "_label", "_options", "_relationship_list", "_association_list", "_control",
-           "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "_render_dataframe", "default_head",
+           "_active_name_cards", "_order_active_list", "_date_range_picker", "_tab", "default_head",
            "_option", "_keyed_order_column"]

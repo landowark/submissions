@@ -660,7 +660,7 @@ class ReagentLot(BaseClass):
                 case Procedure():
                     output = ProcedureReagentLotAssociation(procedure=item, reagentlot=self)
                 case PydProcedure():
-                    output = ProcedureReagentLotAssociation(procedure=item, reagentlot=self, **{k: v for k, v in item.improved_dict.items() if k != 'name'})
+                    output = ProcedureReagentLotAssociation(procedure=item, reagentlot=self, **{k: v for k, v in item.raw_pydantic_dict.items() if k != 'name'})
                 case dict():
                     output = ProcedureReagentLotAssociation(procedure=item, reagentlot=self, **{k: v for k, v in item.items() if k not in ['procedure', 'reagentlot']})
                 case ProcedureReagentLotAssociation():
