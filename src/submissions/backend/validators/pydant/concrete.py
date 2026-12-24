@@ -232,13 +232,13 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return custom(results, fields)
         lines = []
         for result in results:
-            record = result.export_record
+            record = result.export_record()
             lines += [f"{field}: {cls.handle_results(record[field])}" for field in fields
                         if record.get(field) not in (None, "")]
         return lines
     
     @classmethod
-    def export_columns(cls, results: List[PydResults]) -> List[str]:
+    def export_columns(cls, results: List[PydResults], caller: Literal["details", "writer"] = "details") -> List[str]:
         """
         The raw column names (before display names) of the tables export_tables would make for these sample-level
         results: what a results type's sample order list offers. Types with their own tables register their own.
@@ -255,7 +255,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         if custom is not None:
             return custom(results)
         excluded = set(cls.export_sample_exclude) | {"sql_instance", "new", "excluded"}
-        columns = list(dict.fromkeys(key for result in results for key in result.export_record if key not in excluded))
+        columns = list(dict.fromkeys(key for result in results for key in result.export_record(caller=caller) if key not in excluded))
         return [key for key in cls.export_sample_order if key in columns] + [key for key in columns if key not in cls.export_sample_order]
     
     @classmethod

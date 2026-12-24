@@ -1562,8 +1562,7 @@ class PydConcrete(PydBaseClass):
             return None
         return found if isinstance(found, sql_class) else None
 
-    @property
-    def export_record(self) -> dict:
+    def export_record(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
         One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
         Port of DefaultTABLEWriter.build_records.
@@ -1571,7 +1570,7 @@ class PydConcrete(PydBaseClass):
         :returns: Dictionary representation of the object with linked object's fields.
         :rtype: dict
         """
-        record = {key: value for key, value in self.raw_pydantic_dict.items() if key not in ("sql_instance", "new")}
+        record = {key: value for key, value in self.info_dict(caller=caller).items() if key not in ("sql_instance", "new")}
         linked = self._linked_object(record)
         if linked is not None:
             missing = [key for key in linked.pydantic_model().model_fields
@@ -1586,7 +1585,8 @@ class PydConcrete(PydBaseClass):
         return record
 
     @classmethod
-    def _table(cls, items: list, exclude: List[str] | None = None, order: List[str] | None = None) -> DataFrame:
+    def _table(cls, items: list, exclude: List[str] | None = None, order: List[str] | None = None, 
+               caller: Literal["details", "writer"] = "details") -> DataFrame:
         """
         A DataFrame with one row per item (its export_record). Columns: those in `order` first (falling back to the
         items' key_value_order), then the rest A-Z; names in `exclude` are left out. Then format_dataframe drops empty
@@ -1603,7 +1603,7 @@ class PydConcrete(PydBaseClass):
         :rtype: DataFrame
         """
         items = list(items or [])
-        records = [item.export_record if isinstance(item, PydBaseClass) else dict(item) for item in items]
+        records = [item.export_record(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
         # NOTE: "excluded" is metadata (stale copies of it live in some misc_info), never a column.
         excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
         headers = []
