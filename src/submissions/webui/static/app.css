@@ -452,6 +452,15 @@ div.gallery {
     z-index: 2;
 }
 
+.plate-column-header { display: grid; grid-gap: 2px; width: 100%; margin-bottom: 2px; }
+.column-header { display: flex; align-items: center; justify-content: space-between; font-size: 0.75em; user-select: none; }
+.column-label { flex: 1; text-align: center; cursor: pointer; border-radius: 3px; }
+.column-label:hover { background-color: #dbe8f8; }
+.column-move { padding: 0 2px; font-size: 0.8em; line-height: 1.2; cursor: pointer; visibility: hidden; }
+.column-header:hover .column-move:not(:disabled),
+.column-header.selected .column-move:not(:disabled) { visibility: visible; }
+.column-header.selected .column-label { background-color: #4a90e2; color: white; }
+
 .well:hover {
     box-shadow: 0 4px 25px rgba(0, 0, 0, 0.5);
 }

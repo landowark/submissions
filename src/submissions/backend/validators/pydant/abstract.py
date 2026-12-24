@@ -451,7 +451,22 @@ class PydProcedureType(PydAbstract):
                 h.a(style="font-size: 0.7em; text-align: center; word-wrap: break-word;", title=getattr(sample, "tooltip", None), class_="data-link sample", id=sample.sample_id)[sample.sample_id]
             ] for sample in sample_dicts)
         ]
-        return plate
+        if not creation:
+            return plate
+        # NOTE: One header per column, above the plate: the arrows move that column one place (plate_map_js
+        #  shift_columns), clicking the number selects the whole column (then drag it, or Alt+Left/Right).
+        header = h.div(class_="plate-column-header", id="plate-column-header",
+                        style=f"grid-template-columns: repeat({self.plate_columns}, 1fr);")[
+            (h.div(class_="column-header", data_column=str(column))[
+                h.button(type="button", class_="column-move", data_step="-1", title="Move column left",
+                        disabled=column == 0)["\u25C0"],
+                h.span(class_="column-label", title="Select column")[str(column + 1)],
+                h.button(type="button", class_="column-move", data_step="1", title="Move column right",
+                        disabled=column == self.plate_columns - 1)["\u25B6"],
+            ] for column in range(self.plate_columns))
+        ]
+        return h.div(class_="plate-wrap")[header, plate]
+
 
     def pad_sample_dicts(self, sample_dicts: List[PydSample]) -> Generator[PydSample, None, None]:
         """

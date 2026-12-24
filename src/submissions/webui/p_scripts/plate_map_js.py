@@ -26,7 +26,8 @@ def plate_map_script():
     columns = int(plate.dataset.columns or 12)
     # NOTE: selected well positions (indexes into the plate's children), the last clicked one, the dragged well and the
     # well the menu was opened on. In a dict so the nested functions can change them.
-    state = {"selected": [], "last": None, "dragged": None, "menu_well": None, "insert_target": None}
+    state = {"selected": [], "last": None, "dragged": None, "menu_well": None, "insert_target": None,
+        "last_column": None}
 
     def api():
         return window.pywebview.api if window.pywebview else None
@@ -58,6 +59,13 @@ def plate_map_script():
                 well.classList.add("selected")
             else:
                 well.classList.remove("selected")
+                  # NOTE: Column headers show their arrows while their whole column is selected.
+        headers = document.querySelectorAll("#plate-column-header .column-header")
+        for column in range(len(headers)):
+            if all([column * rows + row in state["selected"] for row in range(rows)]):
+                headers[column].classList.add("selected")
+            else:
+                headers[column].classList.remove("selected")
 
     def on_click(event):
         if event.target.closest(".context-menu__link") is not None:
@@ -143,6 +151,73 @@ def plate_map_script():
         if min(chosen) <= target_column <= max(chosen):
             return
         rebuild(reorder(grid(), chosen, target_column))
+
+    def shift_columns(chosen, step):
+        """
+        Moves each chosen column one place left (step -1) or right (step 1), keeping any gaps between them. Nothing
+        moves if a chosen column is already at that edge. Returns the columns' new indexes ([] if nothing moved).
+        """
+        if len(wells()) != rows * columns:
+            return []
+        if (step < 0 and min(chosen) == 0) or (step > 0 and max(chosen) == columns - 1):
+            return []
+        layout = grid()
+        # NOTE: Left: swap from the leftmost chosen column outwards, right: from the rightmost, so a column never
+        #  swaps with one that has already moved.
+        order = sorted(chosen)
+        if step > 0:
+            order.reverse()
+        for column in order:
+            layout[column], layout[column + step] = layout[column + step], layout[column]
+        rebuild(layout)
+        return [column + step for column in chosen]
+
+    def select_columns(chosen):
+        state["selected"] = [column * rows + row for column in chosen for row in range(rows)]
+        highlight()
+
+    def full_selected_columns():
+        # NOTE: The selected columns if the selection is exactly whole columns, otherwise [].
+        chosen = selected_columns()
+        if len(chosen) == 0 or len(state["selected"]) != len(chosen) * rows:
+            return []
+        return chosen
+
+    def move_selected_columns(step):
+        moved = shift_columns(full_selected_columns(), step)
+        if len(moved):
+            select_columns(moved)
+            send_layout()
+
+    def on_header_click(event):
+        header = event.target.closest(".column-header")
+        if header is None:
+            return
+        column = int(header.dataset.column)
+        button = event.target.closest(".column-move")
+        if button is not None:
+            # NOTE: The arrows move every selected whole column if this column is one of them, else just this one.
+            chosen = full_selected_columns()
+            if column not in chosen:
+                chosen = [column]
+            moved = shift_columns(chosen, int(button.dataset.step))
+            if len(moved):
+                select_columns(moved)
+                send_layout()
+            return
+        # NOTE: The number selects the column; Ctrl+click adds or removes one, Shift+click selects a range.
+        chosen = full_selected_columns()
+        if event.ctrlKey:
+            if column in chosen:
+                chosen = [c for c in chosen if c != column]
+            else:
+                chosen = chosen + [column]
+        elif event.shiftKey and state["last_column"] is not None:
+            chosen = list(range(min(state["last_column"], column), max(state["last_column"], column) + 1))
+        else:
+            chosen = [column]
+        state["last_column"] = column
+        select_columns(sorted(chosen))
 
     def move_well(from_position, to_position):
         current = wells()
@@ -311,6 +386,17 @@ def plate_map_script():
         if event.key == "Escape":
             hide_menu()
 
+    def on_keydown(event):
+        # NOTE: Alt+Left / Alt+Right move the selected whole columns, unless typing in a field.
+        if not event.altKey or event.key not in ("ArrowLeft", "ArrowRight"):
+            return
+        if event.target.closest("input, textarea, select") is not None:
+            return
+        if len(full_selected_columns()) == 0:
+            return
+        event.preventDefault()
+        move_selected_columns(-1 if event.key == "ArrowLeft" else 1)
+
     plate.addEventListener("dragstart", on_dragstart)
     plate.addEventListener("dragend", on_dragend)
     plate.addEventListener("dragover", on_dragover)
@@ -319,6 +405,10 @@ def plate_map_script():
     document.addEventListener("click", on_menu_click)
     document.addEventListener("contextmenu", on_contextmenu)
     document.addEventListener("keyup", on_keyup)
+    document.addEventListener("keydown", on_keydown)
+    column_header = document.getElementById("plate-column-header")
+    if column_header is not None:
+        column_header.addEventListener("click", on_header_click)
 
 
 # NOTE: Compiled once, when this module is imported.
