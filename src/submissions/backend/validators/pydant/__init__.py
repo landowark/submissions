@@ -1572,7 +1572,7 @@ class PydConcrete(PydBaseClass):
         linked = self._linked_object(record)
         if linked is not None:
             missing = [key for key in linked.pydantic_model().model_fields
-                       if key not in already_seen_keys and key not in ("sql_instance", "new")]
+                       if key not in record and key not in ("sql_instance", "new")]
             if missing:
                 linked_pyd = linked.to_pydantic()
                 for key in missing:
