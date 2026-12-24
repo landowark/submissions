@@ -684,8 +684,7 @@ class PydBaseClass(BaseModel):
         # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
         excluded |= {"sql_instance", "new", "excluded"}
         output = {self.handle_keys(key, caller=caller): self.handle_results(value, caller=caller) for key, value in self.raw_pydantic_dict.items() if key not in excluded}
-        return dict(sort_dict_by_list(output, stored('info_order')))
-        # return dict(get_prioritized_dict_prefix(output, stored('info_order')))
+        return dict(sort_dict_by_list(output, stored('info_order'))) 
 
     @staticmethod
     def comment_text(comments) -> str:
@@ -1203,7 +1202,7 @@ class PydBaseClass(BaseModel):
         return element[
             h.h2[h.u[f"{self.handle_keys(kind, caller="details")} Details for {self.handle_results(self.name, caller="details")}"]],
             h.p[([_tab(4), h.b[f"{self.handle_keys(key, caller="details")}:  "], self.handle_results(value, caller="details" or ""), h.br]
-                for key, value in dict_)],
+                for key, value in dict_.items())],
         ]
 
     def create_manager_form(self) -> str:
@@ -1469,8 +1468,7 @@ class PydBaseClass(BaseModel):
         if caller == "details":
             output = Markup(output)
         return output
-
-    
+ 
     def render_nested_dict(self, data: Any, depth: int = 1) -> h.Node:
         """Recursively formats a nested dictionary (or list) into htpy elements."""
         from webui.components import _tab
@@ -1574,7 +1572,7 @@ class PydConcrete(PydBaseClass):
         linked = self._linked_object(record)
         if linked is not None:
             missing = [key for key in linked.pydantic_model().model_fields
-                       if key not in record and key not in ("sql_instance", "new")]
+                       if key not in already_seen_keys and key not in ("sql_instance", "new")]
             if missing:
                 linked_pyd = linked.to_pydantic()
                 for key in missing:
@@ -1603,7 +1601,7 @@ class PydConcrete(PydBaseClass):
         :rtype: DataFrame
         """
         items = list(items or [])
-        records = [item.export_record(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
+        records = [item.info_dict(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
         # NOTE: "excluded" is metadata (stale copies of it live in some misc_info), never a column.
         excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
         headers = []
@@ -1613,6 +1611,7 @@ class PydConcrete(PydBaseClass):
         excluded |= {header for header in headers if is_backref_key(header)}
         kept = [header for header in headers if header not in excluded]
         order = list(order or [])
+        logger.debug(order)
         if not order and items:
             order = getattr(getattr(items[0], "class_config", None), "key_value_order", []) or []
         ordered = [header for header in order if header in kept]

@@ -269,7 +269,7 @@ class PydSubmissionType(PydAbstract):
                 case "info_exclude_order":
                     found = data_keys(submissions)
                     for sub in recent:
-                        found |= set(sub.to_pydantic().improved_dict)
+                        found |= set(sub.to_pydantic().raw_pydantic_dict)
                     never = never_info
                 case "sample_exclude_order":
                     assoc = flatten_list([sub.clientsubmissionsampleassociation for sub in submissions])
@@ -277,7 +277,7 @@ class PydSubmissionType(PydAbstract):
                     found = data_keys(assoc) | data_keys(sample)
                     for sub in recent:
                         for item in sub.clientsubmissionsampleassociation[:10]:
-                            found |= set(item.to_pydantic().export_record)
+                            found |= set(item.to_pydantic().export_record(caller="writer"))
                     never = bookkeeping
                 case _:
                     yield d
