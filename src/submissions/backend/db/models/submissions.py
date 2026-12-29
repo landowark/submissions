@@ -650,12 +650,12 @@ class ClientSubmission(BaseClass, LogMixin):
         """
         # NOTE: use lookup function to create list of dicts
         subtype_exclude = SubmissionType.query(name=submissiontype, limit=1)[0].info_exclude(caller="writer") if submissiontype is not None else []
-        subs = [item.to_pydantic().info_dict() for item in
+        subs = [item.to_pydantic().info_dict(caller='writer', exclude=subtype_exclude) for item in
                 cls.query(submissiontype=submissiontype, limit=limit, chronologic=chronologic, page=page,
                           page_size=page_size)]
         df = DataFrame.from_records(subs)
         # NOTE: dataframe equals dataframe of all columns not in exclude
-        df = df.loc[:, ~df.columns.isin(subtype_exclude)]
+        # df = df.loc[:, ~df.columns.isin(subtype_exclude)]
         if chronologic:
             try:
                 df.sort_values(by="id", axis=0, inplace=True, ascending=False)

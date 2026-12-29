@@ -263,13 +263,13 @@ class PydSubmissionType(PydAbstract):
                 for key in (obj.misc_info or {}):
                     if not key.startswith("_") and key.count("_") <= 4:
                                                     keys.add(key)
-                return keys
+            return keys
         for d in super().form_dictionary:
             match d['field']:
                 case "info_exclude_order":
                     found = data_keys(submissions)
                     for sub in recent:
-                        found |= set(sub.to_pydantic().raw_pydantic_dict)
+                        found |= set(sub.to_pydantic().info_fields())
                     never = never_info
                 case "sample_exclude_order":
                     assoc = flatten_list([sub.clientsubmissionsampleassociation for sub in submissions])
@@ -277,7 +277,7 @@ class PydSubmissionType(PydAbstract):
                     found = data_keys(assoc) | data_keys(sample)
                     for sub in recent:
                         for item in sub.clientsubmissionsampleassociation[:10]:
-                            found |= set(item.to_pydantic().export_record(caller="writer"))
+                            found |= set(item.to_pydantic().info_fields())
                     never = bookkeeping
                 case _:
                     yield d

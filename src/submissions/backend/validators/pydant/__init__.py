@@ -685,27 +685,30 @@ class PydBaseClass(BaseModel):
                         record[k] = v
         return record
 
-    def info_dict(self, caller: Literal["details", "writer", "manager"] = "details") -> dict:
-        """
-        This object's own fields for an info block (details page, export): improved_dict without the model's excluded
-        fields or the type's info_exclude, in the type's info_order.
-        NOTE: Raw keys and values. Format them where they're shown: handle_keys for the key, and handle_results with
-        html=True (details page) or html=False (Excel).
-        """
-        def stored(name: str) -> list:
-            try:
-                func: Callable = getattr(self, name)
-                if func:
-                    return func(caller)
-                else:
-                    return []
-            except AttributeError:
+    def _stored_list(self, name: str, caller: Literal["details", "writer"] = "details") -> list:
+        try:
+            func: Callable = getattr(self, name)
+            if func:
+                return func(caller)
+            else:
                 return []
-        excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', [])) | set(stored('info_exclude'))
-        # NOTE: A subclass's own `excluded` list replaces the base one, so the bookkeeping fields are always added here.
-        excluded |= {"sql_instance", "new", "excluded"}
-        output = {self.handle_keys(key, caller=caller): self.handle_results(value, caller=caller) for key, value in self.raw_pydantic_dict.items() if key not in excluded}
-        return dict(sort_dict_by_list(output, stored('info_order'))) 
+        except AttributeError:
+            return []
+
+    def info_dict(self, caller: Literal["details", "writer"] = "details",
+                    exclude: List[str] | None = None, order: List[str] | None = None) -> dict:
+        """
+        This object's output, finished: info_fields less the type's info_exclude and `exclude`, in `order` (else
+        the type's info_order, else class_config.key_value_order), keys through handle_keys and values through
+        handle_results for caller. "details": Markup / htpy-safe. "writer": plain values for Excel.
+        exclude / order are the PARENT's lists when this object is a table row (e.g. Procedure.reagent_exclude).
+        """
+        excluded = set(self._stored_list('info_exclude', caller)) | set(exclude or [])
+        order = list(order or []) or self._stored_list('info_order', caller) \
+            or list(getattr(self.class_config, "key_value_order", []) or [])
+        kept = {k: v for k, v in self.info_fields().items() if k not in excluded}
+        return {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller)
+                for k, v in sort_dict_by_list(kept, order).items()}
 
     @staticmethod
     def comment_text(comments) -> str:
@@ -1469,7 +1472,10 @@ class PydBaseClass(BaseModel):
             case datetime() | date():
                 if isinstance(value, date) and not isinstance(value, datetime):
                     value = datetime.combine(value, datetime.min.time())
-                output = value.replace(tzinfo=None).isoformat(timespec='minutes')
+                if caller == "writer":
+                    output = value
+                else:
+                    output = value.replace(tzinfo=None).isoformat(timespec='minutes')
             case _ if issubclass(value.__class__, PydBaseClass):
                 output = cls.handle_results(getattr(value, "name", "Name not available"))
             case SourcedField():
@@ -1581,28 +1587,28 @@ class PydConcrete(PydBaseClass):
             return None
         return found if isinstance(found, sql_class) else None
 
-    def export_record(self, caller: Literal["details", "writer"] = "details") -> dict:
-        """
-        One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
-        Port of DefaultTABLEWriter.build_records.
+    # def export_record(self, caller: Literal["details", "writer"] = "details") -> dict:
+    #     """
+    #     One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
+    #     Port of DefaultTABLEWriter.build_records.
 
-        :returns: Dictionary representation of the object with linked object's fields.
-        :rtype: dict
-        """
-        record = {key: value for key, value in self.info_dict(caller=caller).items() if key not in ("sql_instance", "new")}
-        linked = self._linked_object(record)
-        if linked is not None:
-            missing = [key for key in linked.pydantic_model().model_fields
-                       if key not in record and key not in ("sql_instance", "new")]
-            if missing:
-                linked_pyd = linked.to_pydantic()
-                for key in missing:
-                    record[key] = linked_pyd.filter_field(key)
-            for key, value in (linked.misc_info or {}).items():
-                if key not in record and not key.startswith("_") and "sql_instance" not in key:
-                    record[key] = value
-        record = {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller) for k, v in record.items()}
-        return record
+    #     :returns: Dictionary representation of the object with linked object's fields.
+    #     :rtype: dict
+    #     """
+    #     record = {key: value for key, value in self.info_dict(caller=caller).items() if key not in ("sql_instance", "new")}
+    #     linked = self._linked_object(record)
+    #     if linked is not None:
+    #         missing = [key for key in linked.pydantic_model().model_fields
+    #                    if key not in record and key not in ("sql_instance", "new")]
+    #         if missing:
+    #             linked_pyd = linked.to_pydantic()
+    #             for key in missing:
+    #                 record[key] = linked_pyd.filter_field(key)
+    #         for key, value in (linked.misc_info or {}).items():
+    #             if key not in record and not key.startswith("_") and "sql_instance" not in key:
+    #                 record[key] = value
+    #     record = {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller) for k, v in record.items()}
+    #     return record
 
     @classmethod
     def _table(cls, items: list, exclude: List[str] | None = None, order: List[str] | None = None, 
@@ -1623,22 +1629,19 @@ class PydConcrete(PydBaseClass):
         :rtype: DataFrame
         """
         items = list(items or [])
-        records = [item.export_record(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
-        # NOTE: "excluded" is metadata (stale copies of it live in some misc_info), never a column.
-        excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
-        headers = []
-        for record in records:
-            headers += [key for key in record if key not in headers]
-        # NOTE: Back-references (<E2><80><A6>association) are never columns, whether or not a type's list mentions them.
-        excluded |= {header for header in headers if is_backref_key(header)}
-        kept = [header for header in headers if header not in excluded]
-        order = list(order or [])
-        logger.debug(order)
+        records = [item.info_dict(caller=caller, exclude=exclude, order=order) if isinstance(item, PydBaseClass)
+                 else dict(item) for item in items]
+        headers = list(dict.fromkeys(key for record in records for key in record))
+        # NOTE: Columns in `order` first, the leftovers A-Z (as before). The records' keys are display names, so the
+        #  order list (raw names) is translated with the same handle_keys first. Done here, over every row's keys, not
+        #  in info_dict: rows can have different keys, and the table needs one header for all of them.
         if not order and items:
             order = getattr(getattr(items[0], "class_config", None), "key_value_order", []) or []
-        ordered = [header for header in order if header in kept]
-        columns = ordered + sorted(header for header in kept if header not in ordered)
-        return cls.format_dataframe(DataFrame(records, columns=columns))
+        formatter = items[0] if items and isinstance(items[0], PydBaseClass) else cls
+        ordered = [key for key in dict.fromkeys(formatter.handle_keys(name, caller=caller) for name in order or [])
+                    if key in headers]
+        columns = ordered + sorted(key for key in headers if key not in ordered)
+        return cls.format_dataframe(DataFrame(records, columns=columns), rename=False)
 
     @staticmethod
     def _render_dataframe(df: DataFrame, index: bool = False) -> h.Element:
@@ -1660,7 +1663,7 @@ class PydConcrete(PydBaseClass):
         ]
 
     @classmethod
-    def format_dataframe(cls, df) -> DataFrame:
+    def format_dataframe(cls, df: DataFrame, rename: bool = True) -> DataFrame:
         """
         Formats a DataFrame by replacing empty strings with NaN, serializing list-valued columns, dropping all-zero columns, and renaming columns for display.
         
@@ -1677,13 +1680,14 @@ class PydConcrete(PydBaseClass):
                     lambda value: "\n".join(str(item) for item in value) if isinstance(value, list) else value
                 )
         # Identify columns where ALL values are zero
-        is_all_zero = (df == 0).all()
+        is_all_zero = df.isin([0, "0"]).all()
         # Drop columns where the data is empty
         df = df.loc[:, ~is_all_zero]
         df.dropna(axis=1, how='all', inplace=True)
         df.fillna("", inplace=True)
-        df.columns = [cls.handle_keys(str(column)) for column in df.columns]
-        df = df.rename(columns=handle_keys)
+        if rename:
+            df.columns = [cls.handle_keys(str(column)) for column in df.columns]
+            df = df.rename(columns=handle_keys)
         return df
 
 from .abstract import *

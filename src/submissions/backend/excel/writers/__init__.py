@@ -227,8 +227,12 @@ class DefaultInfoWriter(DefaultWriter):
         """
         workbook = super().write_to_workbook(workbook=workbook, sheet=self.write_sheet, start_row=start_row)
         for ii, (key, value) in enumerate(self.data.items(), start=self.start_row):
-            self.worksheet.cell(column=1, row=ii, value=self.formatter.handle_keys(key, caller="writer"))
-            value = self.formatter.handle_results(value, caller="writer")
+            self.worksheet.cell(column=1, row=ii, value=key)
+            match value:
+                case str() | int() | float():
+                    pass
+                case _:
+                    value = self.formatter.handle_results(value, caller="writer")
             if value is None:
                 continue
             self.worksheet.cell(column=2, row=ii, value=value)

@@ -232,7 +232,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return custom(results, fields)
         lines = []
         for result in results:
-            record = result.export_record()
+            record = result.info_fields()
             lines += [f"{field}: {cls.handle_results(record[field])}" for field in fields
                         if record.get(field) not in (None, "")]
         return lines
@@ -255,7 +255,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
         if custom is not None:
             return custom(results)
         excluded = set(cls.export_sample_exclude) | {"sql_instance", "new", "excluded"}
-        columns = list(dict.fromkeys(key for result in results for key in result.export_record(caller=caller) if key not in excluded))
+        columns = list(dict.fromkeys(key for result in results for key in result.info_fields() if key not in excluded))
         return [key for key in cls.export_sample_order if key in columns] + [key for key in columns if key not in cls.export_sample_order]
     
     @classmethod
@@ -283,7 +283,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return custom(results, exclude=exclude, order=order)
         # NOTE: exclude / order are a results type's sample list (Procedure.results_sample_exclude / _order); the fixed
         #  export_sample_exclude always applies too. Without a stored list, sample_id first as before.
-        return [(None, cls._table(results, exclude=list(cls.export_sample_exclude) + list(exclude or []),
+        return [(None, cls._table(results, caller=caller, exclude=list(cls.export_sample_exclude) + list(exclude or []),
                                     order=order or cls.export_sample_order))]
 
     def result_as_list(self, dict_level: dict | None = None) -> List[dict]:
@@ -1595,7 +1595,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         fields, but the export has always listed it last).
         """
         output = self.info_dict(caller=caller)
-        output['comment'] = self.comment_text(self.comment)
+        output[self.handle_keys("comment", caller=caller)] = self.comment_text(self.comment)
         return output
 
     def results_info_exclude(self, resultstype_name: str, caller: Literal["details", "writer"] = "details") -> List[str]:
@@ -1651,7 +1651,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        output = self._table(self.reagentlot, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
+        output = self._table(self.reagentlot, caller=caller, exclude=self.reagent_exclude(caller=caller), order=self.reagent_order(caller=caller))
         if caller == "details":
             return self._render_dataframe(output)
         return output
@@ -1665,7 +1665,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        output = self._table(self.equipment, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
+        output = self._table(self.equipment, caller=caller, exclude=self.equipment_exclude(caller=caller), order=self.equipment_order(caller=caller))
         if caller == "details":
             return self._render_dataframe(output)
         return output
@@ -1679,7 +1679,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        output = self._table(self.sample, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
+        output = self._table(self.sample, caller=caller, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
         if caller == "details":
             return self._render_dataframe(output, formatter=self)
         return output
@@ -1694,7 +1694,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
+        return self._table(self.padded_samples, caller=caller, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
     @property
     def padded_samples(self) -> List[PydProcedureSampleAssociation]:
@@ -2195,7 +2195,7 @@ class PydClientSubmission(PydConcrete):
         :rtype: DataFrame
         """
         samples = sorted(self.get_expanded_field(fieldname="clientsubmissionsampleassociation"), key=lambda x: x.submission_rank)
-        return self._table(samples, exclude=self.sample_exclude(caller = caller), order=self.sample_order(caller = caller))
+        return self._table(samples, caller=caller, exclude=self.sample_exclude(caller = caller), order=self.sample_order(caller = caller))
    
     def export_info(self, caller: Literal["details", "writer"] = "details") -> dict:
         """
@@ -2210,7 +2210,7 @@ class PydClientSubmission(PydConcrete):
         output = self.info_dict(caller = caller)
         # NOTE: Unless unticked in the type's info list (PydSubmissionType.form_dictionary offers it).
         if "comment" not in self.info_exclude(caller=caller):
-            output['comment'] = self.comment_text(self.comment)
+            output[self.handle_keys("comment", caller=caller)] = self.comment_text(self.comment)
         return output
 
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
@@ -2222,7 +2222,7 @@ class PydClientSubmission(PydConcrete):
         :returns: Dataframe with ordered columns not excluded.
         :rtype: DataFrame
         """
-        return self._table(self.padded_samples, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
+        return self._table(self.padded_samples, caller=caller, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
 
     @property
     def padded_samples(self) -> List[PydClientSubmissionSampleAssociation]:
@@ -2480,7 +2480,7 @@ class PydRun(PydConcrete):
             hidden = True
         comments = self.parse_sourcefield_or_dict(self.comment)
         main_body = h.fragment[
-            h.p[([_tab(4), h.b[f"{key}:  "], Markup(value), h.br ] for key, value in self.info_dict(caller="details").items())],
+            h.p[([_tab(4), h.b[f"{key}:  "], value, h.br ] for key, value in self.info_dict(caller="details").items())],
             h.div(id=f"{self.name}_comments")[
                 h.h4[_tab(4), h.b["Comments:"]],
                 (h.p[_tab(4), h.b[f"{ comment['user'] } ({ comment['time'] }):"], comment['text'] ]
