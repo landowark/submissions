@@ -567,74 +567,6 @@ class PydBaseClass(BaseModel):
             return [cls._strip_procedure_refs(item) for item in obj]
         return obj
 
-    # def raw_dict_expand_fields(self, fields: List[str | dict] | dict | str, include_procedures: bool = False, **kwargs) -> dict:
-    #     """
-    #     Expands fields in the improved dict for use in forms.
-
-    #     Args:
-    #         fields (List[str] | List[dict]): List[str] is a flat expansion, List[dict] expands recursively.
-
-    #     Returns:
-    #         dict: Expanded dictionary.
-    #     """
-    #     # Allow callers to pass a single dict or string instead of a list
-    #     if isinstance(fields, dict):
-    #         fields = [fields]
-    #     elif isinstance(fields, str):
-    #         fields = [fields]
-    #     if len(fields) == 0:
-    #         fields = self.raw_pydantic_dict.keys()
-    #     dict_ = self.raw_pydantic_dict
-    #     for field in fields:
-    #         match field:
-    #             case str():
-    #                 key = field
-    #                 try:
-    #                     value = getattr(self.sql_instance, key)
-    #                 except AttributeError as e:
-    #                     logger.exception(f"Skipping {key} in {self.sql_instance} due to {e}")
-    #                     continue
-    #                 match value:
-    #                     case InstrumentedAttribute():
-    #                         output = self.filter_field(key)   # or self.filter_field(key)
-    #                     case _AssociationList():
-    #                         output = []
-    #                         for item in value.col:
-    #                             dicto: dict = item.to_pydantic().improved_dict
-    #                             target = getattr(item, key)
-    #                             new = target.to_pydantic().improved_dict
-    #                             new.update({k:v for k, v in dicto.items() if k !="name"})
-    #                             if new['name'] not in [thing['name'] for thing in output]:
-    #                                 output.append(new)
-    #                     case InstrumentedList():
-    #                         output = [item.to_pydantic().improved_dict for item in value]
-    #                     case _ if issubclass(value.__class__, models.BaseClass):
-    #                         output = value.to_pydantic().improved_dict
-    #                     case _:
-    #                         logger.warning(f"Got unmatched type for {field} during expand_fields: {value.__class__.__name__}")
-    #                         continue
-    #             case dict():
-    #                 key = list(field.keys())[0]
-    #                 new_fields = list(field.values())[0]
-    #                 value = getattr(self.sql_instance, key)
-    #                 match value:
-    #                     case _AssociationList():
-    #                         output = [item.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs) for item in value]
-    #                     case InstrumentedList():
-    #                         output = [item.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs) for item in value]
-    #                     case _ if issubclass(value.__class__, models.BaseClass):
-    #                         output = value.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs)
-    #                     case _:
-    #                         logger.warning(f"Got unmatched type during expand_fields: {value.__class__.__name__}")
-    #                         continue
-    #             case _:
-    #                 continue
-    #         dict_[key] = output
-    #     if not include_procedures:
-    #         return self._strip_procedure_refs(dict_)
-    #     # return sort_dict_by_list(dict_, self.class_config.key_value_order)
-    #     return get_prioritized_dict_prefix(dict_, self.class_config.key_value_order)
-
     @property
     def raw_pydantic_dict(self) -> dict:
         """
@@ -695,7 +627,7 @@ class PydBaseClass(BaseModel):
         except AttributeError:
             return []
 
-    def info_dict(self, caller: Literal["details", "writer"] = "details",
+    def info_dict(self, caller: Literal["details", "writer", "raw", "info_fields"] = "details",
                     exclude: List[str] | None = None, order: List[str] | None = None) -> dict:
         """
         This object's output, finished: info_fields less the type's info_exclude and `exclude`, in `order` (else
@@ -704,11 +636,9 @@ class PydBaseClass(BaseModel):
         exclude / order are the PARENT's lists when this object is a table row (e.g. Procedure.reagent_exclude).
         """
         excluded = set(self._stored_list('info_exclude', caller)) | set(exclude or [])
-        order = list(order or []) or self._stored_list('info_order', caller) \
-            or list(getattr(self.class_config, "key_value_order", []) or [])
+        order = list(order or []) or self._stored_list('info_order', caller) or list(getattr(self.class_config, "key_value_order", []) or [])
         kept = {k: v for k, v in self.info_fields().items() if k not in excluded}
-        return {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller)
-                for k, v in sort_dict_by_list(kept, order).items()}
+        return {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller) for k, v in sort_dict_by_list(kept, order).items()}
 
     @staticmethod
     def comment_text(comments) -> str:
@@ -816,10 +746,10 @@ class PydBaseClass(BaseModel):
             self.sql_instance.misc_info = self.stored_extras()
         if not update:
             return self.sql_instance
-        rel_fields   = self.__class__._relationship_fields   # {name: RelationshipField}
+        rel_fields = self.__class__._relationship_fields   # {name: RelationshipField}
         # As of here, sql_instance.run is None, but the pydantic run is correct
-        col_fields   = self.__class__._column_fields         # [name, ...]
-        improved     = self.raw_pydantic_dict
+        col_fields = self.__class__._column_fields         # [name, ...]
+        improved = self.raw_pydantic_dict
          # ── Column fields ────────────────────────────────────────────────────
         for k in col_fields:
             v = improved.get(k)
@@ -1447,6 +1377,8 @@ class PydBaseClass(BaseModel):
         value = cls.parse_sourcefield_or_dict(value)
         if isinstance(value, (h.Element, h.Fragment)): 
             return value
+        if isna(value):
+            value = ""
         match value:
             case SourcedField():
                 output = cls.handle_results(value=value.value, caller=caller)
@@ -1472,16 +1404,19 @@ class PydBaseClass(BaseModel):
             case datetime() | date():
                 if isinstance(value, date) and not isinstance(value, datetime):
                     value = datetime.combine(value, datetime.min.time())
+                value = value.replace(tzinfo=None)
                 if caller == "writer":
                     output = value
                 else:
-                    output = value.replace(tzinfo=None).isoformat(timespec='minutes')
+                    output = value.isoformat(timespec='minutes')
             case _ if issubclass(value.__class__, PydBaseClass):
                 output = cls.handle_results(getattr(value, "name", "Name not available"))
             case SourcedField():
                 output = value.value
             case None:
                 output = "NA"
+            case _ if isna(value):
+                output = ""
             case _:
                 logger.warning(f"\n\nGot unusual input_value: {value} of type {type(value)}\n\n")
                 if value is None:
@@ -1491,7 +1426,7 @@ class PydBaseClass(BaseModel):
                 except (TypeError, ValueError):
                     logger.error(f"Could not convert {value} to json for display. Displaying as string instead.")
                     output = str(value)
-        output = rsub(r'[{}]|&quot;|,', '', output)
+        output = rsub(r'[{}]|&quot;|,', '', output) if isinstance(output, str) else output
         if caller == "details":
             output = Markup(output)
         return output

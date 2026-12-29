@@ -283,7 +283,7 @@ class PydResults(PydConcrete, arbitrary_types_allowed=True):
             return custom(results, exclude=exclude, order=order)
         # NOTE: exclude / order are a results type's sample list (Procedure.results_sample_exclude / _order); the fixed
         #  export_sample_exclude always applies too. Without a stored list, sample_id first as before.
-        return [(None, cls._table(results, caller=caller, exclude=list(cls.export_sample_exclude) + list(exclude or []),
+        return [(None, cls._table(results, caller="writer", exclude=list(cls.export_sample_exclude) + list(exclude or []),
                                     order=order or cls.export_sample_order))]
 
     def result_as_list(self, dict_level: dict | None = None) -> List[dict]:
@@ -1742,8 +1742,6 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
                 iii += 1
         return sorted(output_samples, key=lambda x: (x.column, x.row))
 
-    
-
     def _body_html(self, is_child: bool = False):
         """
         Details html body
@@ -2809,7 +2807,7 @@ class PydProcedureReagentLotAssociation(PydConcrete):
 
     model_config = ConfigDict(
         json_schema_extra = {
-            'excluded': ['excluded', 'active', 'missing', 'name', 'procedure', 'reagent_name', "lot"],
+            'excluded': ['excluded', 'active', 'missing', 'name', 'procedure', 'reagent_name'],
             'key_value_order': ["reagentrole", "reagent", "reagentlot", "expiry"],
             "renderclass": "reagent"
             
@@ -2848,6 +2846,10 @@ class PydProcedureReagentLotAssociation(PydConcrete):
             case _:
                 reagentlot = "Unassigned ReagentLot"
         return f"{procedure} -> {reagentlot}"
+
+    @property
+    def lot(self) -> str:
+        return self.handle_results(self.reagentlot.lot, caller="writer")
 
     
 class PydClientSubmissionSampleAssociation(PydConcrete):
