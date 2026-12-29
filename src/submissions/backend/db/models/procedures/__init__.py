@@ -855,10 +855,10 @@ class ProcedureType(BaseClass):
     _info_exclude_order = Column(JSON, default=[])
     _reagent_exclude_order = Column(JSON, default=[])
     _equipment_exclude_order = Column(JSON, default=[])
-    preceding_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptpreceding_id"))
-    _preceding_proceduretype = relationship("ProcedureType", remote_side=[id])
-    following_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptfollowing_id"))
-    _following_proceduretype = relationship("ProcedureType", remote_side=[id])
+    preceding_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptpreceding_id", ondelete='SET NULL'))
+    _preceding_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[preceding_proceduretype_id], post_update=True)
+    following_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptfollowing_id", ondelete='SET NULL'))
+    _following_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[following_proceduretype_id], post_update=True)
 
     _procedure = relationship("Procedure",
                              back_populates="_proceduretype", cascade="all, delete-orphan")  #: Concrete control of this type.
