@@ -534,11 +534,9 @@ class PydBaseClass(BaseModel):
         """
         Attempts to get value from field dictionary
 
-        :
-            key (str): name of the field of interest
-
-        Returns:
-            Any (): Value found.
+        :param key: name of the field of interest.
+        :param value: Pre-found value waiting to be parsed.
+        :returns: Value found.
         """
         if value is None and key is not None:
             value = getattr(self, key)
@@ -569,73 +567,73 @@ class PydBaseClass(BaseModel):
             return [cls._strip_procedure_refs(item) for item in obj]
         return obj
 
-    def raw_dict_expand_fields(self, fields: List[str | dict] | dict | str, include_procedures: bool = False, **kwargs) -> dict:
-        """
-        Expands fields in the improved dict for use in forms.
+    # def raw_dict_expand_fields(self, fields: List[str | dict] | dict | str, include_procedures: bool = False, **kwargs) -> dict:
+    #     """
+    #     Expands fields in the improved dict for use in forms.
 
-        Args:
-            fields (List[str] | List[dict]): List[str] is a flat expansion, List[dict] expands recursively.
+    #     Args:
+    #         fields (List[str] | List[dict]): List[str] is a flat expansion, List[dict] expands recursively.
 
-        Returns:
-            dict: Expanded dictionary.
-        """
-        # Allow callers to pass a single dict or string instead of a list
-        if isinstance(fields, dict):
-            fields = [fields]
-        elif isinstance(fields, str):
-            fields = [fields]
-        if len(fields) == 0:
-            fields = self.raw_pydantic_dict.keys()
-        dict_ = self.raw_pydantic_dict
-        for field in fields:
-            match field:
-                case str():
-                    key = field
-                    try:
-                        value = getattr(self.sql_instance, key)
-                    except AttributeError as e:
-                        logger.exception(f"Skipping {key} in {self.sql_instance} due to {e}")
-                        continue
-                    match value:
-                        case InstrumentedAttribute():
-                            output = self.filter_field(key)   # or self.filter_field(key)
-                        case _AssociationList():
-                            output = []
-                            for item in value.col:
-                                dicto: dict = item.to_pydantic().improved_dict
-                                target = getattr(item, key)
-                                new = target.to_pydantic().improved_dict
-                                new.update({k:v for k, v in dicto.items() if k !="name"})
-                                if new['name'] not in [thing['name'] for thing in output]:
-                                    output.append(new)
-                        case InstrumentedList():
-                            output = [item.to_pydantic().improved_dict for item in value]
-                        case _ if issubclass(value.__class__, models.BaseClass):
-                            output = value.to_pydantic().improved_dict
-                        case _:
-                            logger.warning(f"Got unmatched type for {field} during expand_fields: {value.__class__.__name__}")
-                            continue
-                case dict():
-                    key = list(field.keys())[0]
-                    new_fields = list(field.values())[0]
-                    value = getattr(self.sql_instance, key)
-                    match value:
-                        case _AssociationList():
-                            output = [item.to_pydantic().improved_dict_expand_fields(new_fields, **kwargs) for item in value]
-                        case InstrumentedList():
-                            output = [item.to_pydantic().improved_dict_expand_fields(new_fields, **kwargs) for item in value]
-                        case _ if issubclass(value.__class__, models.BaseClass):
-                            output = value.to_pydantic().improved_dict_expand_fields(new_fields, **kwargs)
-                        case _:
-                            logger.warning(f"Got unmatched type during expand_fields: {value.__class__.__name__}")
-                            continue
-                case _:
-                    continue
-            dict_[key] = output
-        if not include_procedures:
-            return self._strip_procedure_refs(dict_)
-        # return sort_dict_by_list(dict_, self.class_config.key_value_order)
-        return get_prioritized_dict_prefix(dict_, self.class_config.key_value_order)
+    #     Returns:
+    #         dict: Expanded dictionary.
+    #     """
+    #     # Allow callers to pass a single dict or string instead of a list
+    #     if isinstance(fields, dict):
+    #         fields = [fields]
+    #     elif isinstance(fields, str):
+    #         fields = [fields]
+    #     if len(fields) == 0:
+    #         fields = self.raw_pydantic_dict.keys()
+    #     dict_ = self.raw_pydantic_dict
+    #     for field in fields:
+    #         match field:
+    #             case str():
+    #                 key = field
+    #                 try:
+    #                     value = getattr(self.sql_instance, key)
+    #                 except AttributeError as e:
+    #                     logger.exception(f"Skipping {key} in {self.sql_instance} due to {e}")
+    #                     continue
+    #                 match value:
+    #                     case InstrumentedAttribute():
+    #                         output = self.filter_field(key)   # or self.filter_field(key)
+    #                     case _AssociationList():
+    #                         output = []
+    #                         for item in value.col:
+    #                             dicto: dict = item.to_pydantic().improved_dict
+    #                             target = getattr(item, key)
+    #                             new = target.to_pydantic().improved_dict
+    #                             new.update({k:v for k, v in dicto.items() if k !="name"})
+    #                             if new['name'] not in [thing['name'] for thing in output]:
+    #                                 output.append(new)
+    #                     case InstrumentedList():
+    #                         output = [item.to_pydantic().improved_dict for item in value]
+    #                     case _ if issubclass(value.__class__, models.BaseClass):
+    #                         output = value.to_pydantic().improved_dict
+    #                     case _:
+    #                         logger.warning(f"Got unmatched type for {field} during expand_fields: {value.__class__.__name__}")
+    #                         continue
+    #             case dict():
+    #                 key = list(field.keys())[0]
+    #                 new_fields = list(field.values())[0]
+    #                 value = getattr(self.sql_instance, key)
+    #                 match value:
+    #                     case _AssociationList():
+    #                         output = [item.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs) for item in value]
+    #                     case InstrumentedList():
+    #                         output = [item.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs) for item in value]
+    #                     case _ if issubclass(value.__class__, models.BaseClass):
+    #                         output = value.to_pydantic().raw_dict_expand_fields(new_fields, **kwargs)
+    #                     case _:
+    #                         logger.warning(f"Got unmatched type during expand_fields: {value.__class__.__name__}")
+    #                         continue
+    #             case _:
+    #                 continue
+    #         dict_[key] = output
+    #     if not include_procedures:
+    #         return self._strip_procedure_refs(dict_)
+    #     # return sort_dict_by_list(dict_, self.class_config.key_value_order)
+    #     return get_prioritized_dict_prefix(dict_, self.class_config.key_value_order)
 
     @property
     def raw_pydantic_dict(self) -> dict:
@@ -646,6 +644,7 @@ class PydBaseClass(BaseModel):
         :rtype: dict
         """
         fields = list(self.__class__.model_fields.keys()) + list(self.model_extra.keys())
+        # NOTE: filter_field Gets values from this object directly.
         output = {k: self.filter_field(k) for k in fields}
         if "misc_info" in output.keys():
             iterator = output['misc_info'] or {}
@@ -661,10 +660,32 @@ class PydBaseClass(BaseModel):
             try:
                 output['name'] = self.sql_instance.name
             except AttributeError:
-                logger.error(f"Cannot set name for {self.__class__.__name__}")        
+                logger.error(f"Cannot set name for {self.__class__.__name__}")
         return output
 
-    def info_dict(self, caller: Literal["details", "writer"] = "details") -> dict:
+    def info_fields(self) -> dict:
+        """
+        Every field this object can show, raw keys and values: raw_pydantic_dict plus the linked object's fields
+        (export_link), less the model's `excluded` list, bookkeeping and back-references. The type's lists are NOT
+        applied here, so the manager's order lists can offer every field, ticked or not.
+        """
+        model_excluded = set(self.model_config.get('json_schema_extra', {}).get('excluded', []))
+        skip = model_excluded | {"sql_instance", "new", "excluded"}
+        record = {k: v for k, v in self.raw_pydantic_dict.items() if k not in skip and not is_backref_key(k)}
+        if hasattr(self, "_linked_object"):
+            linked = self._linked_object(self.raw_pydantic_dict)
+            if linked is not None:
+                missing = [k for k in linked.pydantic_model().model_fields if k not in record and k not in skip]
+                if missing:
+                    linked_pyd = linked.to_pydantic()
+                    for k in missing:
+                        record[k] = linked_pyd.filter_field(k)
+                for k, v in (linked.misc_info or {}).items():
+                    if k not in record and k not in skip and not k.startswith("_") and "sql_instance" not in k:
+                        record[k] = v
+        return record
+
+    def info_dict(self, caller: Literal["details", "writer", "manager"] = "details") -> dict:
         """
         This object's own fields for an info block (details page, export): improved_dict without the model's excluded
         fields or the type's info_exclude, in the type's info_order.
@@ -1580,6 +1601,7 @@ class PydConcrete(PydBaseClass):
             for key, value in (linked.misc_info or {}).items():
                 if key not in record and not key.startswith("_") and "sql_instance" not in key:
                     record[key] = value
+        record = {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller) for k, v in record.items()}
         return record
 
     @classmethod
@@ -1601,7 +1623,7 @@ class PydConcrete(PydBaseClass):
         :rtype: DataFrame
         """
         items = list(items or [])
-        records = [item.info_dict(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
+        records = [item.export_record(caller=caller) if isinstance(item, PydBaseClass) else dict(item) for item in items]
         # NOTE: "excluded" is metadata (stale copies of it live in some misc_info), never a column.
         excluded = set(exclude or []) | {"sql_instance", "new", "excluded"}
         headers = []

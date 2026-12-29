@@ -1371,7 +1371,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         creation = True
         output['platemap'] = self.make_procedure_platemap(creation=creation)
         try:
-            output['info_results'] = {k: [item.improved_dict.get("result", {}) for item in v] for k, v in self.info_results.items()}
+            output['info_results'] = {k: [item.raw_pydantic_dict.get("result", {}) for item in v] for k, v in self.info_results.items()}
         except AttributeError:
             pass
         try:
