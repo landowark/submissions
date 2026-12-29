@@ -2511,7 +2511,10 @@ class Procedure(BaseClass):
         :return: list of context menu labels to callable methods.
         :rtype: List[str]
         """
-        return ["Preprocessing", "Add Results", "Edit", "Add Comment", "Show Details", "Delete"]
+        return ["Derive", "Preprocessing", "Add Results", "Edit", "Add Comment", "Show Details", "Delete"]
+
+    def get_following_proceduretype(self):
+        pass
 
     @property
     def run_samples(self) -> Generator:

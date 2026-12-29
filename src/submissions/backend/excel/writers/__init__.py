@@ -295,6 +295,8 @@ class DefaultTableWriter(DefaultWriter):
         for r_idx, row in enumerate(dataframe_to_rows(self.df, index=False, header=True), self.start_row):
             for c_idx, value in enumerate(row, 1):
                 value = self.formatter.handle_results(value, caller="writer")
+                if not isinstance(value, str):
+                    print(type(value))
                 if value is None:
                     continue
                 self.worksheet.cell(row=r_idx, column=c_idx, value=value)

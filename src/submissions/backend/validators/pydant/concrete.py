@@ -2174,14 +2174,14 @@ class PydClientSubmission(PydConcrete):
         """
         return self.sql_instance.sample_order(caller = caller)
 
-    def info_dict(self, caller: Literal["details", "writer"] = "details") -> dict:
-        """
-        The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
-        fields, but the export has always listed it last).
-        """
-        output = super().info_dict(caller=caller)
-        output['comment'] = self.comment_text(self.comment)
-        return output
+    # def info_dict(self, caller: Literal["details", "writer"] = "details") -> dict:
+    #     """
+    #     The export's info block: info_dict plus the comments as plain lines (comment is one of the model's excluded
+    #     fields, but the export has always listed it last).
+    #     """
+    #     output = super().info_dict(caller=caller)
+    #     output['Comment'] = self.comment_text(self.comment)
+    #     return output
 
     def sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
         """

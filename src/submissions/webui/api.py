@@ -24,7 +24,7 @@ class Api(object):
     WEB_ACTIONS = {
         "submission": {"Delete", "Add Comment", "Show Details", "Add Run", "Edit"},
         "run": {"Delete", "Add Comment", "Show Details", "Export", "Edit", "Add Procedure"},
-        "procedure": {"Preprocessing", "Delete", "Add Comment", "Show Details", "Add Results", "Edit"},
+        "procedure": {"Derive", "Preprocessing", "Delete", "Add Comment", "Show Details", "Add Results", "Edit"},
     }
 
     def __init__(self, ctx: Settings):
@@ -287,11 +287,17 @@ class Api(object):
                     options = [item['name'] for item in (obj.proceduretype.allowed_result_methods or []) if item.get('name')]
                 case "preprocessing":
                     options = [item['name'] for item in (obj.proceduretype.preprocessing_methods or []) if item.get('name')]
+                case "derive":
+                    if not obj.proceduretype._following_proceduretype:
+                        continue
+                    key = f"Derive {obj.proceduretype._following_proceduretype.name}"
+                    options = None
                 case _:
                     options = None
             if options == []:
                 continue
-            menu.append(dict(label=key, enabled=key in self.WEB_ACTIONS[alias], options=options))
+            # menu.append(dict(label=key, enabled=key in self.WEB_ACTIONS[alias], options=options))
+            menu.append(dict(label=key, enabled=any([key.lower().startswith(item.lower()) for item in self.WEB_ACTIONS[alias]]), options=options))
         return menu      
 
     @db_call
@@ -312,7 +318,8 @@ class Api(object):
         :return: {ok, message, refresh}
         :rtype: dict
         """
-        if action not in self.WEB_ACTIONS[alias]:
+        logger.debug(action)
+        if not any([action.lower().startswith(item.lower()) for item in self.WEB_ACTIONS[alias]]):
             return dict(ok=False, message=f"'{action}' isn't available in the web UI yet.", refresh=False)
         try:
             obj = self._get(alias, id)
@@ -381,6 +388,8 @@ class Api(object):
                     if settings.output_path:
                         return dict(ok=True, message=f"Saved {settings.output_path}", refresh=False)
                     return dict(ok=False, message=f"{option} cancelled.", refresh=False)
+                case _ if action.lower().startswith("derive"):
+                    logger.debug(f"Attempted to use derive: {action}")
         except FileNotFoundError as e:
             # NOTE: The results managers raise this when the file (or image) picker is cancelled.
             logger.info(f"{action} on {alias} {id} cancelled: {e}")
