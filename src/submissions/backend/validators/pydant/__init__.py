@@ -17,7 +17,7 @@ from datetime import date, datetime
 from getpass import getuser
 from typing import Any, Callable, Generator, List, Generic, Literal, TypeVar, Annotated, get_args, get_origin, ClassVar
 from types import UnionType
-from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, get_prioritized_dict_prefix, sort_dict_by_list
+from tools import classproperty, DotDict, convert_well_to_row_column, handle_keys, sort_dict_by_list
 from backend.db import models
 # NOTE: Below is necessary for test environment
 from backend.db.models import BaseClass
@@ -27,7 +27,7 @@ from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.orm.collections import InstrumentedList
 from sqlalchemy.ext.associationproxy import _AssociationList
 from numpy import nan as npnan
-from pandas import DataFrame
+from pandas import DataFrame, isna
 import htpy as h
 from webui.p_scripts.rich_tooltip_js import RICH_TOOLTIP_JS
 from webui.p_scripts.details_page_js import DETAILS_PAGE_JS
@@ -1643,8 +1643,26 @@ class PydConcrete(PydBaseClass):
         columns = ordered + sorted(key for key in headers if key not in ordered)
         return cls.format_dataframe(DataFrame(records, columns=columns), rename=False)
 
-    @staticmethod
-    def _render_dataframe(df: DataFrame, index: bool = False) -> h.Element:
+    @classmethod
+    def _render_cell(cls, value) -> str | h.Node:
+        """
+        One table cell's content for htpy.
+        NOTE: _table's cells are already finished by info_dict (str / Markup), so they pass straight through: running
+        handle_results on them again would turn Markup into plain str, which htpy then escapes. Raw values still
+        arrive from DataFrames built by hand (Diomni's PCR tables), and htpy rejects anything that isn't a string,
+        number or element ("Timestamp(...) is not a valid child element"), so those get handle_results.
+        """
+        if isinstance(value, str):  # Markup is a str subclass
+            return value
+        try:
+            if isna(value) is True:
+                return ""
+        except (TypeError, ValueError):  # isna on a list/dict returns an array, which can't be tested with `is True`
+            pass
+        return cls.handle_results(value, caller="details") or ""
+
+    @classmethod
+    def _render_dataframe(cls, df: DataFrame, index: bool = False) -> h.Element:
         """
         Convert a pandas dataframe into htpy table
         """
@@ -1655,7 +1673,7 @@ class PydConcrete(PydBaseClass):
             h.tbody[
                 (
                     h.tr[
-                        (h.td(style="border: 1px solid black;")[val] for val in row)
+                        (h.td(style="border: 1px solid black;")[cls._render_cell(val)] for val in row)
                     ]
                     for row in df.itertuples(index=index)
                 )

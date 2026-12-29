@@ -1681,7 +1681,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         output = self._table(self.sample, caller=caller, exclude=self.sample_exclude(caller=caller), order=self.sample_order(caller=caller))
         if caller == "details":
-            return self._render_dataframe(output, formatter=self)
+            return self._render_dataframe(output)
         return output
 
     def padded_sample_table(self, caller: Literal["details", "writer"] = "details") -> DataFrame:
