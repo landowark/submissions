@@ -721,7 +721,7 @@ class PydBaseClass(BaseModel):
 
         return result
     # NOTE: model_extra keys that are display or derived values set while building pages and forms (e.g. a plate-map
-    #  well's tooltip), not data. They're never written to misc_info: stored there, improved_dict brought them back as
+    #  well's tooltip), not data. They're never written to misc_info: stored there, raw_pydantic_dict brought them back as
     #  fields, the manager's order lists offered them, and saving a procedure wrote one into every sample association.
     transient_extras: ClassVar[frozenset] = frozenset({"tooltip"})
 
@@ -759,7 +759,7 @@ class PydBaseClass(BaseModel):
                 # NOTE: Ordering fields (OrderInputField) are stored through a hybrid's setter, so write those;
                 # skip every other hybrid as before. The list's position is the order, so renumber index from it.
                 if _get_order_marker(self.__class__.model_fields[k]) is not None and class_attr.fset is not None:
-                    # NOTE: Read the field itself, not improved_dict: filter_field turns any dict without a 'value'
+                    # NOTE: Read the field itself, not raw_pydantic_dict: filter_field turns any dict without a 'value'
                     #  key into None, which dropped the per-results-type lists ({results type: [items]}).
                     v = getattr(self, k, None)
                     if v is None:
@@ -1526,7 +1526,7 @@ class PydConcrete(PydBaseClass):
 
     # def export_record(self, caller: Literal["details", "writer"] = "details") -> dict:
     #     """
-    #     One table row: improved_dict, plus the linked object's fields it doesn't already have (see export_link).
+    #     One table row: raw_pydantic_dict, plus the linked object's fields it doesn't already have (see export_link).
     #     Port of DefaultTABLEWriter.build_records.
 
     #     :returns: Dictionary representation of the object with linked object's fields.

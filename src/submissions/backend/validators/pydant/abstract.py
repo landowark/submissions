@@ -246,7 +246,7 @@ class PydSubmissionType(PydAbstract):
         submissions = iterable_enforcer(ClientSubmission.query(start_date=start_, submissiontype=self.name))
         # NOTE: The lists offer exactly what the export can write, so every column in it can be unticked or moved:
         #  - added: keys the export computes (info: completed_date, met_turnaround_time; samples: abbreviation_name,
-        #    name, run, procedure, from improved_dict / export_record), read from the newest few submissions because
+        #    name, run, procedure, from raw_pydantic_dict / export_record), read from the newest few submissions because
         #    to_pydantic is slow;
         #  - left out: bookkeeping, and info fields in PydClientSubmission's `excluded` (info_dict never writes them,
         #    ticked or not). comment is the exception: export_info adds it unless it's unticked.
@@ -257,7 +257,7 @@ class PydSubmissionType(PydAbstract):
         #     submissions = [submissions] if submissions is not None else []
         def data_keys(objects) -> set[str]:
             # NOTE: Only the free-form data keys (misc_info). The model's own fields come from the validators above;
-            # improved_dict would also add every relationship (procedure, run, sampleprocedureassociation, ...).
+            # raw_pydantic_dict would also add every relationship (procedure, run, sampleprocedureassociation, ...).
             keys = set()
             for obj in objects:
                 for key in (obj.misc_info or {}):
@@ -572,34 +572,34 @@ class PydProcedureType(PydAbstract):
             match d['field']:
                 case "info_exclude_order":
                     names = [item['name'] for item in d['value']]
-                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in procedures])) if p not in names]
+                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in procedures])) if p not in names]
                     d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "sample_exclude_order":
                     names = [item['name'] for item in d['value']]
                     assoc = flatten_list([sub.proceduresampleassociation for sub in procedures])
-                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
+                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in assoc])) if p not in names]
                     sample = flatten_list([sub.sample for sub in procedures])
-                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in sample])) if p not in names]
+                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in sample])) if p not in names]
                     d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "reagent_exclude_order":
                     names = [item['name'] for item in d['value']]
                     assoc = flatten_list([sub.procedurereagentlotassociation for sub in procedures])
-                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
+                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in assoc])) if p not in names]
                     reagentlot = flatten_list([sub.reagentlot for sub in procedures])
-                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in reagentlot])) if p not in names]
+                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in reagentlot])) if p not in names]
                     d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii
                 case "equipment_exclude_order":
                     names = [item['name'] for item in d['value']]
                     assoc = flatten_list([sub.procedureequipmentassociation for sub in procedures])
-                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in assoc])) if p not in names]
+                    procedures_items = [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in assoc])) if p not in names]
                     equipment = flatten_list([sub.equipment for sub in procedures])
-                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().improved_dict.keys() for item in equipment])) if p not in names]
+                    procedures_items += [p for p in set(flatten_list([item.to_pydantic().raw_pydantic_dict.keys() for item in equipment])) if p not in names]
                     d['value'] += [dict(name=item, details=True, writer=True) for item in list(set(procedures_items))]
                     for ii, value in enumerate(d['value']):
                         value['index'] = ii

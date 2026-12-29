@@ -37,20 +37,20 @@ print('✓ QUERY_RESULT:', pt_q)
 print('✓ ASSOCIATION_MULTISELECT:', pt_q.proceduretypereagentroleassociation[0].multiselect)
 
 p = pt_q.construct_dummy_procedure()
-rr_list = p.proceduretype.improved_dict['reagentrole']
+rr_list = p.proceduretype.raw_pydantic_dict['reagentrole']
 has_omega_multi = any(
     item.get('name') == 'Omega Positive Control' and item.get('multiselect') is True
     for item in rr_list
 )
-print('✓ IMPROVED_DICT_REAGENTROLE:', rr_list)
+print('✓ raw_pydantic_dict_REAGENTROLE:', rr_list)
 print('✓ HAS_MULTIPLE_ON_OMEGA:', has_omega_multi)
 
 # Render template
 html = render_details_template(
     template='procedure_creation',
-    proceduretype=p.proceduretype.improved_dict,
+    proceduretype=p.proceduretype.raw_pydantic_dict,
     run={'plate_number': 'RSL-TEST-240925-1'},
-    procedure=p.improved_dict,
+    procedure=p.raw_pydantic_dict,
     platemap='',
     now=datetime.now(),
     # preprocessing_buttons=[],

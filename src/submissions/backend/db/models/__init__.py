@@ -1087,7 +1087,7 @@ class BaseClass(Base):
         - Lists/AssociationLists → list with sanitized items
         - Dicts → dict with sanitized values
         - BaseClass instances → name string (or details_dict if expand=True)
-        - Pydantic models → name string (or improved_dict if expand=True)
+        - Pydantic models → name string (or raw_pydantic_dict if expand=True)
 
         :param obj_: Object to sanitize.
         :type obj_: any
@@ -1114,12 +1114,12 @@ class BaseClass(Base):
                 if not expand:
                     return cls.sanitize_obj_for_json(obj_.name)
                 else:
-                    return cls.sanitize_obj_for_json(obj_.to_pydantic().improved_dict, expand=expand)
+                    return cls.sanitize_obj_for_json(obj_.to_pydantic().raw_pydantic_dict, expand=expand)
             case _ if issubclass(obj_.__class__, PydBaseClass):
                 if not expand:
                     return cls.sanitize_obj_for_json(obj_.name)
                 else:
-                    return cls.sanitize_obj_for_json(obj_.improved_dict, expand=expand)
+                    return cls.sanitize_obj_for_json(obj_.raw_pydantic_dict, expand=expand)
             case _:
                 return obj_
 

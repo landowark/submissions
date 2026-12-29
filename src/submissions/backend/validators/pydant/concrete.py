@@ -1300,7 +1300,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         if self.new and isinstance(self.sql_instance, Procedure) and self.sql_instance.id is None:
             # NOTE: A procedure being added is always a new row. The base to_sql would look it up by name
             # (run - type - start date), find any existing procedure of the same type started at the same minute and
-            # save over it, or, with a new start date, create a row with no procedure type (improved_dict then fails).
+            # save over it, or, with a new start date, create a row with no procedure type (raw_pydantic_dict then fails).
             self.sql_instance.run = getattr(self.run, "sql_instance", None) or self.sql_instance.run
             self.sql_instance.proceduretype = getattr(self.proceduretype, "sql_instance", None) or self.sql_instance.proceduretype
             self.sql_instance.misc_info = self.stored_extras()
@@ -1385,7 +1385,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         """
         The details page's Results section: {results type: [result fields]}, each with that type's info list applied
         for the details page (Procedure.results_info_exclude / _order with caller "details").
-        NOTE: Was read from improved_dict['results'], which improved_dict deletes, so the section never showed.
+        NOTE: Was read from raw_pydantic_dict['results'], which raw_pydantic_dict deletes, so the section never showed.
 
         :param info_results: Raw results info section.
         :type info_results: dict | None

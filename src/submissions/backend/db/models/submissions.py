@@ -806,7 +806,7 @@ class ClientSubmission(BaseClass, LogMixin):
 
         Pulls ONLY the fields the tree renders - the top-level columns plus the
         run/procedure names used for lazy child expansion. This deliberately avoids
-        ``ClientSubmission.to_pydantic().improved_dict``, which serialises every
+        ``ClientSubmission.to_pydantic().raw_pydantic_dict``, which serialises every
         sample association, contact, comment and cost through a recursive sanitiser
         and full Pydantic validation, none of which the tree ever displays.
 

@@ -122,7 +122,7 @@ def test_run_details_renders_under_strict_undefined(graph):
     pyd = run_pyd = graph["runs"][0].to_pydantic()
     # ``to_html`` supplies css/js alongside the object dict; mirror that so the
     # only undefined names left are genuine mistakes in the template.
-    details = pyd.clean_details_for_render(pyd.improved_dict)
+    details = pyd.clean_details_for_render(pyd.raw_pydantic_dict)
     template = env.get_template("run_details.html")
     try:
         template.render(css=[], js=[], child=False, run=details)
@@ -219,7 +219,7 @@ def test_live_render_never_yields_the_na_sentinel(graph):
     The button condition is a truthiness test, so the string ``"NA"`` would read
     as "already signed" and hide the button on every unsigned run. Nothing on the
     live path produces it today -- ``Run.signed_by`` returns ``None`` and neither
-    ``details_dict`` nor ``PydRun.improved_dict`` coerces it -- but ``"NA"`` is
+    ``details_dict`` nor ``PydRun.raw_pydantic_dict`` coerces it -- but ``"NA"`` is
     still manufactured elsewhere in the codebase (the ``handle_results`` filter,
     ``coerce_none_to_na``), so this pins the one place it must not appear.
     """
@@ -228,7 +228,7 @@ def test_live_render_never_yields_the_na_sentinel(graph):
 
     assert not run.signed_by
     assert not run.details_dict.get("signed_by")
-    assert not run.to_pydantic().improved_dict.get("signed_by")
+    assert not run.to_pydantic().raw_pydantic_dict.get("signed_by")
 
 
 def test_unsigned_run_renders_a_visible_sign_button(graph):

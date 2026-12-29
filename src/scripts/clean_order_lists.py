@@ -2,14 +2,14 @@
 One-off cleanup (December 2026) for display values that leaked into the database.
 
 Saving a procedure used to copy the sample associations' leftover pydantic values (the plate-map tooltip,
-control_type, run, submission_rank) into their misc_info. improved_dict merges misc_info, so the manager's order lists
+control_type, run, submission_rank) into their misc_info. raw_pydantic_dict merges misc_info, so the manager's order lists
 offered those keys, and Submit saved them into the procedure types' sample lists, where they stayed. Older data also
 left procedure fields (proceduretype, technician, ...) in those lists. PydBaseClass.stored_extras now stops the leak;
 this removes what's already there:
 
     1. the leaked keys from ProcedureSampleAssociation and Sample misc_info;
     2. from each procedure type's and submission type's sample list, entries that nothing provides any more (not a
-    Sample / sample association field, not in any row's misc_info, not computed by improved_dict), e.g. the old
+    Sample / sample association field, not in any row's misc_info, not computed by raw_pydantic_dict), e.g. the old
     procedure fields and tooltip. control_type, run and submission_rank stay: the associations compute them.
 
 Report only unless --apply is given:
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 LEAKED = {"tooltip", "control_type", "run", "submission_rank"}
-# NOTE: How many rows of each kind to read through improved_dict to find computed keys (to_pydantic is slow).
+# NOTE: How many rows of each kind to read through raw_pydantic_dict to find computed keys (to_pydantic is slow).
 COMPUTED_SAMPLE = 50
 
 
@@ -46,7 +46,7 @@ def clean_order_lists(ctx, apply: bool = False) -> None:
     def provided(models: tuple, pydantic_models: tuple) -> set:
         """
         Every name a sample list can still offer for these models: their fields, the misc_info keys stored on any row
-        (less the leaked ones), and the keys improved_dict computes (read from a sample of rows). control_type, run and
+        (less the leaked ones), and the keys raw_pydantic_dict computes (read from a sample of rows). control_type, run and
         submission_rank are computed for sample associations, so they stay; only their stored copies were leaked.
         """
         names = set()
@@ -56,7 +56,7 @@ def clean_order_lists(ctx, apply: bool = False) -> None:
             for row in session.query(model).all():
                 names |= set(row._misc_info or {}) - LEAKED
             for row in session.query(model).limit(COMPUTED_SAMPLE).all():
-                names |= set(row.to_pydantic().improved_dict)
+                names |= set(row.to_pydantic().raw_pydantic_dict)
         return names - {"tooltip"}
 
     def prune(owner, label: str, offered: set) -> None:
