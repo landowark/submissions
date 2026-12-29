@@ -617,17 +617,7 @@ class PydBaseClass(BaseModel):
                         record[k] = v
         return record
 
-    def _stored_list(self, name: str, caller: Literal["details", "writer"] = "details") -> list:
-        try:
-            func: Callable = getattr(self, name)
-            if func:
-                return func(caller)
-            else:
-                return []
-        except AttributeError:
-            return []
-
-    def info_dict(self, caller: Literal["details", "writer", "raw", "info_fields"] = "details",
+    def info_dict(self, caller: Literal["details", "writer"] = "details",
                     exclude: List[str] | None = None, order: List[str] | None = None) -> dict:
         """
         This object's output, finished: info_fields less the type's info_exclude and `exclude`, in `order` (else
@@ -635,8 +625,17 @@ class PydBaseClass(BaseModel):
         handle_results for caller. "details": Markup / htpy-safe. "writer": plain values for Excel.
         exclude / order are the PARENT's lists when this object is a table row (e.g. Procedure.reagent_exclude).
         """
-        excluded = set(self._stored_list('info_exclude', caller)) | set(exclude or [])
-        order = list(order or []) or self._stored_list('info_order', caller) or list(getattr(self.class_config, "key_value_order", []) or [])
+        def _stored_list(name: str) -> list:
+            try:
+                func: Callable = getattr(self, name)
+                if func:
+                    return func(caller)
+                else:
+                    return []
+            except AttributeError:
+                return []
+        excluded = set(_stored_list('info_exclude')) | set(exclude or [])
+        order = list(order or []) or _stored_list('info_order') or list(getattr(self.class_config, "key_value_order", []) or [])
         kept = {k: v for k, v in self.info_fields().items() if k not in excluded}
         return {self.handle_keys(k, caller=caller): self.handle_results(v, caller=caller) for k, v in sort_dict_by_list(kept, order).items()}
 
@@ -1377,8 +1376,11 @@ class PydBaseClass(BaseModel):
         value = cls.parse_sourcefield_or_dict(value)
         if isinstance(value, (h.Element, h.Fragment)): 
             return value
-        if isna(value):
-            value = ""
+        try:
+            if isna(value) is True:
+                value = ""
+        except (TypeError, ValueError):  # NOTE: isna on a list returns an array, and `if <array>` raises ValueError
+            pass
         match value:
             case SourcedField():
                 output = cls.handle_results(value=value.value, caller=caller)
