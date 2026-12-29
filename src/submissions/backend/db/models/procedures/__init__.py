@@ -855,6 +855,10 @@ class ProcedureType(BaseClass):
     _info_exclude_order = Column(JSON, default=[])
     _reagent_exclude_order = Column(JSON, default=[])
     _equipment_exclude_order = Column(JSON, default=[])
+    preceding_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptpreceding_id"))
+    _preceding_proceduretype = relationship("ProcedureType", remote_side=[id])
+    following_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptfollowing_id"))
+    _following_proceduretype = relationship("ProcedureType", remote_side=[id])
 
     _procedure = relationship("Procedure",
                              back_populates="_proceduretype", cascade="all, delete-orphan")  #: Concrete control of this type.
@@ -1542,7 +1546,6 @@ class ProcedureType(BaseClass):
             assoc = next((item for item in self.proceduretyperesultstypeassociation if item.resultstype.name == key), None)
             if assoc is not None:
                 assoc.sample_exclude_order = value.get(key, [])
-
 
     def info_exclude(self, caller: Literal["details", "writer"] = "details") -> List[str]:
         """
