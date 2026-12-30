@@ -3460,7 +3460,32 @@ class ProcedureSampleAssociation(BaseClass):
                     output.background_color = "white"
         output.rank = self.procedure_rank
         assert output.name == self.name
-        
+        return output
+
+    def to_new_procedure(self, procedure):
+        """
+        Converts this sample to a PydProcedureSampleAssociation model for another procedure.
+
+        :param procedure: The procedure to associate with this sample.
+        :type procedure: Procedure
+        :returns: PydProcedureSampleAssociation model
+        :rtype: PydProcedureSampleAssociation
+        """
+        from backend.validators import PydProcedureSampleAssociation
+        from backend.excel import ClientSubmissionSampleParser as Parser
+        output = PydProcedureSampleAssociation(
+                        sample=self.sample.sample_id,
+                        procedure=procedure.name,
+                        procedure_rank = self.procedure_rank,
+                        row = getattr(self, "row", 0),
+                        column = getattr(self, "column", 0),
+                        is_control=getattr(self, "is_control", Parser.check_sample_id(sample_id=self.sample.sample_id))
+                    )
+        # output.sample_id = self.sample.sample_id
+        try:
+            output.submission_rank = self.misc_info.get('submission_rank', None)
+        except KeyError:
+            logger.error(output)
         return output
 
     def save(self):

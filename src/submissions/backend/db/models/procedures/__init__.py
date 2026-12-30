@@ -859,6 +859,7 @@ class ProcedureType(BaseClass):
     _preceding_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[preceding_proceduretype_id], post_update=True)
     following_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptfollowing_id", ondelete='SET NULL'))
     _following_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[following_proceduretype_id], post_update=True)
+    _derive_settings = Column(JSON)
 
     _procedure = relationship("Procedure",
                              back_populates="_proceduretype", cascade="all, delete-orphan")  #: Concrete control of this type.
@@ -1267,6 +1268,9 @@ class ProcedureType(BaseClass):
                 pass
         return cls.execute_query(query=query, limit=limit, **kwargs)
 
+    def construct_downstream_procedure(self, source: Procedure):
+        pass
+
     def construct_dummy_procedure(self, run: Optional[Run] = None) -> PydProcedure:
         """
         Creates a blank procedure of this procedure type associated with an optional run.
@@ -1276,29 +1280,14 @@ class ProcedureType(BaseClass):
         """
         from backend.validators.pydant import PydProcedure, PydProcedureSampleAssociation
         from backend.db.models import RunSampleAssociation, Procedure
-        pydrun = run.to_pydantic() if run is not None else None
-        sample_list = []
-        if run is not None:
-            # Put run samples in to new procedure
-            for iii, assoc in enumerate(run.runsampleassociation, start=1):
-                assoc: RunSampleAssociation
-                sample = assoc.to_PydProcedureSampleAssociation(procedure=Procedure())  # or a dummy PydProcedure
-                if isinstance(sample, PydProcedureSampleAssociation):
-                    if sample.row < 1 or sample.column < 1:
-                        row, column = self.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
-                        sample.row = row
-                        sample.column = column
-                    sample.procedure_rank = getattr(assoc, "run_rank", iii)
-                    sample.enabled = getattr(assoc, "enabled", True)
-                    sample.control_type = (
-                        "positivecontrol" if sample.is_control == 1
-                        else "negativecontrol" if sample.is_control == -1
-                        else "sample"
-                    )
-                    sample_list.append(sample)
+        from backend.db.models.procedures import layouts
+        name = list(self._derive_settings.keys())[0]
+        Creator = getattr(layouts, name, None) or layouts.FromPrevious
+        pc = Creator(proceduretype=self, source=run)
+        
         pyd = PydProcedure(
             proceduretype=self.to_pydantic(),
-            run=pydrun,
+            run=run.to_pydantic() if run is not None else None,
             technician="NA",
             repeat=False,
             repeat_of=None,
