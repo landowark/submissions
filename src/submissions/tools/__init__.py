@@ -906,23 +906,14 @@ def is_iterable(object: Any) -> bool:
     :returns: True is object is iterable and not a str or Report.
     :rype: bool
     """
-    # match object:
-    #     case str():  #: I don't want to iterate strings, so hardcoding that
-    #         return False
-    #     case Report():
-    #         return False
-    #     case _:
-    #         try:
-    #             check = bool(iter(object))
-    #         except TypeError:
-    #             check = False
-    #         return check
     if isinstance(object, str):
         return False
     if issubclass(object.__class__, BaseModel):
         return False
     return True if hasattr(object, "__iter__") else False
 
+def split_string_on_capitals(input_str: str):
+    return " ".join([w for w in re.split(r'(?=[A-Z])', input_str)])
 
 def create_holidays_for_year(year: int | None = None) -> List[date]:
     """

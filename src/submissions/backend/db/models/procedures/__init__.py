@@ -1275,9 +1275,6 @@ class ProcedureType(BaseClass):
                 pass
         return cls.execute_query(query=query, limit=limit, **kwargs)
 
-    def construct_downstream_procedure(self, source: Procedure):
-        pass
-
     def construct_dummy_procedure(self, run: Optional[Run] = None, source: Optional[Procedure] = None) -> PydProcedure:
         """
         Creates a blank procedure of this procedure type associated with an optional run.
@@ -1292,25 +1289,6 @@ class ProcedureType(BaseClass):
             name = next(iter(self.derive_settings), "FromPrevious")
             Creator = getattr(layouts, name, None) or layouts.FromPrevious
         return Creator(proceduretype=self, source=source if source is not None else run).output_pyd()
-        
-        # pyd = PydProcedure(
-        #     proceduretype=self.to_pydantic(),
-        #     run=run.to_pydantic() if run is not None else None,
-        #     technician="NA",
-        #     repeat=False,
-        #     repeat_of=None,
-        #     sample=sample_list,
-        #     reagentlot=[],
-        #     equipment=[],
-        #     results=[],
-        #     started_date=run.started_date if run else datetime.now(),
-        #     completed_date=None,
-        #     sql_instance=Procedure(),
-        # )
-        # pyd.active_reagentroles = [item.reagentrole.name for item in self.proceduretypereagentroleassociation if item.always_used]
-        # pyd.active_equipmentroles = [item.equipmentrole.name for item in self.proceduretypeequipmentroleassociation if item.always_used]
-        # pyd.used_tips = {}
-        # return pyd
     
     @property
     def ranked_plate(self) -> Dict[int, Tuple[int, int]]:

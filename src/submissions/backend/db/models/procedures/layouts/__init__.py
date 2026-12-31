@@ -64,11 +64,8 @@ class SampleLayout():
 
 class FromPrevious(SampleLayout):
 
-    # def __init__(self, proceduretype, source) -> None:
-    #     super().__init__(proceduretype, source)
-
     def samples(self, *args, **kwargs) -> Generator[PydProcedureSampleAssociation, None, None]:
-        from backend.db.models import RunSampleAssociation, Procedure, Run, ProcedureSampleAssociation
+        from backend.db.models import RunSampleAssociation, Procedure, ProcedureSampleAssociation
         from backend.validators.pydant import PydProcedureSampleAssociation
         # if isinstance(self.source, Run):
             # Put run samples in to new procedure
@@ -86,18 +83,6 @@ class FromPrevious(SampleLayout):
                     sample.column = column
                 sample = self.rank_and_enable(sample, assoc, iii)
                 yield sample
-        # elif isinstance(self.source, Procedure):
-        #     for iii, assoc in enumerate(self.sort_samples, start=1):
-        #         assoc: ProcedureSampleAssociation
-        #         sample = assoc.to_new_procedure(procedure=Procedure())
-        #         if isinstance(sample, PydProcedureSampleAssociation):
-        #             if sample.row < 1 or sample.column < 1:
-        #                 row, column = self.proceduretype.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
-        #                 sample.row = row
-        #                 sample.column = column
-        #             sample = self.rank_and_enable(sample, assoc, iii)
-        #             yield sample
-
         
 
 class ReplicateColumns(SampleLayout):
@@ -120,9 +105,8 @@ class ReplicateColumns(SampleLayout):
         return mapping
 
     def samples(self, *args, **kwargs) -> Generator[PydProcedureSampleAssociation, None, None]:
-        from backend.db.models import Procedure, ProcedureSampleAssociation
+        from backend.db.models import ProcedureSampleAssociation
         from backend.validators.pydant import PydProcedureSampleAssociation
-        # if isinstance(self.source, Procedure):
         iii = 1
         for assoc in self.sort_samples():
             assert isinstance(assoc, ProcedureSampleAssociation)
