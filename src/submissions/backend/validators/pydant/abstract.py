@@ -321,6 +321,8 @@ class PydProcedureType(PydAbstract):
     plate_columns: int = Field(default=0, description="If this uses a plate, this is the column count.")
     plate_rows: int = Field(default=0, description="If this uses a plate, this is the row count.")
     plate_cost: float = Field(default=0.00, description="Minimum cost of running a plate.")
+    preceding_proceduretype: Annotated[str, RelationshipField(uselist=False)] = Field(default="NA", description="The procedure type this one is derived from.", repr=False)
+    following_proceduretype: Annotated[List[str | dict], RelationshipField(uselist=True, clearable=True)] = Field(default_factory=list, description="Procedure types that can be derived from this one.", repr=False)
     procedure: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, repr=False)
     submissiontype: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Submission Types using this type.", repr=False, validate_default=True)
     resultstype: Annotated[List[str | dict], RelationshipField(uselist=True)] = Field(default_factory=list, description="Results Types used by this type.", repr=False)
@@ -332,6 +334,31 @@ class PydProcedureType(PydAbstract):
     equipment_exclude_order: Annotated[List[dict], OrderInputField(ordered=True)] = Field(default_factory=list, description="Equipment fields to write on export", repr=False)
     resultstype_info_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results info fields order to write.", repr=False)
     resultstype_sample_exclude_order: Annotated[Dict[str, List[Dict]], OrderInputField(ordered=True)] = Field(default_factory=dict, description="Results sample fields order to write.", repr=False)
+
+    @field_validator("preceding_proceduretype", mode="before")
+    @classmethod
+    def validate_preceding(cls, value) -> str:
+        if isinstance(value, dict):
+            value = value.get("name")
+        return value or "NA"
+
+    def relationship_choices(self, field: str) -> List[str] | None:
+        """
+        Choices for the preceding / following selects: every other procedure type that wouldn't make a loop.
+        NOTE: The base lookup finds the related class by field name and checks each candidate's `proceduretype`
+        attribute, which works for neither of these fields (a ProcedureType linking to ProcedureTypes).
+        """
+        if field not in ("preceding_proceduretype", "following_proceduretype"):
+            return super().relationship_choices(field)
+        from backend.db.models import ProcedureType
+        sql = self.sql_instance if not getattr(self, "new", False) else None
+        blocked = {self.name}
+        if sql is not None:
+            blocked |= {pt.name for pt in (sql._downstream() if field == "preceding_proceduretype" else sql._upstream())}
+        names = [pt.name for pt in ProcedureType.query() if pt.name not in blocked]
+        if field == "preceding_proceduretype":
+            return [""] + [name for name in names if name != self.preceding_proceduretype]
+        return [name for name in names if name not in self.following_proceduretype]
 
     @field_validator("submissiontype", "resultstype", "equipmentrole", "reagentrole", mode="before")
     @classmethod

@@ -272,11 +272,14 @@ class RelationshipField:
         reagentlot:  Annotated[List[PydReagentLot], RelationshipField(uselist=True)]    = Field(default_factory=list)
     """
  
-    def __init__(self, uselist: bool = True):
+    def __init__(self, uselist: bool = True, clearable: bool = False):
         self.uselist = uselist
+        # NOTE: to_sql skips an empty list so a form that never loaded a relationship can't wipe it. clearable=True
+        #  writes the empty list instead, for fields where "none" is a real choice (ProcedureType.following_proceduretype).
+        self.clearable = clearable
  
     def __repr__(self) -> str:
-        return f"RelationshipField(uselist={self.uselist})"
+        return f"RelationshipField(uselist={self.uselist}, clearable={self.clearable})"
 
 
 class ComputedInputField:
@@ -792,7 +795,7 @@ class PydBaseClass(BaseModel):
             v = getattr(self, k, None)
             if v is None:
                 continue
-            if marker.uselist and isinstance(v, list) and len(v) == 0:
+            if marker.uselist and not marker.clearable and isinstance(v, list) and len(v) == 0:
                 # Preserve the "don't clear existing associations" guard
                 continue
             try:
@@ -938,6 +941,15 @@ class PydBaseClass(BaseModel):
             case _:
                 logger.warning(f"Got unmatched type: {type_name} for field {field}.")
         return type_name
+
+    def relationship_choices(self, field: str) -> List[str] | None:
+        """
+        The options offered for a relationship field on the manager form (the form_dictionary's "excluded").
+        Subclasses override this for fields whose name isn't a class alias (e.g. ProcedureType.preceding_proceduretype).
+        """
+        if field.lower().strip("_") in self.sql_classes:
+            return self._compute_excluded_items(field=field)
+        return None
     
     # This should remain before the form_dictionary
     def _compute_excluded_items(self, field: str) -> List[str]:

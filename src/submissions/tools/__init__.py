@@ -913,7 +913,7 @@ def is_iterable(object: Any) -> bool:
     return True if hasattr(object, "__iter__") else False
 
 def split_string_on_capitals(input_str: str):
-    return " ".join([w for w in re.split(r'(?=[A-Z])', input_str)])
+    return " ".join(re.findall(r'[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+', input_str))
 
 def create_holidays_for_year(year: int | None = None) -> List[date]:
     """

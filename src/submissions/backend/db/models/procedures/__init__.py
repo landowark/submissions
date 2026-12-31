@@ -1240,6 +1240,83 @@ class ProcedureType(BaseClass):
         return self._derive_settings or {}
 
     @classmethod
+    def _proceduretype_by_name(cls, value) -> "ProcedureType | None":
+        """
+        One ProcedureType from a name, dict, PydProcedureType or ProcedureType; None for blank / "NA".
+        NOTE: Exact name match: ProcedureType.query matches by prefix (istartswith), so "DNA" would find "DNA Extraction".
+        """
+        from backend.validators.pydant import PydProcedureType
+        match value:
+            case None | "" | "NA":
+                return None
+            case ProcedureType():
+                return value
+            case PydProcedureType():
+                value = value.name
+            case dict():
+                value = value.get("name")
+        found = cls.__database_session__.query(cls).filter(cls.name == value).first()
+        if found is None:
+            raise ValueError(f"No procedure type named {value!r}.")
+        return found
+
+    def _upstream(self) -> List["ProcedureType"]:
+        """
+        This type's preceding type, its preceding type, and so on, for cycle checks.
+        """
+        chain, current = [], self._preceding_proceduretype
+        while current is not None and current not in chain:
+            chain.append(current)
+            current = current._preceding_proceduretype
+        return chain
+
+    def _downstream(self) -> List["ProcedureType"]:
+        """
+        Every type derived from this one, at any depth, for cycle checks.
+        """
+        found, todo = [], list(self._following_proceduretype)
+        while todo:
+            item = todo.pop()
+            if item not in found:
+                found.append(item)
+                todo.extend(item._following_proceduretype)
+        return found
+
+    @hybrid_property
+    def preceding_proceduretype(self):
+        """
+        The type this one is derived from (Derive on its procedures makes this type).
+        """
+        return self._preceding_proceduretype
+
+    @preceding_proceduretype.setter
+    def preceding_proceduretype(self, value):
+        target = self._proceduretype_by_name(value)
+        if target is not None and (target is self or target in self._downstream()):
+            raise ValueError(f"{target.name} can't precede {self.name}: it would make a loop.")
+        self._preceding_proceduretype = target
+
+    @hybrid_property
+    def following_proceduretype(self):
+        """
+        Types that can be derived from this one.
+        """
+        return self._following_proceduretype
+
+    @following_proceduretype.setter
+    def following_proceduretype(self, value):
+        list_ = []
+        for item in iterable_enforcer(value, pass_dict=False):
+            target = self._proceduretype_by_name(item)
+            if target is None or target in list_:
+                continue
+            if target is self or target in self._upstream():
+                raise ValueError(f"{target.name} can't follow {self.name}: it would make a loop.")
+            list_.append(target)
+        # NOTE: A type has one preceding type, so adding one here moves it from any other type's list.
+        self._following_proceduretype = list_
+
+    @classmethod
     @setup_lookup
     def query(cls, 
               id: int | None = None, 
