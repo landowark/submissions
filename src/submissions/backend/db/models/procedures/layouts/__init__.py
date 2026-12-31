@@ -1,6 +1,7 @@
 from __future__ import annotations
 from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
+from tools import iterable_enforcer
 from typing import Generator, TYPE_CHECKING
 if TYPE_CHECKING:
     from backend.validators.pydant import PydProcedureSampleAssociation, PydProcedure
@@ -10,9 +11,18 @@ class SampleLayout():
     def __init__(self, proceduretype, source) -> None:
         self.proceduretype = proceduretype
         self.source = source
-        _derive_settings = self.proceduretype._derive_settings[self.__class__.__name__]
+        _derive_settings = self.proceduretype.derive_settings.get(self.__class__.__name__, {})
         self.settings = _derive_settings
         self.dummy_pyd = self.make_dummy_pyd()
+
+    def sort_samples(self):
+        from backend.db.models import Run, Procedure
+        if isinstance(self.source, Run):
+            return sorted(self.source.runsampleassociation, key=lambda s: s.run_rank)
+        elif isinstance(self.source, Procedure):
+            return sorted(self.source.proceduresampleassociation, key=lambda s: (s.column, s.row))
+        else:
+            raise TypeError(f"Unreadable data type: {self.source}")
 
     @staticmethod
     def rank_and_enable(sample, assoc, iii:int):
@@ -59,41 +69,46 @@ class FromPrevious(SampleLayout):
     def samples(self, *args, **kwargs) -> Generator[PydProcedureSampleAssociation, None, None]:
         from backend.db.models import RunSampleAssociation, Procedure, Run, ProcedureSampleAssociation
         from backend.validators.pydant import PydProcedureSampleAssociation
-        if isinstance(self.source, Run):
+        # if isinstance(self.source, Run):
             # Put run samples in to new procedure
-            for iii, assoc in enumerate(self.source.runsampleassociation, start=1):
-                assoc: RunSampleAssociation
+        for iii, assoc in enumerate(self.sort_samples(), start=1):
+            if isinstance(assoc, RunSampleAssociation):
                 sample = assoc.to_PydProcedureSampleAssociation(procedure=Procedure())  # or a dummy PydProcedure
-                if isinstance(sample, PydProcedureSampleAssociation):
-                    if sample.row < 1 or sample.column < 1:
-                        row, column = self.proceduretype.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
-                        sample.row = row
-                        sample.column = column
-                    sample = self.rank_and_enable(sample, assoc, iii)
-                    yield sample
-        elif isinstance(self.source, Procedure):
-            for iii, assoc in enumerate(self.source.proceduresampleassociation, start=1):
-                assoc: ProcedureSampleAssociation
+            elif isinstance(assoc, ProcedureSampleAssociation):
                 sample = assoc.to_new_procedure(procedure=Procedure())
-                if isinstance(sample, PydProcedureSampleAssociation):
-                    if sample.row < 1 or sample.column < 1:
-                        row, column = self.proceduretype.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
-                        sample.row = row
-                        sample.column = column
-                    sample = self.rank_and_enable(sample, assoc, iii)
-                    yield sample
-        else:
-            raise TypeError(f"Unreadable data type: {self.source}")
+            else:
+                raise TypeError(f"Unreadable association type: {assoc}") 
+            if isinstance(sample, PydProcedureSampleAssociation):
+                if sample.row < 1 or sample.column < 1:
+                    row, column = self.proceduretype.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
+                    sample.row = row
+                    sample.column = column
+                sample = self.rank_and_enable(sample, assoc, iii)
+                yield sample
+        # elif isinstance(self.source, Procedure):
+        #     for iii, assoc in enumerate(self.sort_samples, start=1):
+        #         assoc: ProcedureSampleAssociation
+        #         sample = assoc.to_new_procedure(procedure=Procedure())
+        #         if isinstance(sample, PydProcedureSampleAssociation):
+        #             if sample.row < 1 or sample.column < 1:
+        #                 row, column = self.proceduretype.ranked_plate.get(sample.procedure_rank or (iii, None), (iii, None))
+        #                 sample.row = row
+        #                 sample.column = column
+        #             sample = self.rank_and_enable(sample, assoc, iii)
+        #             yield sample
+
+        
 
 class ReplicateColumns(SampleLayout):
 
-    # def __init__(self, proceduretype, source) -> None:
-    #     super().__init__(proceduretype, source)
+    def __init__(self, proceduretype, source) -> None:
+        super().__init__(proceduretype, source)
+        self.settings = iterable_enforcer(self.settings, pass_dict=False)
 
-    @property
-    def _mapping(self):
-        source_start, source_end = self.settings["source"]
-        dest_start, dest_end = self.settings["destination"]
+    @staticmethod
+    def create_mapping(settings):
+        source_start, source_end = settings["source"]
+        dest_start, dest_end = settings["destination"]
         if source_start > source_end or dest_start > dest_end:
             raise ValueError("Column ranges must have start <= end")
         source_columns = list(range(source_start, source_end + 1))
@@ -106,22 +121,25 @@ class ReplicateColumns(SampleLayout):
     def samples(self, *args, **kwargs) -> Generator[PydProcedureSampleAssociation, None, None]:
         from backend.db.models import Procedure, ProcedureSampleAssociation
         from backend.validators.pydant import PydProcedureSampleAssociation
-        if isinstance(self.source, Procedure):
-            for iii, assoc in enumerate(self.source.proceduresampleassociation, start=1):
-                assert isinstance(assoc, ProcedureSampleAssociation)
-                sample_source_row = assoc.row
-                sample_source_col = assoc.column
-                for map_destination_col, map_source_column in self._mapping.items():
+        # if isinstance(self.source, Procedure):
+        iii = 1
+        for assoc in self.sort_samples():
+            assert isinstance(assoc, ProcedureSampleAssociation)
+            sample_source_row = assoc.row
+            sample_source_col = assoc.column
+            for setting in self.settings:
+                _mapping = self.create_mapping(setting)
+                for map_destination_col, map_source_column in _mapping.items():
                     if map_source_column != sample_source_col:
                         continue
                     sample = PydProcedureSampleAssociation(
                         row = sample_source_row,
                         column = map_destination_col,
-                        procedure_rank=iii,
                         sample=assoc.sample.sample_id,
                         procedure=self.dummy_pyd
                     )
                     sample = self.rank_and_enable(sample=sample, assoc=assoc, iii=iii)
+                    iii += 1
                     yield sample
 
         

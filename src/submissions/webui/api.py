@@ -288,10 +288,8 @@ class Api(object):
                 case "preprocessing":
                     options = [item['name'] for item in (obj.proceduretype.preprocessing_methods or []) if item.get('name')]
                 case "derive":
-                    if not obj.proceduretype._following_proceduretype:
-                        continue
-                    key = f"Derive {obj.proceduretype._following_proceduretype.name}"
-                    options = None
+                    # NOTE: A list now: one "Derive" entry, with the following types as its options (empty list -> skipped below).
+                    options = [item.name for item in obj.proceduretype._following_proceduretype]
                 case _:
                     options = None
             if options == []:
@@ -388,8 +386,8 @@ class Api(object):
                     if settings.output_path:
                         return dict(ok=True, message=f"Saved {settings.output_path}", refresh=False)
                     return dict(ok=False, message=f"{option} cancelled.", refresh=False)
-                case _ if action.lower().startswith("derive"):
-                    logger.debug(f"Attempted to use derive: {action}")
+                case "Derive":
+                    logger.debug(f"Attempted to use derive: Target: {option}, Source: {obj}")
         except FileNotFoundError as e:
             # NOTE: The results managers raise this when the file (or image) picker is cancelled.
             logger.info(f"{action} on {alias} {id} cancelled: {e}")

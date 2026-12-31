@@ -855,10 +855,13 @@ class ProcedureType(BaseClass):
     _info_exclude_order = Column(JSON, default=[])
     _reagent_exclude_order = Column(JSON, default=[])
     _equipment_exclude_order = Column(JSON, default=[])
+    # NOTE: One preceding type, any number of following types. Both sides are views of preceding_proceduretype_id,
+    #  which lives on the FOLLOWING type, so a link is stored once and the two sides can't disagree.
     preceding_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptpreceding_id", ondelete='SET NULL'))
-    _preceding_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[preceding_proceduretype_id], post_update=True)
-    following_proceduretype_id = Column(INTEGER, ForeignKey("_proceduretype.id", name="fk_ptfollowing_id", ondelete='SET NULL'))
-    _following_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[following_proceduretype_id], post_update=True)
+    _preceding_proceduretype = relationship("ProcedureType", remote_side=[id], foreign_keys=[preceding_proceduretype_id],
+                                            back_populates="_following_proceduretype")  #: The type this one is derived from.
+    _following_proceduretype = relationship("ProcedureType", foreign_keys=[preceding_proceduretype_id],
+                                              back_populates="_preceding_proceduretype")  #: Types that can be derived from this one.
     _derive_settings = Column(JSON)
 
     _procedure = relationship("Procedure",
@@ -1232,6 +1235,10 @@ class ProcedureType(BaseClass):
                 logger.error(f"Could not add {type(output)} to {self.__class__.__qualname__}._discount")
         self._discount = list_
 
+    @property
+    def derive_settings(self):
+        return self._derive_settings or {}
+
     @classmethod
     @setup_lookup
     def query(cls, 
@@ -1278,31 +1285,32 @@ class ProcedureType(BaseClass):
         :param run: Optional parent Run for the dummy procedure.
         :type run: Run
         """
-        from backend.validators.pydant import PydProcedure, PydProcedureSampleAssociation
-        from backend.db.models import RunSampleAssociation, Procedure
         from backend.db.models.procedures import layouts
-        name = list(self._derive_settings.keys())[0]
+        try:
+            name = list(self.derive_settings.keys())[0]
+        except IndexError:
+            name = "FromPrevious"
         Creator = getattr(layouts, name, None) or layouts.FromPrevious
         pc = Creator(proceduretype=self, source=run)
-        
-        pyd = PydProcedure(
-            proceduretype=self.to_pydantic(),
-            run=run.to_pydantic() if run is not None else None,
-            technician="NA",
-            repeat=False,
-            repeat_of=None,
-            sample=sample_list,
-            reagentlot=[],
-            equipment=[],
-            results=[],
-            started_date=run.started_date if run else datetime.now(),
-            completed_date=None,
-            sql_instance=Procedure(),
-        )
-        pyd.active_reagentroles = [item.reagentrole.name for item in self.proceduretypereagentroleassociation if item.always_used]
-        pyd.active_equipmentroles = [item.equipmentrole.name for item in self.proceduretypeequipmentroleassociation if item.always_used]
-        pyd.used_tips = {}
-        return pyd
+        return pc.output_pyd()
+        # pyd = PydProcedure(
+        #     proceduretype=self.to_pydantic(),
+        #     run=run.to_pydantic() if run is not None else None,
+        #     technician="NA",
+        #     repeat=False,
+        #     repeat_of=None,
+        #     sample=sample_list,
+        #     reagentlot=[],
+        #     equipment=[],
+        #     results=[],
+        #     started_date=run.started_date if run else datetime.now(),
+        #     completed_date=None,
+        #     sql_instance=Procedure(),
+        # )
+        # pyd.active_reagentroles = [item.reagentrole.name for item in self.proceduretypereagentroleassociation if item.always_used]
+        # pyd.active_equipmentroles = [item.equipmentrole.name for item in self.proceduretypeequipmentroleassociation if item.always_used]
+        # pyd.used_tips = {}
+        # return pyd
     
     @property
     def ranked_plate(self) -> Dict[int, Tuple[int, int]]:
