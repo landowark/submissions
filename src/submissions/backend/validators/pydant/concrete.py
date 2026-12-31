@@ -1135,7 +1135,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             except TypeError:
                 return len(self.sample)
 
-    def pick_sample_association(self, sample_id: str):
+    def pick_sample_association(self, sample_id: str, exclude: list | None = None):
         """
         Gets a sample association from the procedure's sample list based on the provided sample_id. 
         If a matching sample association is found, it is returned; otherwise, 
@@ -1147,7 +1147,10 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
         :rtype: PydProcedureSampleAssociation
         :raises StopIteration: If no matching sample association is found for the provided sample_id.
         """
-        for assoc in self.sample:
+        for assoc in self.sample:                                                        # :1150
+            # NOTE: exclude holds associations already placed, so the copies of one sample (replicates) each get their own.
+            if any(assoc is taken for taken in exclude or []):
+                continue
             match assoc.sample:
                 case PydSample():
                     if assoc.sample.sample_id == sample_id:
@@ -1200,7 +1203,7 @@ class PydProcedure(PydConcrete, arbitrary_types_allowed=True):
             row = sample_dict.get("row", self.get_rank(sample_dict["index"])[0])
             column = sample_dict.get("column", self.get_rank(sample_dict["index"])[1])
             try:
-                sample = self.pick_sample_association(sample_id=sample_id)
+                sample = self.pick_sample_association(sample_id=sample_id, exclude=new_samples)
             except StopIteration:
                 sample = PydProcedureSampleAssociation(sample=PydSample(sample_id=sample_id), procedure=self)
             # Do NOT change the sample_id (we want to preserve the existing sample's identity).

@@ -20,7 +20,12 @@ class ProcedureApi(object):
     (the thread would wait on itself), so shared logic lives in plain _methods.
     """
 
-    def __init__(self, ctx, procedure_id: int | None = None, run_id: int | None = None, proceduretype_name: str | None = None, on_done: Callable[[], None] | None = None):
+    def __init__(self, ctx, 
+                 procedure_id: int | None = None, 
+                 source_procedure_id: int | None = None,
+                 run_id: int | None = None, 
+                 proceduretype_name: str | None = None, 
+                 on_done: Callable[[], None] | None = None):
         # NOTE: Requied to be ids rather than objects because seperate threads are used.
         self._ctx = ctx
         self._window = None
@@ -30,7 +35,7 @@ class ProcedureApi(object):
         self._procedure = None
         self._run = None
         try:
-            title, html = self._thread.run(self._load, run_id, proceduretype_name, procedure_id)
+            title, html = self._thread.run(self._load, run_id, proceduretype_name, procedure_id, source_procedure_id)
         except Exception:
             self._thread.close()
             raise
@@ -78,7 +83,10 @@ class ProcedureApi(object):
                 row, column, is_control = getattr(sample, "row", 0), getattr(sample, "column", 0), getattr(sample, "is_control", 0)
             yield dict(sample_id=sample_id, index=iii, row=row, column=column, is_control=is_control)
 
-    def _load(self, run_id: int | None, proceduretype_name: str | None, procedure_id: int | None) -> tuple[str, str]:
+    def _load(self, run_id: int | None, 
+              proceduretype_name: str | None, 
+              procedure_id: int | None,
+              source_procedure_id: int | None = None) -> tuple[str, str]:
         """
         Builds the PydProcedure (on the window thread) and renders the first page.
 
@@ -87,7 +95,17 @@ class ProcedureApi(object):
         from backend.db.models import Run, Procedure
         from backend.validators.pydant import PydProcedureType
         session = self._ctx.database.session()
-        if procedure_id is None:
+        if source_procedure_id is not None:
+            # NOTE: Derive: a new procedure of a following type, built from the source procedure's plate.
+            source = session.get(Procedure, source_procedure_id)
+            procedure_type = next((pt for pt in source.proceduretype._following_proceduretype if pt.name == proceduretype_name), None)
+            if procedure_type is None:
+                raise ValueError(f"{proceduretype_name} doesn't follow {source.proceduretype.name}.")
+            procedure = procedure_type.construct_dummy_procedure(source=source)
+            if not procedure.sample or procedure.run is None:
+                raise ValueError(f"Couldn't derive a {proceduretype_name} procedure from {source.name}.")
+        elif procedure_id is None:
+        # if procedure_id is None:
             run = session.get(Run, run_id)
             procedure_type = next(pt for pt in run.allowed_procedures if pt.name == proceduretype_name)
             procedure = procedure_type.construct_dummy_procedure(run=run)

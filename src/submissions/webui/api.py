@@ -387,7 +387,9 @@ class Api(object):
                         return dict(ok=True, message=f"Saved {settings.output_path}", refresh=False)
                     return dict(ok=False, message=f"{option} cancelled.", refresh=False)
                 case "Derive":
-                    logger.debug(f"Attempted to use derive: Target: {option}, Source: {obj}")
+                    from .procedure import ProcedureApi
+                    ProcedureApi(self._ctx, source_procedure_id=obj.id, proceduretype_name=option, on_done=lambda: self._window.evaluate_js("reload_submissions()"))
+                    return dict(ok=True, message="", refresh=False)
         except FileNotFoundError as e:
             # NOTE: The results managers raise this when the file (or image) picker is cancelled.
             logger.info(f"{action} on {alias} {id} cancelled: {e}")

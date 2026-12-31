@@ -1,5 +1,7 @@
-- [ ] Do results writing.
-- [ ] Allow use of multiple tips per process.
+- [ ] Have derive plate come up as a menu.
+- [ ] Add preceding and following procedures to the manager.
+- [x] Do results writing.
+- [x] Allow use of multiple tips per process.
 - [x] Add in database objects for rsl_run (submission -> run), procedure (run -> procedure), many more things will likely be associated with procedure.
 - [x] Add in database object for client submission.
 - [ ] Add arbitrary pipette addition to equipment UI.

@@ -3479,7 +3479,7 @@ class ProcedureSampleAssociation(BaseClass):
                         procedure_rank = self.procedure_rank,
                         row = getattr(self, "row", 0),
                         column = getattr(self, "column", 0),
-                        is_control=getattr(self, "is_control", Parser.check_sample_id(sample_id=self.sample.sample_id))
+                        is_control=self.sample.is_control
                     )
         # output.sample_id = self.sample.sample_id
         try:

@@ -3,6 +3,7 @@ from logging import getLogger
 logger = getLogger(f"submissions.{__name__}")
 from tools import iterable_enforcer
 from typing import Generator, TYPE_CHECKING
+from datetime import datetime
 if TYPE_CHECKING:
     from backend.validators.pydant import PydProcedureSampleAssociation, PydProcedure
 
@@ -135,8 +136,9 @@ class ReplicateColumns(SampleLayout):
                     sample = PydProcedureSampleAssociation(
                         row = sample_source_row,
                         column = map_destination_col,
+                        is_control=assoc.sample.is_control,
                         sample=assoc.sample.sample_id,
-                        procedure=self.dummy_pyd
+                        procedure=self.dummy_pyd,
                     )
                     sample = self.rank_and_enable(sample=sample, assoc=assoc, iii=iii)
                     iii += 1

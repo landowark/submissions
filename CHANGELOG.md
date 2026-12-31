@@ -1,3 +1,7 @@
+# 202612.12
+
+- Introduction of "Derive" options for downstream plates.
+
 # 202612.9
 
 - Updates/bug fixes to Manager functioning.

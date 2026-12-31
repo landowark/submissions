@@ -1278,7 +1278,7 @@ class ProcedureType(BaseClass):
     def construct_downstream_procedure(self, source: Procedure):
         pass
 
-    def construct_dummy_procedure(self, run: Optional[Run] = None) -> PydProcedure:
+    def construct_dummy_procedure(self, run: Optional[Run] = None, source: Optional[Procedure] = None) -> PydProcedure:
         """
         Creates a blank procedure of this procedure type associated with an optional run.
 
@@ -1286,13 +1286,13 @@ class ProcedureType(BaseClass):
         :type run: Run
         """
         from backend.db.models.procedures import layouts
-        try:
-            name = list(self.derive_settings.keys())[0]
-        except IndexError:
-            name = "FromPrevious"
-        Creator = getattr(layouts, name, None) or layouts.FromPrevious
-        pc = Creator(proceduretype=self, source=run)
-        return pc.output_pyd()
+        if source is None:
+            Creator = layouts.FromPrevious
+        else:
+            name = next(iter(self.derive_settings), "FromPrevious")
+            Creator = getattr(layouts, name, None) or layouts.FromPrevious
+        return Creator(proceduretype=self, source=source if source is not None else run).output_pyd()
+        
         # pyd = PydProcedure(
         #     proceduretype=self.to_pydantic(),
         #     run=run.to_pydantic() if run is not None else None,
