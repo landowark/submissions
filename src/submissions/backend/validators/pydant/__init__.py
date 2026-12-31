@@ -1014,10 +1014,7 @@ class PydBaseClass(BaseModel):
             type_name = self.determine_field_type(field, is_new=is_new)
             if not isinstance(type_name, str):
                 continue
-            if field.lower().strip("_") in self.sql_classes:
-                excluded = self._compute_excluded_items(field=field)
-            else:
-                excluded = None
+            excluded = self.relationship_choices(field)
             tooltip = self.__class__.model_fields[field].description
             value = data.get(field, None)
             if isinstance(value, list) and type_name.upper() != "ORDERINPUTSCALAR":
